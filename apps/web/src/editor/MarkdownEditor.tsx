@@ -11,6 +11,7 @@ import {
 } from '@codemirror/autocomplete';
 import { livePreview } from './livePreview';
 import { blockWidgets } from './blocks';
+import { formatToolbar } from './formatToolbar';
 import './editor.css';
 
 type Mode = 'live' | 'source';
@@ -22,6 +23,7 @@ type Props = {
   wikiTargets?: string[];
   spellcheck?: boolean;
   wikiAutocomplete?: boolean;
+  onAttachFile?: (file: File) => Promise<string>;
   onChange: (value: string) => void;
 };
 
@@ -87,7 +89,16 @@ const editorTheme = EditorView.theme(
 
 export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
   function MarkdownEditor(
-    { value, docKey, mode, wikiTargets, spellcheck = true, wikiAutocomplete = true, onChange },
+    {
+      value,
+      docKey,
+      mode,
+      wikiTargets,
+      spellcheck = true,
+      wikiAutocomplete = true,
+      onAttachFile,
+      onChange,
+    },
     ref,
   ) {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -98,6 +109,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
   const targetsRef = useRef<string[]>(wikiTargets ?? []);
   const spellcheckRef = useRef(spellcheck);
   const wikiRef = useRef(wikiAutocomplete);
+  const attachFileRef = useRef(onAttachFile);
   const compartment = useRef(new Compartment());
   const behaviorCompartment = useRef(new Compartment());
 
@@ -146,6 +158,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
   targetsRef.current = wikiTargets ?? [];
   spellcheckRef.current = spellcheck;
   wikiRef.current = wikiAutocomplete;
+  attachFileRef.current = onAttachFile;
 
   const wikiSource = useCallback(
     (context: CompletionContext): CompletionResult | null => {
@@ -189,6 +202,43 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
       ...(wikiRef.current
         ? [autocompletion({ override: [wikiSource], activateOnTyping: true })]
         : []),
+      formatToolbar,
+      EditorView.domEventHandlers({
+        paste: (event, view) => {
+          const transfer = event.clipboardData;
+          if (!transfer || !attachFileRef.current) return false;
+
+          const files: File[] = [];
+          for (const item of Array.from(transfer.items)) {
+            if (item.kind !== 'file') continue;
+            const file = item.getAsFile();
+            if (file) files.push(file);
+          }
+          if (files.length === 0) {
+            files.push(...Array.from(transfer.files));
+          }
+          if (files.length === 0) return false;
+
+          event.preventDefault();
+          void (async () => {
+            for (const file of files) {
+              try {
+                const markdown = await attachFileRef.current?.(file);
+                if (!markdown) continue;
+                const { from, to } = view.state.selection.main;
+                view.dispatch({
+                  changes: { from, to, insert: markdown },
+                  selection: { anchor: from + markdown.length },
+                });
+                view.focus();
+              } catch {
+                // The parent component renders the upload error.
+              }
+            }
+          })();
+          return true;
+        },
+      }),
     ],
     [wikiSource],
   );

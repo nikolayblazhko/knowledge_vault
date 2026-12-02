@@ -282,3 +282,34 @@
   color: var(--muted);
   font-weight: 600;
 }
+
+/* ---------- selection formatting toolbar ---------- */
+.cm-format-toolbar {
+  position: fixed;
+  z-index: 60;
+  display: none;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+}
+
+.cm-format-toolbar button {
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-2);
+  font: 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  cursor: pointer;
+}
+
+.cm-format-toolbar button:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

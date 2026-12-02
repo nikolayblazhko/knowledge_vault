@@ -114,21 +114,26 @@ export function NoteView({
   const [dragActive, setDragActive] = useState(false);
   const [attachError, setAttachError] = useState<string | null>(null);
 
-  async function attachFile(file: File | null | undefined) {
-    if (!file) return;
+  async function uploadAttachment(file: File): Promise<string> {
     if (file.size > 25 * 1024 * 1024) {
-      setAttachError('Файл больше 25 МБ');
-      return;
+      throw new Error('Файл больше 25 МБ');
     }
     setUploading(true);
     setAttachError(null);
     try {
-      const markdown = await onAttach(file);
+      return await onAttach(file);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function attachFile(file: File | null | undefined) {
+    if (!file) return;
+    try {
+      const markdown = await uploadAttachment(file);
       editorRef.current?.insertText(markdown);
     } catch (err) {
       setAttachError(describeError(err));
-    } finally {
-      setUploading(false);
     }
   }
 
@@ -365,6 +370,7 @@ export function NoteView({
                 wikiTargets={wikiTargets}
                 spellcheck={spellcheck}
                 wikiAutocomplete={wikiAutocomplete}
+                onAttachFile={uploadAttachment}
                 onChange={onDraft}
               />
             </Suspense>
@@ -374,8 +380,8 @@ export function NoteView({
             {mode === 'reading'
               ? 'Переключитесь в Live или Source, чтобы править Markdown'
               : mode === 'live'
-                ? '⌘S — сохранить и закоммитить · разметка видна только в строке с курсором'
-                : '⌘S — сохранить и закоммитить · Esc — закрыть панели'}
+                ? '⌘S — сохранить · вставьте изображение из буфера · выделите текст для форматирования'
+                : '⌘S — сохранить · Ctrl+V — вставить изображение · Esc — закрыть панели'}
           </div>
         </div>
       </div>
