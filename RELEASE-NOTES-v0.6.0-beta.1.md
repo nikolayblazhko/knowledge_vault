@@ -62,6 +62,11 @@ docker compose up -d --build
 - Очередь push работает внутри процесса API.
 - Нет публичных share-ссылок и публикации — M4.
 
+## Лицензия
+
+Проект распространяется под [Apache License 2.0](LICENSE).
+Copyright 2026 Nikolay Blazhko; см. [NOTICE](NOTICE).
+
 ## Проверено
 
 Типы и сборка, API- и UI-сценарии на локальном Postgres и в headless Chrome, скрипты

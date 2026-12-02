@@ -13,6 +13,8 @@ RUN npm -w @vault/web run build
 FROM caddy:2-alpine
 
 COPY docker/Caddyfile /etc/caddy/Caddyfile
+COPY LICENSE /srv/LICENSE
+COPY NOTICE /srv/NOTICE
 COPY --from=build /app/apps/web/dist /srv
 
 EXPOSE 80

@@ -15,5 +15,6 @@
     "build": "npm -w @vault/api run build && npm -w @vault/web run build",
     "start": "npm -w @vault/api run start",
     "typecheck": "npm -w @vault/api run typecheck && npm -w @vault/web run typecheck"
-  }
+  },
+  "license": "Apache-2.0"
 }
