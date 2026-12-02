@@ -23,7 +23,7 @@ services:
       dockerfile: docker/api.Dockerfile
       args:
         GIT_SHA: ${GIT_SHA:-dev}
-        APP_VERSION: ${APP_VERSION:-0.5.0-beta.1}
+        APP_VERSION: ${APP_VERSION:-0.6.0-beta.1}
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -34,7 +34,7 @@ services:
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Задайте ENCRYPTION_KEY в .env — см. scripts/init.sh}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
-      APP_VERSION: ${APP_VERSION:-0.5.0-beta.1}
+      APP_VERSION: ${APP_VERSION:-0.6.0-beta.1}
       GIT_SHA: ${GIT_SHA:-dev}
     volumes:
       - vault-data:/data

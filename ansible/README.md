@@ -1,12 +1,16 @@
 # Установка через Ansible
 
-Вариант для тех, кто держит несколько серверов или хочет воспроизводимую установку.
+Вариант для нескольких серверов или воспроизводимой установки. Те же шаги вручную —
+в [INSTALL.md](../INSTALL.md).
 
 ## Что нужно
 
-- Ansible на машине, откуда ставите (`ansible-core`).
-- SSH-доступ на сервер с sudo без пароля или с `--ask-become-pass`.
-- Deploy key от GitHub с доступом на чтение к репозиторию.
+- Ansible на машине, откуда ставите: `ansible-core`.
+- SSH-доступ на сервер с `sudo` (можно с `--ask-become-pass`).
+- Доступ к репозиторию исходников. Сейчас он приватный, поэтому плейбуку нужен deploy key
+  с правом чтения; при публичном репозитории ключ всё равно обязателен в текущей версии
+  плейбука.
+- Для HTTPS — домен, указывающий на сервер, и открытые порты 80/443.
 
 ```bash
 python3 -m venv .venv
@@ -21,17 +25,22 @@ cp ansible/inventory.example.ini ansible/inventory.ini
 nano ansible/inventory.ini
 ```
 
-Укажите хост, пользователя и путь к deploy-ключу:
-
 ```ini
 [vault]
 192.168.1.10 ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/id_ed25519
 
 [vault:vars]
-vault_repo_key=~/.ssh/vault_deploy
+vault_repo_key=~/.ssh/vault_source
+vault_branch=v0.6.0-beta.1
 app_port=8080
 vault_site_address=":80"
+allowed_origins=http://192.168.1.10:8080
 ```
+
+- `vault_repo_key` — локальный путь к приватному ключу на машине, откуда запускается Ansible.
+  Ключ копируется на сервер и используется для `git clone/pull` исходников.
+- `vault_branch` — тег релиза или `main` для rolling-обновлений.
+- `allowed_origins` — точный адрес, по которому открывается интерфейс.
 
 ## Запуск
 
@@ -39,15 +48,20 @@ vault_site_address=":80"
 ansible-playbook -i ansible/inventory.ini ansible/playbook.yml --ask-become-pass
 ```
 
-Playbook ставит Docker, копирует ключ, клонирует репозиторий, генерирует `.env`, собирает
-образы, поднимает стек, ждёт health и настраивает ufw.
+Плейбук:
 
-Повторный запуск идемпотентен: существующий `.env` и клон не перезаписываются, выполняется
-только `docker compose up -d --build`.
+1. ставит Docker, git и базовые пакеты;
+2. копирует deploy key и настраивает `~/.ssh/config`;
+3. клонирует репозиторий в `/opt/vault`;
+4. генерирует `.env` со случайными секретами, если файла ещё нет;
+5. собирает и запускает стек;
+6. ждёт `/api/health`;
+7. настраивает ufw.
+
+Повторный запуск идемпотентен: существующие `.env` и клон не перезаписываются, выполняется
+`docker compose up -d --build`.
 
 ## HTTPS
-
-Укажите домен и порт 80:
 
 ```ini
 [vault:vars]
@@ -57,5 +71,41 @@ cookie_secure=true
 allowed_origins=https://vault.example.com
 ```
 
-Caddy получит сертификат Let's Encrypt. DNS A-запись должна указывать на сервер, порт 80
-должен быть доступен из интернета.
+Запустите плейбук ещё раз. Caddy получит сертификат Let's Encrypt, если DNS уже указывает
+на сервер, а порт 80 доступен из интернета.
+
+## Проверка
+
+```bash
+curl -fsS http://127.0.0.1:8080/api/health
+curl -fsS http://127.0.0.1:8080/api/version
+```
+
+Или на сервере:
+
+```bash
+cd /opt/vault
+./scripts/smoke.sh
+```
+
+## Обновление
+
+Для rolling-обновлений с `main`:
+
+```bash
+cd /opt/vault
+./scripts/update.sh
+```
+
+Для перехода на новый тег:
+
+```bash
+cd /opt/vault
+./scripts/backup.sh /var/backups/vault
+git fetch --tags --depth 1
+git checkout v0.6.0-beta.1
+docker compose up -d --build
+```
+
+Перед обновлением всегда делайте бэкап. Полный сценарий, откат и восстановление —
+в [INSTALL.md](../INSTALL.md).

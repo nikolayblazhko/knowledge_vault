@@ -1,34 +1,54 @@
-# Установка Vault
+# Установка Vault с нуля
 
-Версия: `v0.5.0-beta.1`.
+**Версия:** `v0.6.0-beta.1`
+**Проверено на:** Ubuntu 22.04 / 24.04, Docker Compose v2.
 
-Два способа: вручную по шагам (вариант A) или через Ansible (вариант B). Оба ставят один и тот же
-стек и используют одни скрипты обслуживания. Чек-лист приёмки и известные ограничения —
+Два способа: вручную по шагам (вариант A) или через Ansible (вариант B). Оба ставят один и тот
+же стек и используют одни скрипты обслуживания. Состав беты и известные ограничения —
 в [BETA-RELEASE.md](BETA-RELEASE.md).
 
-- **A. Вручную** — универсальный, подходит для одного домашнего сервера, всё видно по шагам.
-- **B. Ansible** — воспроизводимо, удобно для нескольких серверов и повторной установки.
+> **Доступ к исходникам.** Репозиторий `nikolayblazhko/knowledge_vault` сейчас приватный.
+> Для установки нужен SSH-ключ с доступом на чтение к нему или архив релиза. Если репозиторий
+> станет публичным, команды клонирования можно заменить на HTTPS.
 
-## Что нужно
+## Короткая версия
 
-- Ubuntu 22.04 или 24.04, 2 vCPU, 4 ГБ RAM, 20 ГБ диска.
-- Пользователь с `sudo` и доступом по SSH-ключу.
-- Docker и Docker Compose plugin (ставится на шаге 1 или плейбуком).
-- Deploy key от GitHub с доступом на чтение (репозиторий приватный).
-- Для HTTPS: домен, A-запись которого указывает на сервер, и открытые порты 80/443.
+```bash
+# Ubuntu, Docker и доступ к репозиторию уже есть
+sudo mkdir -p /opt/vault && sudo chown "$USER":"$USER" /opt/vault
+git clone --branch v0.6.0-beta.1 --depth 1 \
+  git@github.com:nikolayblazhko/knowledge_vault.git /opt/vault
+cd /opt/vault
+./scripts/init.sh
+nano .env                    # APP_PORT и ALLOWED_ORIGINS
+docker compose up -d --build
+./scripts/smoke.sh
+```
 
-Данные хранятся в двух Docker-томах: `vault_pgdata` (Postgres) и `vault_vault-data`
-(репозитории, SSH-ключи, known_hosts). `.env` содержит секреты и входит в бэкап.
+Откройте `http://IP_СЕРВЕРА:8080`, зарегистрируйтесь и подключите репозиторий с заметками.
+Ниже — то же самое с объяснениями, HTTPS, бэкапами и восстановлением.
 
 ---
 
-## Вариант A. Вручную
+## 1. Что нужно
 
-### 1. Docker
+| Компонент | Минимум | Комментарий |
+|---|---|---|
+| ОС | Ubuntu 22.04/24.04 | Другой Linux с Docker тоже подойдёт |
+| CPU / RAM | 2 vCPU / 4 ГБ | Для небольших vault достаточно |
+| Диск | 20 ГБ | Зависит от размера репозитория и вложений |
+| Docker | Engine + Compose v2 | Ставится на шаге 2 |
+| Доступ к исходникам | SSH-ключ или архив | Репозиторий проекта приватный |
+| Для HTTPS | Домен + порты 80/443 | A-запись домена указывает на сервер |
+
+Пользователь должен иметь `sudo` и доступ по SSH. Все команды ниже выполняются на сервере,
+если не сказано иное.
+
+## 2. Docker
 
 ```bash
 sudo apt update
-sudo apt install -y ca-certificates curl git
+sudo apt install -y ca-certificates curl git openssl
 curl -fsSL https://get.docker.com | sudo sh
 sudo usermod -aG docker "$USER"
 newgrp docker
@@ -36,41 +56,54 @@ docker run --rm hello-world
 ```
 
 Если `newgrp` недоступен — выйдите и зайдите по SSH снова, чтобы группа `docker` применилась.
+Проверка: `docker compose version`.
 
-### 2. Код
+## 3. Код нужной версии
+
+Для приватного репозитория создайте отдельный ключ и добавьте его в GitHub:
+**Settings → Deploy keys → Add deploy key**, доступ только на чтение.
 
 ```bash
-ssh-keygen -t ed25519 -C "vault-server" -f ~/.ssh/vault_deploy -N ""
-cat ~/.ssh/vault_deploy.pub
+ssh-keygen -t ed25519 -C "vault-source" -f ~/.ssh/vault_source -N ""
+cat ~/.ssh/vault_source.pub
 ```
 
-Добавьте ключ в GitHub: **Settings → Deploy keys → Add deploy key**, доступ только на чтение.
+Клонируйте тег релиза:
 
 ```bash
 sudo mkdir -p /opt/vault
 sudo chown "$USER":"$USER" /opt/vault
-GIT_SSH_COMMAND="ssh -i ~/.ssh/vault_deploy" \
-  git clone git@github.com:nikolayblazhko/knowledge_vault.git /opt/vault
+
+GIT_SSH_COMMAND="ssh -i ~/.ssh/vault_source -o IdentitiesOnly=yes" \
+  git clone --branch v0.6.0-beta.1 --depth 1 \
+  git@github.com:nikolayblazhko/knowledge_vault.git /opt/vault
+
 cd /opt/vault
+git describe --tags --always
 ```
 
-Чтобы `git pull` работал без переменных, добавьте в `~/.ssh/config`:
+Ожидаемо: `v0.6.0-beta.1`. Если репозиторий публичный, используйте
+`git clone --branch v0.6.0-beta.1 --depth 1 https://github.com/nikolayblazhko/knowledge_vault.git /opt/vault`.
+
+Чтобы `git fetch/pull` работал без длинных переменных, добавьте в `~/.ssh/config`:
 
 ```sshconfig
 Host github.com
-  IdentityFile ~/.ssh/vault_deploy
+  IdentityFile ~/.ssh/vault_source
   IdentitiesOnly yes
   StrictHostKeyChecking accept-new
 ```
 
-### 3. Конфигурация
+## 4. Конфигурация `.env`
 
 ```bash
 ./scripts/init.sh
 nano .env
 ```
 
-Минимальный локальный вариант:
+`init.sh` создаёт `.env` со случайными `POSTGRES_PASSWORD`, `SESSION_SECRET` и
+`ENCRYPTION_KEY`, ставит права `600` и больше ничего не перезаписывает. Минимальный локальный
+вариант:
 
 ```dotenv
 APP_PORT=8080
@@ -80,38 +113,11 @@ COOKIE_SECURE=false
 ALLOWED_ORIGINS=http://192.168.1.10:8080
 ```
 
-Адрес в `ALLOWED_ORIGINS` — тот, по которому вы открываете приложение (IP или домен с портом).
+`ALLOWED_ORIGINS` должен **точно** совпадать с адресом в браузере: схема, хост и порт.
+Если открываете по `http://vault.local:8080`, укажите именно его. Несколько адресов — через
+запятую, без пробелов.
 
-### 4. Запуск
-
-```bash
-docker compose up -d --build
-docker compose ps
-curl -fsS http://127.0.0.1:8080/api/health
-```
-
-Откройте `http://IP:8080`, зарегистрируйте первый аккаунт (он становится владельцем) и
-подключите репозиторий по HTTPS или SSH.
-
-### 5. Файрвол
-
-```bash
-sudo ufw allow OpenSSH
-sudo ufw allow 8080/tcp
-sudo ufw enable
-sudo ufw status
-```
-
-Для домена с HTTPS:
-
-```bash
-sudo ufw allow 80,443/tcp
-```
-
-### 6. HTTPS
-
-1. A-запись `vault.example.com` → IP сервера.
-2. В `.env`:
+Для домена и HTTPS:
 
 ```dotenv
 APP_PORT=80
@@ -121,31 +127,83 @@ COOKIE_SECURE=true
 ALLOWED_ORIGINS=https://vault.example.com
 ```
 
-3. Перезапуск:
+`COOKIE_SECURE=true` только когда приложение реально открывается по HTTPS, иначе вход
+перестанет работать.
+
+## 5. Запуск
+
+```bash
+docker compose up -d --build
+docker compose ps
+curl -fsS http://127.0.0.1:8080/api/health
+./scripts/smoke.sh
+```
+
+`smoke.sh` проверяет health, `/api/version` и отдачу интерфейса. Ожидаемо: версия
+`0.6.0-beta.1` и `Smoke OK`.
+
+Откройте адрес из `ALLOWED_ORIGINS`, зарегистрируйте аккаунт. Каждый пользователь получает
+**личное пространство**; это не глобальный администратор сервера. Затем подключите репозиторий
+с заметками:
+
+- HTTPS-ссылку и personal access token для приватного репозитория;
+- SSH-ссылку и deploy-ключ, который покажет приложение;
+- `file:///srv/repos/kb.git`, если репозиторий уже лежит на сервере.
+
+## 6. HTTPS через Caddy
+
+1. A-запись `vault.example.com` → IP сервера.
+2. Порты 80 и 443 открыты (см. шаг 7).
+3. В `.env` выставлены `APP_PORT=80`, `HTTPS_PORT=443`, `VAULT_SITE_ADDRESS=vault.example.com`,
+   `COOKIE_SECURE=true`, `ALLOWED_ORIGINS=https://vault.example.com`.
+4. Перезапуск:
 
 ```bash
 docker compose up -d
 docker compose logs -f web
 ```
 
-Caddy сам получит сертификат Let's Encrypt. Проверка:
+Caddy сам получит сертификат Let's Encrypt и будет продлевать его. Проверка:
 
 ```bash
 curl -I https://vault.example.com
 ```
 
 Порт 80 должен быть доступен из интернета — это условие выпуска сертификата. Если 80 занят
-другим сервисом, остановите его или используйте DNS-валидацию (в бете не настроена).
+другим сервисом, освободите его; DNS-валидация в этой бете не настроена.
 
-### 7. Бэкап
+## 7. Файрвол
+
+Локальный HTTP-режим:
+
+```bash
+sudo ufw allow OpenSSH
+sudo ufw allow 8080/tcp
+sudo ufw enable
+sudo ufw status
+```
+
+HTTPS-режим:
+
+```bash
+sudo ufw allow OpenSSH
+sudo ufw allow 80,443/tcp
+sudo ufw enable
+```
+
+Порт `APP_PORT` в HTTPS-режиме — это 80, отдельно открывать 8080 не нужно. Не оставляйте
+бету открытой в интернет без HTTPS: регистрация пока открыта.
+
+## 8. Бэкапы
 
 ```bash
 ./scripts/backup.sh /var/backups/vault
 ls -lh /var/backups/vault
 ```
 
-В архив входят дамп базы, репозитории, `.env` и контрольная сумма. Хранится 14 дней
-(`BACKUP_RETENTION_DAYS` меняет срок).
+В архив входят дамп Postgres, каталог `/data` (репозитории, SSH-ключи, `known_hosts`) и `.env`.
+Архив и `.sha256` создаются с правами `600`; хранятся 14 дней, срок меняется
+`BACKUP_RETENTION_DAYS`.
 
 Cron:
 
@@ -157,51 +215,47 @@ crontab -e
 0 3 * * * cd /opt/vault && ./scripts/backup.sh /var/backups/vault >> /var/log/vault-backup.log 2>&1
 ```
 
-### 8. Обновление
+API должен быть запущен: скрипт делает `pg_dump` и архивирует данные через контейнер.
+
+## 9. Обновление
+
+### Если установлен тег беты
+
+```bash
+cd /opt/vault
+./scripts/backup.sh /var/backups/vault
+git fetch --tags --depth 1
+git checkout v0.6.0-beta.1
+docker compose up -d --build
+./scripts/smoke.sh
+```
+
+Миграции применяются автоматически при старте API. Для перехода на следующий тег замените
+версию в `git checkout`.
+
+### Если работаете с веткой `main`
 
 ```bash
 cd /opt/vault
 ./scripts/update.sh
 ```
 
-Скрипт делает бэкап, `git pull --ff-only`, пересборку, ждёт health и печатает версию.
-Если health не поднялся — остановится и подскажет, как откатиться.
+Скрипт делает бэкап, `git pull --ff-only`, обновляет `APP_VERSION` и `GIT_SHA`, пересобирает
+стек и ждёт health. Если health не поднялся — остановится и подскажет команду отката.
 
-### 9. Восстановление
-
-```bash
-./scripts/restore.sh /var/backups/vault/vault-2026-01-15T03-00-00.tar.gz
-# или без интерактивного подтверждения:
-./scripts/restore.sh /var/backups/vault/vault-...tar.gz --yes
-```
-
-Скрипт проверяет сумму, останавливает API и web, пересоздаёт базу, распаковывает репозитории,
-поднимает стек и ждёт health. `.env` из архива используется, только если локального нет.
-
-### 10. Диагностика
+## 10. Восстановление
 
 ```bash
-docker compose ps
-docker compose logs -f api --tail=100
-docker compose logs -f web --tail=50
-./scripts/smoke.sh
+./scripts/restore.sh /var/backups/vault/vault-2026-12-02T03-00-00.tar.gz
+# без интерактивного подтверждения:
+./scripts/restore.sh /var/backups/vault/vault-2026-12-02T03-00-00.tar.gz --yes
 ```
 
-Частые проблемы:
+Скрипт проверяет контрольную сумму, останавливает API и web, пересоздаёт базу, распаковывает
+репозитории, поднимает стек и ждёт health. `.env` из архива используется, только если
+локального нет. Восстановление заменяет текущие данные — проверяйте его на тестовом стенде.
 
-| Симптом | Причина |
-|---|---|
-| `port is already allocated` | занят `APP_PORT`/`HTTPS_PORT` — поменяйте в `.env` |
-| 403 на сохранение | `ALLOWED_ORIGINS` не совпадает с адресом в браузере |
-| Не подключается репозиторий | нет доступа к GitHub с сервера, проверьте deploy key и `ssh -T git@github.com` |
-| Caddy не получает сертификат | DNS ещё не обновился или порт 80 закрыт |
-| API перезапускается | `docker compose logs api`, чаще всего неверный `DATABASE_URL` или миграции |
-
----
-
-## Вариант B. Ansible
-
-### 1. Подготовка
+## 11. Ansible
 
 На машине, откуда ставите:
 
@@ -209,13 +263,6 @@ docker compose logs -f web --tail=50
 python3 -m venv .venv
 . .venv/bin/activate
 pip install ansible-core
-```
-
-Нужен SSH-доступ на сервер и deploy key от репозитория.
-
-### 2. Inventory
-
-```bash
 cp ansible/inventory.example.ini ansible/inventory.ini
 nano ansible/inventory.ini
 ```
@@ -225,84 +272,83 @@ nano ansible/inventory.ini
 192.168.1.10 ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/id_ed25519
 
 [vault:vars]
-vault_repo_key=~/.ssh/vault_deploy
+vault_repo_key=~/.ssh/vault_source
+vault_branch=v0.6.0-beta.1
 app_port=8080
 vault_site_address=":80"
 allowed_origins=http://192.168.1.10:8080
 ```
 
-### 3. Запуск
+Запуск:
 
 ```bash
 ansible-playbook -i ansible/inventory.ini ansible/playbook.yml --ask-become-pass
 ```
 
-Плейбук:
+Плейбук ставит Docker, копирует deploy-ключ, клонирует репозиторий, генерирует `.env`,
+собирает стек, ждёт `/api/health` и настраивает ufw. Повторный запуск идемпотентен:
+существующие `.env` и клон не перезаписываются.
 
-1. ставит Docker и базовые пакеты;
-2. копирует deploy key и настраивает `~/.ssh/config`;
-3. клонирует репозиторий в `/opt/vault`;
-4. генерирует `.env` со случайными секретами (если файла ещё нет);
-5. собирает и запускает стек;
-6. ждёт `/api/health`;
-7. настраивает ufw.
+Для HTTPS добавьте `vault_site_address=vault.example.com`, `app_port=80`,
+`cookie_secure=true` и `allowed_origins=https://vault.example.com`, затем запустите плейбук
+ещё раз. Подробности — в [ansible/README.md](ansible/README.md).
 
-Повторный запуск безопасен: существующие `.env` и клон не перезаписываются.
+## 12. Диагностика
 
-### 4. HTTPS
-
-```ini
-[vault:vars]
-vault_site_address=vault.example.com
-app_port=80
-cookie_secure=true
-allowed_origins=https://vault.example.com
+```bash
+docker compose ps
+docker compose logs -f api --tail=100
+docker compose logs -f web --tail=50
+./scripts/smoke.sh
 ```
 
-Запустите плейбук ещё раз. Caddy выпустит сертификат, если DNS уже указывает на сервер.
+| Симптом | Что проверить |
+|---|---|
+| `port is already allocated` | занят `APP_PORT` или `HTTPS_PORT`; поменяйте в `.env` |
+| 403 при сохранении/входе | `ALLOWED_ORIGINS` не совпадает с адресом в браузере |
+| Не подключается репозиторий | доступ к git с сервера, deploy key, `ssh -T git@github.com` |
+| Caddy не получает сертификат | DNS ещё не обновился, порт 80 закрыт, домен не совпадает |
+| API перезапускается | `docker compose logs api`; чаще всего `DATABASE_URL` или миграции |
+| Пустой интерфейс после обновления | `docker compose up -d --build web`; проверьте `GIT_SHA` в `/api/version` |
 
----
-
-## После установки
-
-1. Откройте адрес, зарегистрируйте аккаунт.
-2. Подключите репозиторий: HTTPS с токеном или SSH с deploy-ключом.
-3. Настройте cron для бэкапов.
-4. Проверьте восстановление на тестовом архиве (не только наличие бэкапа).
-
-Регистрация в бете открыта. Закрытие регистрации и управление пользователями появятся
-в админ-панели (M3).
-
-## Обновление и откат
+## 13. Удаление
 
 ```bash
 cd /opt/vault
-./scripts/update.sh
-```
-
-Откат:
-
-```bash
-docker compose down
-./scripts/restore.sh /var/backups/vault/<последний архив> --yes
-git checkout <предыдущий тег>
-./scripts/update.sh
-```
-
-## Удаление
-
-```bash
-cd /opt/vault
-docker compose down
-docker volume rm vault_pgdata vault_vault-data
+docker compose down -v
+cd /
 rm -rf /opt/vault
 ```
 
-Это удаляет все заметки и историю безвозвратно. Перед удалением сделайте бэкап.
+`docker compose down -v` удаляет тома с Postgres и репозиториями. Это необратимо: сначала
+сделайте бэкап и убедитесь, что он восстановим.
 
-## Безопасность
+## 14. Переменные окружения
 
-- Не открывайте бета-версию в интернет без HTTPS.
-- `.env` и бэкапы содержат секреты — держите их с правами `600`.
-- Регулярно обновляйтесь: `./scripts/update.sh`.
-- Деплой-ключ даёт доступ только к одному репозиторию; отзывайте его при компрометации.
+| Переменная | По умолчанию | Назначение |
+|---|---|---|
+| `PORT` | `3000` | порт API внутри контейнера |
+| `DATABASE_URL` | `postgres://vault:vault@db:5432/vault` | Postgres |
+| `DATA_DIR` | `/data` в Docker | репозитории и служебные файлы |
+| `SESSION_SECRET` | — | подпись cookie, обязателен в production |
+| `ENCRYPTION_KEY` | — | AES-256-GCM для токенов и SSH-ключей |
+| `COOKIE_SECURE` | `false` | `true` при HTTPS |
+| `ALLOWED_ORIGINS` | пусто | разрешённые Origin через запятую |
+| `APP_PORT` | `8080` | внешний порт web-контейнера |
+| `HTTPS_PORT` | `443` | внешний порт HTTPS |
+| `VAULT_SITE_ADDRESS` | `:80` | адрес Caddy: `:80` или домен |
+| `SSH_STRICT_HOST_KEY_CHECKING` | `accept-new` | `yes` — отвергать неизвестный host key |
+| `VAULT_LOCK_TIMEOUT_MS` | `15000` | ожидание блокировки vault, затем `423` |
+| `RUN_JOBS` | `true` | `false` — не запускать очередь push в этом процессе |
+| `BACKUP_RETENTION_DAYS` | `14` | срок хранения бэкапов |
+
+## 15. После установки
+
+1. Проверьте `./scripts/smoke.sh` и вход в интерфейс.
+2. Подключите репозиторий с заметками и сохраните тестовую заметку.
+3. Настройте cron для бэкапов.
+4. Восстановите бэкап на тестовом стенде — не только создайте архив.
+5. Если сервер доступен из интернета, включите HTTPS до регистрации реальных пользователей.
+
+Регистрация в бете открыта, админ-панели и приглашений пока нет. Это ограничение описано
+в [BETA-RELEASE.md](BETA-RELEASE.md).
