@@ -462,9 +462,17 @@ export default async function vaultRoutes(app: FastifyInstance): Promise<void> {
     const stat = await fs.stat(absolute).catch(() => null);
     if (!stat?.isFile()) throw new HttpError(404, 'Файл не найден', 'not_found');
 
+    const mime = mimeFor(absolute);
+    const inlineSafe = /^(image\/(png|jpeg|gif|webp|avif)|application\/pdf|video\/|audio\/|text\/plain)/.test(
+      mime,
+    );
+    if (!inlineSafe) {
+      reply.header('content-disposition', 'attachment');
+    }
     reply.header('cache-control', 'private, max-age=120');
     reply.header('x-content-type-options', 'nosniff');
-    return reply.type(mimeFor(absolute)).send(createReadStream(absolute));
+    reply.header('content-security-policy', "default-src 'none'; sandbox");
+    return reply.type(mime).send(createReadStream(absolute));
   });
 
   app.get('/vaults/:vaultId/commits', async (request) => {

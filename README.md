@@ -73,6 +73,7 @@ SSH Keys), вернитесь и нажмите «Проверить досту�
 - История: список коммитов, diff по файлу и восстановление версии новым коммитом.
 - Полнотекстовый поиск: Postgres FTS (`russian` + `english`) плюс `pg_trgm` по заголовкам.
 - Wiki-ссылки `[[…]]`, относительные ссылки на `.md`, картинки через `/raw`.
+- Вложения: загрузка файла, коммит `attach: …` и вставка markdown в позицию курсора.
 - Подключение по HTTPS (токен) и SSH (deploy-ключ), аудит действий, защита от path traversal.
 
 ![Live preview](docs/live.png)
@@ -80,7 +81,7 @@ SSH Keys), вернитесь и нажмите «Проверить досту�
 ![История и diff](docs/history.png)
 
 Проверено: API-сценарии (регистрация → vault → чтение → правка → коммит → push → поиск →
-конфликт версий → SSH-key flow → история с diff и restore), интерфейс в headless Chrome и
+конфликт версий → SSH-key flow → история с diff и restore → вложения), интерфейс в headless Chrome и
 Docker-стек: `docker compose up`, миграции, SPA за Caddy, генерация SSH-ключей и git внутри
 контейнера.
 
@@ -163,6 +164,7 @@ $DATA_DIR/
 | GET | `/api/vaults/:id/note?path=` | заметка (body, content, etag) |
 | PUT | `/api/vaults/:id/note` | сохранить, проверив `etag` |
 | POST | `/api/vaults/:id/note` | создать заметку |
+| POST | `/api/vaults/:id/attachment` | загрузить вложение (multipart, до 25 МБ) |
 | GET | `/api/vaults/:id/commits` | история vault |
 | GET | `/api/vaults/:id/commits/:sha?path=` | diff коммита, опционально по файлу |
 | GET | `/api/vaults/:id/note/history?path=` | коммиты, затрагивающие заметку |
@@ -178,11 +180,13 @@ $DATA_DIR/
 - Токены и приватные SSH-ключи шифруются AES-256-GCM ключом из `ENCRYPTION_KEY`; при git-операции
   ключ существует только как файл 0600 в `$DATA_DIR/tmp` и удаляется сразу после.
 - Пути нормализуются и проверяются на выход за пределы vault, `.git` недоступен.
+- Файлы из `/raw` отдаются с `Content-Security-Policy: sandbox`; небезопасные типы (например SVG)
+  принудительно скачиваются, а не открываются inline.
 - Git вызывается через `execFile` с массивом аргументов, без shell-интерполяции.
 
 ## Дальше по плану
 
-M1 — live preview и история с diff/восстановлением готовы; дальше вложения, блокировки на Redis,
+M1 — live preview, история с diff/восстановлением и вложения готовы; дальше блокировки на Redis,
 отдельный worker и очередь коммитов.
 M2 — обратные ссылки, граф, теги, свойства, шаблоны.
 M3 — собственный хостинг репозиториев, ветки и review-flow, OIDC/SSO, админка.

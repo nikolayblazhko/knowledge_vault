@@ -1,8 +1,18 @@
-import { lazy, Suspense, useMemo, type MouseEvent } from 'react';
+import {
+  lazy,
+  Suspense,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type MouseEvent,
+} from 'react';
+import { describeError } from '../api';
 import { renderMarkdown, stripFrontmatter } from '../markdown';
 import type { Note } from '../types';
-import { AlertIcon, BookIcon, HistoryIcon } from '../icons';
+import { AlertIcon, BookIcon, HistoryIcon, PaperclipIcon, XIcon } from '../icons';
 import { formatDateTime } from '../utils';
+import type { MarkdownEditorHandle } from '../editor/MarkdownEditor';
 const MarkdownEditor = lazy(() =>
   import('../editor/MarkdownEditor').then((module) => ({ default: module.MarkdownEditor })),
 );
@@ -26,6 +36,7 @@ type Props = {
   onOpenNote: (path: string) => void;
   onHistory: () => void;
   onCreate: () => void;
+  onAttach: (file: File) => Promise<string>;
 };
 
 export function NoteView({
@@ -45,6 +56,7 @@ export function NoteView({
   onOpenNote,
   onHistory,
   onCreate,
+  onAttach,
 }: Props) {
   // While editing, the preview reflects unsaved changes (frontmatter is not rendered).
   const previewSource = dirty && draft ? stripFrontmatter(draft) : (note?.body ?? '');
@@ -57,6 +69,50 @@ export function NoteView({
     const text = (draft || note?.body || '').trim();
     return text ? text.split(/\s+/).length : 0;
   }, [draft, note]);
+
+  const editorRef = useRef<MarkdownEditorHandle | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+  const [attachError, setAttachError] = useState<string | null>(null);
+
+  async function attachFile(file: File | null | undefined) {
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      setAttachError('Файл больше 25 МБ');
+      return;
+    }
+    setUploading(true);
+    setAttachError(null);
+    try {
+      const markdown = await onAttach(file);
+      editorRef.current?.insertText(markdown);
+    } catch (err) {
+      setAttachError(describeError(err));
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    if (mode === 'reading') return;
+    if (Array.from(event.dataTransfer.types).includes('Files')) {
+      event.preventDefault();
+      setDragActive(true);
+    }
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLDivElement>) {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    setDragActive(false);
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    if (mode === 'reading') return;
+    event.preventDefault();
+    setDragActive(false);
+    void attachFile(event.dataTransfer.files?.[0]);
+  }
 
   if (!note) {
     return (
@@ -141,6 +197,26 @@ export function NoteView({
           <button className="icon-btn" onClick={onHistory} title="История версий">
             <HistoryIcon />
           </button>
+          {mode !== 'reading' && (
+            <>
+              <button
+                className="icon-btn"
+                onClick={() => fileInputRef.current?.click()}
+                title="Прикрепить файл"
+              >
+                <PaperclipIcon />
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="hidden-input"
+                onChange={(event) => {
+                  void attachFile(event.target.files?.[0]);
+                  event.target.value = '';
+                }}
+              />
+            </>
+          )}
           <button
             className="btn primary"
             onClick={() => onSave()}
@@ -168,8 +244,25 @@ export function NoteView({
         </div>
       )}
 
+      {attachError && (
+        <div className="banner error">
+          <AlertIcon />
+          <span className="grow">{attachError}</span>
+          <button className="icon-btn" onClick={() => setAttachError(null)} aria-label="Скрыть">
+            <XIcon />
+          </button>
+        </div>
+      )}
+
       <div className="note-scroll">
-        <div className="note-wrap">
+        <div
+          className={dragActive ? 'note-wrap drop-active' : 'note-wrap'}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+        >
+          {dragActive && <div className="attach-overlay">Отпустите файл, чтобы прикрепить</div>}
+          {uploading && <div className="attach-overlay">Загружаю вложение…</div>}
           <div className="note-meta">
             <span>Обновлено {formatDateTime(note.updatedAt)}</span>
             <span className="dot">·</span>
@@ -187,6 +280,7 @@ export function NoteView({
           ) : (
             <Suspense fallback={<div className="editor-loading">Загружаю редактор…</div>}>
               <MarkdownEditor
+                ref={editorRef}
                 docKey={note.path}
                 value={draft}
                 mode={mode}

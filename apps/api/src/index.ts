@@ -1,5 +1,6 @@
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
+import multipart from '@fastify/multipart';
 import { env } from './env.js';
 import { migrate, pool, query } from './db.js';
 import { HttpError } from './http.js';
@@ -8,6 +9,7 @@ import authRoutes from './routes/auth.js';
 import vaultRoutes from './routes/vaults.js';
 import noteRoutes from './routes/notes.js';
 import searchRoutes from './routes/search.js';
+import attachmentRoutes from './routes/attachments.js';
 
 const app = Fastify({
   logger: { level: process.env.LOG_LEVEL ?? 'info' },
@@ -18,6 +20,9 @@ const app = Fastify({
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 await app.register(cookie, { secret: env.sessionSecret });
+await app.register(multipart, {
+  limits: { fileSize: 25 * 1024 * 1024, files: 1, fields: 10 },
+});
 
 app.addHook('onRequest', async (request) => {
   if (SAFE_METHODS.has(request.method)) return;
@@ -78,6 +83,7 @@ await app.register(authRoutes, { prefix: '/api' });
 await app.register(vaultRoutes, { prefix: '/api' });
 await app.register(noteRoutes, { prefix: '/api' });
 await app.register(searchRoutes, { prefix: '/api' });
+await app.register(attachmentRoutes, { prefix: '/api' });
 
 async function start(): Promise<void> {
   await initGit();

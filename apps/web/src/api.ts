@@ -69,6 +69,16 @@ export function describeError(error: unknown): string {
   return 'Неизвестная ошибка';
 }
 
+export type AttachmentResult = {
+  path: string;
+  name: string;
+  size: number;
+  mime: string;
+  commit: { sha: string; short: string; empty: boolean };
+  push: { ok: boolean; error?: string } | null;
+  syncState: string;
+};
+
 export type SaveResult = {
   note: Note;
   commit: { sha: string; short: string; empty: boolean };
@@ -173,6 +183,26 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ path, sha }),
     }),
+
+  uploadAttachment: async (vaultId: string, file: File): Promise<AttachmentResult> => {
+    const form = new FormData();
+    form.append('file', file);
+    const response = await fetch(`/api/vaults/${vaultId}/attachment`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: form,
+    });
+    const text = await response.text();
+    const data = text ? JSON.parse(text) : null;
+    if (!response.ok) {
+      throw new ApiError(
+        response.status,
+        (data as { error?: string } | null)?.error ?? 'Не удалось загрузить файл',
+        (data as { code?: string } | null)?.code,
+      );
+    }
+    return data as AttachmentResult;
+  },
 
   search: (vaultId: string, query: string) =>
     request<{ results: SearchResult[]; query: string }>(

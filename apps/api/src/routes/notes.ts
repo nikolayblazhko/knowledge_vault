@@ -2,14 +2,13 @@ import type { FastifyInstance } from 'fastify';
 import fs from 'node:fs/promises';
 import { z } from 'zod';
 import { query } from '../db.js';
-import { decryptSecret } from '../crypto.js';
 import { HttpError, parseInput } from '../http.js';
 import { logAudit, requireUser, requireVaultAccess, type SessionUser, type VaultAccess } from '../auth.js';
-import { commitAll, fileAtCommit, logRepo, pushRepo } from '../git.js';
+import { publishCommit } from '../publish.js';
+import { fileAtCommit, logRepo } from '../git.js';
 import { indexNote, noteByPath, writeNote } from '../indexer.js';
 import { readFileInside, resolveInside } from '../files.js';
-import { tokenUsername, vaultDir } from '../storage.js';
-import { materializeSshKey } from '../ssh.js';
+import { vaultDir } from '../storage.js';
 
 const saveSchema = z.object({
   path: z.string().trim().min(1).max(1000),
@@ -81,30 +80,14 @@ async function commitAfterWrite(
   const current = await noteByPath(vaultId, notePath);
   if (!current) throw new HttpError(500, 'Заметка не найдена после записи', 'internal');
 
-  const commit = await commitAll(dir, {
+  const { commit, push, syncState } = await publishCommit({
+    vaultId,
+    dir,
+    access,
     message: options.message ?? `note: ${parsed.title}`,
     author: { name: user.name, email: user.email },
     trailers: [`Note-Id=${current.id}`, `Edited-By=${user.email}`],
   });
-
-  let push: { ok: boolean; error?: string } | null = null;
-  if (access.repoUrl) {
-    const token = decryptSecret(access.tokenEnc);
-    const privateKey = decryptSecret(access.sshPrivateEnc);
-    const key = privateKey ? await materializeSshKey(vaultId, privateKey) : null;
-    try {
-      push = await pushRepo(dir, token, tokenUsername(access.provider), key?.path);
-    } finally {
-      if (key) await key.cleanup();
-    }
-    request.log.info({ vaultId, push: push.ok, sha: commit.short }, 'vault push');
-  }
-
-  const syncState = push && !push.ok ? 'unpushed' : 'ok';
-  await query('update vaults set sync_state = $2, last_synced_at = now() where id = $1', [
-    vaultId,
-    syncState,
-  ]);
 
   const updated = await noteByPath(vaultId, notePath);
   if (!updated) throw new HttpError(500, 'Заметка не найдена после коммита', 'internal');

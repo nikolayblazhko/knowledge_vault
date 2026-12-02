@@ -22,3 +22,14 @@ export function pluralNotes(count: number): string {
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'заметки';
   return 'заметок';
 }
+
+export function relativeFilePath(notePath: string, targetPath: string): string {
+  const from = notePath.split('/').slice(0, -1);
+  const to = targetPath.split('/');
+  let common = 0;
+  while (common < from.length && common < to.length - 1 && from[common] === to[common]) {
+    common += 1;
+  }
+  const up = from.length - common;
+  return [...Array.from({ length: up }, () => '..'), ...to.slice(common)].join('/');
+}

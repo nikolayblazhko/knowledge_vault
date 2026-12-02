@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
 import { Compartment, EditorState } from '@codemirror/state';
 import { drawSelection, EditorView, keymap } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
@@ -14,6 +14,11 @@ type Props = {
   docKey: string;
   mode: Mode;
   onChange: (value: string) => void;
+};
+
+export type MarkdownEditorHandle = {
+  insertText: (text: string) => void;
+  focus: () => void;
 };
 
 const editorTheme = EditorView.theme(
@@ -48,13 +53,34 @@ const editorTheme = EditorView.theme(
   { dark: true },
 );
 
-export function MarkdownEditor({ value, docKey, mode, onChange }: Props) {
+export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
+  function MarkdownEditor({ value, docKey, mode, onChange }, ref) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   const valueRef = useRef(value);
   const modeRef = useRef(mode);
   const compartment = useRef(new Compartment());
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      insertText(text: string) {
+        const view = viewRef.current;
+        if (!view) return;
+        const { from, to } = view.state.selection.main;
+        view.dispatch({
+          changes: { from, to, insert: text },
+          selection: { anchor: from + text.length },
+        });
+        view.focus();
+      },
+      focus() {
+        viewRef.current?.focus();
+      },
+    }),
+    [],
+  );
 
   onChangeRef.current = onChange;
   valueRef.current = value;
@@ -128,4 +154,4 @@ export function MarkdownEditor({ value, docKey, mode, onChange }: Props) {
       className={mode === 'source' ? 'cm-host is-source' : 'cm-host'}
     />
   );
-}
+});

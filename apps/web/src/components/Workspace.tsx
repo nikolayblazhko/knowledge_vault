@@ -13,7 +13,7 @@ import {
 } from '../icons';
 import type { AuthSession, Note, RepoStatus, Tab, TreeNode, Vault } from '../types';
 import { collectDirs, firstNotePath, hasAnyNote, pathExists, resolveNoteTarget } from '../tree';
-import { initials, pluralNotes } from '../utils';
+import { initials, pluralNotes, relativeFilePath } from '../utils';
 import { ConnectDialog } from './ConnectDialog';
 import { CreateNoteDialog } from './CreateNoteDialog';
 import { HistoryPanel } from './HistoryPanel';
@@ -313,6 +313,20 @@ export function Workspace({
       setToast('Заметка создана и закоммичена');
     },
     [currentId, refreshTree, loadNote],
+  );
+
+  const attachFile = useCallback(
+    async (file: File) => {
+      if (!currentId || !note) throw new Error('Сначала откройте заметку');
+      const result = await api.uploadAttachment(currentId, file);
+      const relative = relativeFilePath(note.path, result.path);
+      const alt = file.name.replace(/\.[^.]+$/, '').replace(/[[\]]/g, '').trim() || 'файл';
+      setToast(`Вложение загружено · коммит ${result.commit.short}`);
+      return file.type.startsWith('image/')
+        ? `![${alt}](${relative})`
+        : `[${alt}](${relative})`;
+    },
+    [currentId, note],
   );
 
   const handleRestored = useCallback(
@@ -658,6 +672,7 @@ export function Workspace({
               setHistoryOpen(true);
             }}
             onCreate={() => setCreateOpen(true)}
+            onAttach={attachFile}
           />
         </main>
       </div>

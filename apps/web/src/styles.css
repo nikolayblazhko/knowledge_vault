@@ -1975,6 +1975,36 @@ kbd {
   font-size: 10px;
 }
 
+/* ---------- attachments ---------- */
+.note-wrap {
+  position: relative;
+}
+
+.hidden-input {
+  display: none;
+}
+
+.note-wrap.drop-active {
+  outline: 1px dashed var(--accent-line);
+  outline-offset: -8px;
+  border-radius: 8px;
+}
+
+.attach-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: rgba(20, 23, 27, 0.66);
+  backdrop-filter: blur(1px);
+  color: var(--accent);
+  font-size: 13px;
+  pointer-events: none;
+}
+
 /* ---------- responsive ---------- */
 @media (max-width: 1000px) {
   .onboard-main {
