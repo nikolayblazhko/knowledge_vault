@@ -1,0 +1,162 @@
+---
+- name: Install Vault
+  hosts: vault
+  become: true
+  vars:
+    vault_user: "{{ ansible_user }}"
+    vault_dir: /opt/vault
+    vault_repo: git@github.com:nikolayblazhko/knowledge_vault.git
+    vault_branch: main
+    vault_repo_key: ""
+    app_port: 8080
+    https_port: 443
+    vault_site_address: ":80"
+    cookie_secure: false
+    allowed_origins: "http://{{ ansible_host }}:{{ app_port }}"
+    configure_firewall: true
+    server_name: "{{ inventory_hostname }}"
+
+  tasks:
+    - name: Install base packages
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - git
+          - openssl
+          - python3
+        state: present
+        update_cache: true
+
+    - name: Install Docker
+      ansible.builtin.shell: curl -fsSL https://get.docker.com | sh
+      args:
+        creates: /usr/bin/docker
+      changed_when: true
+
+    - name: Add user to docker group
+      ansible.builtin.user:
+        name: "{{ vault_user }}"
+        groups: docker
+        append: true
+
+    - name: Require deploy key for the private repository
+      ansible.builtin.assert:
+        that: vault_repo_key | length > 0
+        fail_msg: >-
+          Укажите vault_repo_key (локальный путь к deploy-ключу) в inventory
+          или передайте -e vault_repo_key=~/.ssh/vault_deploy
+
+    - name: Ensure .ssh directory
+      ansible.builtin.file:
+        path: "/home/{{ vault_user }}/.ssh"
+        state: directory
+        owner: "{{ vault_user }}"
+        group: "{{ vault_user }}"
+        mode: "0700"
+
+    - name: Copy deploy key
+      ansible.builtin.copy:
+        src: "{{ vault_repo_key }}"
+        dest: "/home/{{ vault_user }}/.ssh/vault_deploy"
+        owner: "{{ vault_user }}"
+        group: "{{ vault_user }}"
+        mode: "0600"
+
+    - name: Point github.com at the deploy key
+      ansible.builtin.blockinfile:
+        path: "/home/{{ vault_user }}/.ssh/config"
+        create: true
+        owner: "{{ vault_user }}"
+        group: "{{ vault_user }}"
+        mode: "0600"
+        marker: "# {mark} vault deploy key"
+        block: |
+          Host github.com
+            IdentityFile ~/.ssh/vault_deploy
+            IdentitiesOnly yes
+            StrictHostKeyChecking accept-new
+
+    - name: Create install directory
+      ansible.builtin.file:
+        path: "{{ vault_dir }}"
+        state: directory
+        owner: "{{ vault_user }}"
+        group: "{{ vault_user }}"
+        mode: "0755"
+
+    - name: Clone repository
+      ansible.builtin.command: >-
+        git clone --branch {{ vault_branch }} {{ vault_repo }} {{ vault_dir }}
+      args:
+        creates: "{{ vault_dir }}/.git"
+      become_user: "{{ vault_user }}"
+      environment:
+        GIT_SSH_COMMAND: "ssh -i /home/{{ vault_user }}/.ssh/vault_deploy -o StrictHostKeyChecking=accept-new"
+
+    - name: Check .env
+      ansible.builtin.stat:
+        path: "{{ vault_dir }}/.env"
+      register: env_file
+
+    - name: Write .env with generated secrets
+      ansible.builtin.copy:
+        dest: "{{ vault_dir }}/.env"
+        owner: "{{ vault_user }}"
+        group: "{{ vault_user }}"
+        mode: "0600"
+        content: |
+          POSTGRES_USER=vault
+          POSTGRES_PASSWORD={{ lookup('password', '/dev/null length=32 chars=hexdigits') }}
+          POSTGRES_DB=vault
+          SESSION_SECRET={{ lookup('password', '/dev/null length=64 chars=hexdigits') }}
+          ENCRYPTION_KEY={{ lookup('password', '/dev/null length=64 chars=hexdigits') }}
+          COOKIE_SECURE={{ cookie_secure | lower }}
+          ALLOWED_ORIGINS={{ allowed_origins }}
+          APP_PORT={{ app_port }}
+          HTTPS_PORT={{ https_port }}
+          VAULT_SITE_ADDRESS={{ vault_site_address }}
+          APP_VERSION=0.5.0-beta.1
+          GIT_SHA=dev
+      when: not env_file.stat.exists
+
+    - name: Build and start the stack
+      ansible.builtin.command: docker compose up -d --build
+      args:
+        chdir: "{{ vault_dir }}"
+      register: compose_up
+      changed_when: true
+
+    - name: Wait for API health
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ app_port }}/api/health"
+        status_code: 200
+      register: health
+      until: health.status == 200
+      retries: 30
+      delay: 5
+      changed_when: false
+
+    - name: Configure firewall
+      when: configure_firewall | bool
+      block:
+        - name: Install ufw
+          ansible.builtin.apt:
+            name: ufw
+            state: present
+
+        - name: Allow SSH and web ports
+          ansible.builtin.command: "ufw allow {{ item }}/tcp"
+          loop: "{{ [22, app_port, https_port] | unique }}"
+          changed_when: false
+
+        - name: Enable firewall
+          ansible.builtin.command: ufw --force enable
+          changed_when: false
+
+    - name: Show result
+      ansible.builtin.debug:
+        msg:
+          - "Vault установлен в {{ vault_dir }}"
+          - "Откройте http://{{ ansible_host }}:{{ app_port }}"
+          - "Версия: {{ health.json.version | default('unknown') }}"

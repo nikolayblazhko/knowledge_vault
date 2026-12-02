@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+if [ ! -f .env ]; then
+  echo "Нет .env" >&2
+  exit 1
+fi
+
+# shellcheck disable=SC1091
+set -a; . ./.env; set +a
+PORT="${APP_PORT:-8080}"
+BASE="http://127.0.0.1:$PORT"
+
+echo "== compose =="
+docker compose ps
+
+echo
+echo "== health =="
+curl -fsS "$BASE/api/health"
+echo
+
+echo "== version =="
+curl -fsS "$BASE/api/version"
+echo
+
+echo "== ui =="
+curl -fsS -o /dev/null -w "index: %{http_code}\n" "$BASE/"
+
+echo
+echo "Smoke OK"

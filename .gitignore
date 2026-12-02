@@ -10,3 +10,5 @@ apps/*/dist/
 .tmp-pg/
 .docker-config/
 .tmp-ui/
+.tmp-ansible/
+.tmp-caddy/

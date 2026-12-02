@@ -16,6 +16,8 @@ random_hex() {
   fi
 }
 
+git_sha=$(git rev-parse --short HEAD 2>/dev/null || echo dev)
+
 cat > .env <<EOF
 POSTGRES_USER=vault
 POSTGRES_PASSWORD=$(random_hex)
@@ -25,6 +27,10 @@ ENCRYPTION_KEY=$(random_hex)
 COOKIE_SECURE=false
 ALLOWED_ORIGINS=http://localhost:8080
 APP_PORT=8080
+HTTPS_PORT=443
+VAULT_SITE_ADDRESS=:80
+APP_VERSION=0.5.0-beta.1
+GIT_SHA=$git_sha
 EOF
 
 chmod 600 .env

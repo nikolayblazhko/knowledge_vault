@@ -10,3 +10,10 @@ docs
 mockup
 *.log
 .env
+ansible
+.tmp-caddy
+.tmp-ansible
+BETA-PLAN.md
+ROADMAP.md
+CHANGELOG.md
+INSTALL.md

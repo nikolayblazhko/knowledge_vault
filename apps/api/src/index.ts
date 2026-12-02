@@ -41,7 +41,17 @@ app.addHook('onRequest', async (request) => {
   }
 });
 
-app.get('/api/health', async () => ({ ok: true, service: 'vault-api', version: '0.1.0' }));
+app.get('/api/health', async () => ({
+  ok: true,
+  service: 'vault-api',
+  version: env.version,
+}));
+
+app.get('/api/version', async () => ({
+  version: env.version,
+  commit: env.gitSha,
+  node: process.version,
+}));
 
 // Error/404 handlers must be registered before plugin routes: Fastify captures
 // them into child contexts at registration time.
