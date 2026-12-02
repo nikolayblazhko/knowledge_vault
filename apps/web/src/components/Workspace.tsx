@@ -72,6 +72,27 @@ function relocatePath(path: string, from: string, to: string): string {
   return path;
 }
 
+function tabDropTarget(
+  clientX: number,
+  container: HTMLElement,
+): { path: string; side: 'before' | 'after' } | null {
+  const elements = Array.from(container.querySelectorAll<HTMLElement>('.tab'));
+  if (elements.length === 0) return null;
+
+  for (const element of elements) {
+    const path = element.dataset.tabPath;
+    if (!path) continue;
+    const rect = element.getBoundingClientRect();
+    if (clientX < rect.left + rect.width / 2) {
+      return { path, side: 'before' };
+    }
+  }
+
+  const last = elements[elements.length - 1];
+  const path = last?.dataset.tabPath;
+  return path ? { path, side: 'after' } : null;
+}
+
 function findTreeNode(nodes: TreeNode[], path: string): TreeNode | null {
   for (const node of nodes) {
     if (node.path === path) return node;
@@ -1176,7 +1197,32 @@ export function Workspace({
         />
 
         <main className={panelOpen ? 'workspace has-panel' : 'workspace'}>
-          <div className="tabs" role="tablist" aria-label="Открытые заметки">
+          <div
+            className="tabs"
+            role="tablist"
+            aria-label="Открытые заметки"
+            onDragOver={(event) => {
+              if (!dragTab) return;
+              if ((event.target as HTMLElement).closest('.tab')) return;
+              event.preventDefault();
+              const target = tabDropTarget(event.clientX, event.currentTarget);
+              if (target) setDropTarget(target);
+            }}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+                setDropTarget(null);
+              }
+            }}
+            onDrop={(event) => {
+              if (!dragTab) return;
+              if ((event.target as HTMLElement).closest('.tab')) return;
+              event.preventDefault();
+              const target = tabDropTarget(event.clientX, event.currentTarget);
+              if (target) reorderTabs(dragTab, target.path, target.side);
+              setDragTab(null);
+              setDropTarget(null);
+            }}
+          >
             {tabs.map((tab) => (
               <div
                 key={tab.path}
@@ -1218,6 +1264,7 @@ export function Workspace({
                 onDragOver={(event) => {
                   if (!dragTab || dragTab === tab.path) return;
                   event.preventDefault();
+                  event.stopPropagation();
                   const rect = event.currentTarget.getBoundingClientRect();
                   const side =
                     event.clientX < rect.left + rect.width / 2 ? 'before' : 'after';
@@ -1231,6 +1278,7 @@ export function Workspace({
                 }}
                 onDrop={(event) => {
                   event.preventDefault();
+                  event.stopPropagation();
                   if (!dragTab || dragTab === tab.path) {
                     flipSnapshotRef.current = null;
                     setDragTab(null);
@@ -1252,6 +1300,7 @@ export function Workspace({
                   }, 0);
                 }}
                 title={tab.path}
+                data-tab-path={tab.path}
               >
                 <span className="tab-name">{tab.title}</span>
                 {tab.dirty && <span className="tab-dirty" />}
