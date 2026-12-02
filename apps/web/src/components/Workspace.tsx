@@ -29,7 +29,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { HistoryPanel } from './HistoryPanel';
 import { NoteView } from './NoteView';
 import { Onboarding } from './Onboarding';
-import { SearchOverlay } from './SearchOverlay';
+import { SearchBox } from './SearchBox';
 import { Sidebar } from './Sidebar';
 
 const LAST_VAULT = 'vault.lastVault';
@@ -106,7 +106,6 @@ export function Workspace({
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const [searchOpen, setSearchOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyPath, setHistoryPath] = useState<string | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
@@ -244,6 +243,11 @@ export function Workspace({
 
   const hasNotes = useMemo(() => hasAnyNote(tree), [tree]);
   const visibleTree = useMemo(() => filterTree(tree, notesOnly), [tree, notesOnly]);
+  const searchNotes = useMemo(
+    () => flattenNotes(tree).map((node) => ({ path: node.path, name: node.name })),
+    [tree],
+  );
+
   const wikiTargets = useMemo(() => {
     const targets = new Set<string>();
     for (const node of flattenNotes(tree)) {
@@ -689,10 +693,6 @@ export function Workspace({
         event.preventDefault();
         void save();
       }
-      if (mod && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setSearchOpen(true);
-      }
       if (mod && event.key.toLowerCase() === 'e') {
         event.preventDefault();
         setMode((current) =>
@@ -700,7 +700,6 @@ export function Workspace({
         );
       }
       if (event.key === 'Escape') {
-        setSearchOpen(false);
         setHistoryOpen(false);
         setConnectOpen(false);
         setCreateDialog(null);
@@ -785,11 +784,27 @@ export function Workspace({
           )}
         </span>
 
-        <button className="search-trigger" onClick={() => setSearchOpen(true)}>
-          <SearchIcon />
-          <span className="search-label">Поиск по vault…</span>
-          <kbd>⌘K</kbd>
-        </button>
+        <SearchBox
+          vaultId={activeVault.id}
+          notes={searchNotes}
+          notesOnly={notesOnly}
+          onOpenNote={openNote}
+          onNewNote={() => setCreateDialog({ kind: 'note', dir: activeDir })}
+          onNewFolder={() => setCreateDialog({ kind: 'folder', dir: activeDir })}
+          onSync={() => void sync()}
+          onHistory={() => {
+            if (!activePath) return;
+            setHistoryPath(activePath);
+            setHistoryOpen(true);
+          }}
+          onToggleMode={() =>
+            setMode((current) =>
+              current === 'reading' ? 'live' : current === 'live' ? 'source' : 'reading',
+            )
+          }
+          onToggleNotesOnly={() => setNotesOnly((value) => !value)}
+          onConnect={() => setConnectOpen(true)}
+        />
 
         <button
           className="icon-btn"
@@ -844,7 +859,13 @@ export function Workspace({
 
       <div className="shell">
         <nav className="ribbon" aria-label="Быстрые действия">
-          <button className="icon-btn" onClick={() => setSearchOpen(true)} title="Поиск">
+          <button
+            className="icon-btn"
+            onClick={() =>
+              window.dispatchEvent(new CustomEvent('vault:search', { detail: 'search' }))
+            }
+            title="Поиск"
+          >
             <SearchIcon />
           </button>
           <button
@@ -998,13 +1019,6 @@ export function Workspace({
         </div>
       </footer>
 
-      {searchOpen && (
-        <SearchOverlay
-          vaultId={activeVault.id}
-          onClose={() => setSearchOpen(false)}
-          onOpen={openNote}
-        />
-      )}
       {historyOpen && (
         <HistoryPanel
           vaultId={activeVault.id}
