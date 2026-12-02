@@ -303,19 +303,26 @@ export function SettingsDialog({
                       <strong>Акцентный цвет</strong>
                       <p className="settings-hint">Кнопки, ссылки, выделение</p>
                     </div>
-                    <div className="segmented">
-                      <button
-                        className={settings.appearance.accent === 'teal' ? 'active' : ''}
-                        onClick={() => patchAppearance('accent', 'teal')}
-                      >
-                        Тил
-                      </button>
-                      <button
-                        className={settings.appearance.accent === 'blue' ? 'active' : ''}
-                        onClick={() => patchAppearance('accent', 'blue')}
-                      >
-                        Синий
-                      </button>
+                    <div className="accent-swatches" role="group" aria-label="Акцентный цвет">
+                      {[
+                        { id: 'teal' as const, label: 'Тил', color: '#2dd4bf' },
+                        { id: 'blue' as const, label: 'Синий', color: '#60a5fa' },
+                      ].map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={
+                            settings.appearance.accent === item.id
+                              ? 'accent-swatch active'
+                              : 'accent-swatch'
+                          }
+                          style={{ backgroundColor: item.color }}
+                          aria-label={item.label}
+                          aria-pressed={settings.appearance.accent === item.id}
+                          title={item.label}
+                          onClick={() => patchAppearance('accent', item.id)}
+                        />
+                      ))}
                     </div>
                   </div>
 
