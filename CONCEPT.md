@@ -23,14 +23,12 @@
 и vault, подключение и создание git-репозитория по HTTPS, SSH (deploy-ключ) и `file://`, дерево
 файлов, чтение и правка Markdown, коммит и push, история, поиск по FTS, аудит. Проверено
 end-to-end на локальном Postgres 18 и в headless Chrome, включая SSH-flow и push в bare-remote.
-Запуск — в [README.md](README.md).
+Docker-стек собран и проверен: `docker compose up -d --build`, миграции, SPA за Caddy, API,
+генерация SSH-ключей и git внутри контейнера. Запуск — в [README.md](README.md).
 
 Отличия от плана на M0: OIDC/SSO перенесён в M3 (сейчас email + пароль), отдельный worker
 и Redis-очередь — в M1 (git-операции идут в процессе API, запись сериализуется мьютексом на
 vault), live preview — в M1 (сейчас чтение и source), собственный хостинг репозиториев — в M3.
-Docker-образы в среде разработки не собирались (сокет Docker недоступен процессу агента);
-конфигурация compose валидирована, первый `docker compose up -d --build` — на машине
-пользователя.
 
 ## 2. Зафиксированные решения
 
