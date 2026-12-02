@@ -14,10 +14,12 @@ import fs from 'node:fs/promises';
 
 export type UserSettings = {
   appearance: {
-    accent: 'teal' | 'blue';
+    accent: 'teal' | 'blue' | 'violet' | 'amber';
     density: 'comfort' | 'compact';
     editorFont: number;
     contentWidth: number;
+    fontFamily: 'sans' | 'serif' | 'mono';
+    lineHeight: 'compact' | 'normal' | 'relaxed';
   };
   editor: {
     defaultMode: 'reading' | 'live' | 'source';
@@ -35,6 +37,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
     density: 'comfort',
     editorFont: 16,
     contentWidth: 820,
+    fontFamily: 'sans',
+    lineHeight: 'normal',
   },
   editor: {
     defaultMode: 'reading',
@@ -67,10 +71,12 @@ function mergeSettings(stored: unknown, patch: unknown): UserSettings {
 const settingsPatchSchema = z.object({
   appearance: z
     .object({
-      accent: z.enum(['teal', 'blue']),
+      accent: z.enum(['teal', 'blue', 'violet', 'amber']),
       density: z.enum(['comfort', 'compact']),
       editorFont: z.number().int().min(13).max(22),
       contentWidth: z.number().int().min(640).max(1100),
+      fontFamily: z.enum(['sans', 'serif', 'mono']),
+      lineHeight: z.enum(['compact', 'normal', 'relaxed']),
     })
     .partial()
     .optional(),

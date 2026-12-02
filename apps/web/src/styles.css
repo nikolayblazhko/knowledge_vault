@@ -3502,3 +3502,45 @@ body.resizing * {
   border-color: var(--accent-line);
   color: var(--accent);
 }
+
+/* ---------- typography presets ---------- */
+:root[data-accent='violet'] {
+  --accent: #a78bfa;
+  --accent-soft: rgba(167, 139, 250, 0.14);
+  --accent-line: rgba(167, 139, 250, 0.45);
+}
+
+:root[data-accent='amber'] {
+  --accent: #fbbf24;
+  --accent-soft: rgba(251, 191, 36, 0.13);
+  --accent-line: rgba(251, 191, 36, 0.42);
+}
+
+:root[data-font='serif'] {
+  --reading-font: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+}
+
+:root[data-font='mono'] {
+  --reading-font: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root[data-line-height='compact'] {
+  --editor-line-height: 1.55;
+}
+
+:root[data-line-height='normal'] {
+  --editor-line-height: 1.75;
+}
+
+:root[data-line-height='relaxed'] {
+  --editor-line-height: 1.95;
+}
+
+.markdown {
+  font-family: var(--reading-font, inherit);
+  line-height: var(--editor-line-height, 1.75);
+}
+
+.cm-host {
+  font-family: var(--reading-font, inherit);
+}

@@ -65,7 +65,7 @@ const editorTheme = EditorView.theme(
     '.cm-line': { padding: '0' },
     '.cm-scroller': {
       fontFamily: 'inherit',
-      lineHeight: '1.75',
+      lineHeight: 'var(--editor-line-height, 1.75)',
       overflow: 'visible',
     },
     '.cm-cursor, .cm-dropCursor': {

@@ -231,6 +231,8 @@ export function SettingsDialog({ userName, userEmail, onClose, onPreview, onSave
                       {[
                         { id: 'teal' as const, label: 'Тил', color: '#2dd4bf' },
                         { id: 'blue' as const, label: 'Синий', color: '#60a5fa' },
+                        { id: 'violet' as const, label: 'Фиолетовый', color: '#a78bfa' },
+                        { id: 'amber' as const, label: 'Янтарный', color: '#fbbf24' },
                       ].map((item) => (
                         <button
                           key={item.id}
@@ -271,8 +273,62 @@ export function SettingsDialog({ userName, userEmail, onClose, onPreview, onSave
                     </div>
                   </div>
 
+                  <div className="settings-row">
+                    <div>
+                      <strong>Шрифт чтения</strong>
+                      <p className="settings-hint">Заметки и Live preview</p>
+                    </div>
+                    <div className="segmented">
+                      <button
+                        className={settings.appearance.fontFamily === 'sans' ? 'active' : ''}
+                        onClick={() => patchAppearance('fontFamily', 'sans')}
+                      >
+                        Sans
+                      </button>
+                      <button
+                        className={settings.appearance.fontFamily === 'serif' ? 'active' : ''}
+                        onClick={() => patchAppearance('fontFamily', 'serif')}
+                      >
+                        Serif
+                      </button>
+                      <button
+                        className={settings.appearance.fontFamily === 'mono' ? 'active' : ''}
+                        onClick={() => patchAppearance('fontFamily', 'mono')}
+                      >
+                        Mono
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="settings-row">
+                    <div>
+                      <strong>Межстрочный интервал</strong>
+                      <p className="settings-hint">Плотность текста в заметке</p>
+                    </div>
+                    <div className="segmented">
+                      <button
+                        className={settings.appearance.lineHeight === 'compact' ? 'active' : ''}
+                        onClick={() => patchAppearance('lineHeight', 'compact')}
+                      >
+                        Плотно
+                      </button>
+                      <button
+                        className={settings.appearance.lineHeight === 'normal' ? 'active' : ''}
+                        onClick={() => patchAppearance('lineHeight', 'normal')}
+                      >
+                        Обычно
+                      </button>
+                      <button
+                        className={settings.appearance.lineHeight === 'relaxed' ? 'active' : ''}
+                        onClick={() => patchAppearance('lineHeight', 'relaxed')}
+                      >
+                        Свободно
+                      </button>
+                    </div>
+                  </div>
+
                   <label className="field range-field">
-                    <span>Размер шрифта редактора · {settings.appearance.editorFont}px</span>
+                    <span>Размер текста · {settings.appearance.editorFont}px</span>
                     <input
                       type="range"
                       min={13}

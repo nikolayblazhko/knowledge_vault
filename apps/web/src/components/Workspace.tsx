@@ -226,6 +226,8 @@ export function Workspace({
     const root = document.documentElement;
     root.dataset.accent = userSettings.appearance.accent;
     root.dataset.density = userSettings.appearance.density;
+    root.dataset.font = userSettings.appearance.fontFamily;
+    root.dataset.lineHeight = userSettings.appearance.lineHeight;
     root.style.setProperty('--editor-font-size', `${userSettings.appearance.editorFont}px`);
     root.style.setProperty('--content-width', `${userSettings.appearance.contentWidth}px`);
   }, [userSettings]);

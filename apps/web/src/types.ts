@@ -82,10 +82,12 @@ export type CreateVaultResult = {
 
 export type UserSettings = {
   appearance: {
-    accent: 'teal' | 'blue';
+    accent: 'teal' | 'blue' | 'violet' | 'amber';
     density: 'comfort' | 'compact';
     editorFont: number;
     contentWidth: number;
+    fontFamily: 'sans' | 'serif' | 'mono';
+    lineHeight: 'compact' | 'normal' | 'relaxed';
   };
   editor: {
     defaultMode: 'reading' | 'live' | 'source';
