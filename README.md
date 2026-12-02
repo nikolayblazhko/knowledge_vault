@@ -1,5 +1,7 @@
 # Vault
 
+[![CI](https://github.com/nikolayblazhko/knowledge_vault/actions/workflows/ci.yml/badge.svg)](https://github.com/nikolayblazhko/knowledge_vault/actions/workflows/ci.yml)
+
 База знаний, которая живёт в git: заметки — обычные markdown-файлы в репозитории, каждое
 сохранение — коммит, а Postgres хранит только индекс и его можно пересобрать из репозитория.
 
