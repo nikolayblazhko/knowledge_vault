@@ -1,0 +1,10 @@
+node_modules/
+dist/
+data/
+.env
+*.log
+.DS_Store
+apps/*/node_modules/
+apps/*/dist/
+.npm-cache/
+.tmp-pg/

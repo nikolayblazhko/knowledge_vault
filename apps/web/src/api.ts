@@ -1,0 +1,137 @@
+import type { Commit, Note, RepoStatus, SearchResult, Session, TreeNode, Vault } from './types';
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  readonly details?: unknown;
+
+  constructor(status: number, message: string, code?: string, details?: unknown) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    credentials: 'same-origin',
+    ...init,
+    headers: {
+      'content-type': 'application/json',
+      ...(init?.headers ?? {}),
+    },
+  });
+
+  const text = await response.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+  }
+
+  if (!response.ok) {
+    const payload = data as { error?: string; code?: string; details?: unknown } | null;
+    throw new ApiError(
+      response.status,
+      payload?.error ?? `Ошибка запроса (${response.status})`,
+      payload?.code,
+      payload?.details,
+    );
+  }
+
+  return data as T;
+}
+
+export function describeError(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof Error) return error.message;
+  return 'Неизвестная ошибка';
+}
+
+export type SaveResult = {
+  note: Note;
+  commit: { sha: string; short: string; empty: boolean };
+  push: { ok: boolean; error?: string } | null;
+  syncState: string;
+};
+
+export type CreateNoteResult = {
+  note: Note;
+  commit: { sha: string; short: string };
+  push: { ok: boolean; error?: string } | null;
+  syncState: string;
+};
+
+export const api = {
+  me: () => request<Session>('/me'),
+
+  login: (email: string, password: string) =>
+    request<Session>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+
+  register: (name: string, email: string, password: string) =>
+    request<Session>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, password }),
+    }),
+
+  logout: () => request<{ ok: boolean }>('/auth/logout', { method: 'POST', body: '{}' }),
+
+  vaults: () => request<{ vaults: Vault[] }>('/vaults'),
+
+  vault: (vaultId: string) =>
+    request<{ vault: Vault; status: RepoStatus | null; commits: Commit[] }>(
+      `/vaults/${vaultId}`,
+    ),
+
+  createVault: (payload: {
+    repoUrl?: string;
+    token?: string;
+    name?: string;
+    create?: boolean;
+  }) =>
+    request<{ vault: Vault; notes: number; files: number }>('/vaults', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  sync: (vaultId: string) =>
+    request<{
+      notes: number;
+      files: number;
+      vault: Vault;
+      pull: { ok: boolean; conflict: boolean; message?: string } | null;
+    }>(`/vaults/${vaultId}/sync`, { method: 'POST', body: '{}' }),
+
+  tree: (vaultId: string) => request<{ tree: TreeNode[] }>(`/vaults/${vaultId}/tree`),
+
+  note: (vaultId: string, path: string) =>
+    request<{ note: Note }>(`/vaults/${vaultId}/note?path=${encodeURIComponent(path)}`),
+
+  saveNote: (vaultId: string, path: string, body: string, etag?: string) =>
+    request<SaveResult>(`/vaults/${vaultId}/note`, {
+      method: 'PUT',
+      body: JSON.stringify({ path, body, etag }),
+    }),
+
+  createNote: (vaultId: string, title: string) =>
+    request<CreateNoteResult>(`/vaults/${vaultId}/note`, {
+      method: 'POST',
+      body: JSON.stringify({ title }),
+    }),
+
+  commits: (vaultId: string, limit = 50) =>
+    request<{ commits: Commit[] }>(`/vaults/${vaultId}/commits?limit=${limit}`),
+
+  search: (vaultId: string, query: string) =>
+    request<{ results: SearchResult[]; query: string }>(
+      `/vaults/${vaultId}/search?q=${encodeURIComponent(query)}`,
+    ),
+};

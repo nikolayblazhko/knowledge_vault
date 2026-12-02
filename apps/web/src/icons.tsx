@@ -1,0 +1,147 @@
+import type { ReactNode, SVGProps } from 'react';
+
+type Props = SVGProps<SVGSVGElement>;
+
+function Svg({ children, ...props }: Props & { children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={16}
+      height={16}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const SearchIcon = (p: Props) => (
+  <Svg {...p}>
+    <circle cx="11" cy="11" r="7.5" />
+    <path d="M20.5 20.5l-4.2-4.2" />
+  </Svg>
+);
+
+export const FolderIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+  </Svg>
+);
+
+export const FileIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+    <path d="M14 3v5h5" />
+  </Svg>
+);
+
+export const ChevronIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M9 5l7 7-7 7" />
+  </Svg>
+);
+
+export const PlusIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M12 5v14M5 12h14" />
+  </Svg>
+);
+
+export const XIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M18 6L6 18M6 6l12 12" />
+  </Svg>
+);
+
+export const HistoryIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.4" />
+    <path d="M3.5 3.5v5h5" />
+    <path d="M12 7.5V12l3 2" />
+  </Svg>
+);
+
+export const BranchIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M6 3.5v11" />
+    <circle cx="18" cy="6.5" r="2.5" />
+    <circle cx="6" cy="17.5" r="2.5" />
+    <path d="M18 9a9 9 0 0 1-9 8.5" />
+  </Svg>
+);
+
+export const RefreshIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M20 11a8 8 0 1 0-1.8 6.3" />
+    <path d="M20 4.5V11h-6.5" />
+  </Svg>
+);
+
+export const LinkIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M10.5 13.5a4.5 4.5 0 0 0 6.4 0l2.6-2.6a4.5 4.5 0 0 0-6.4-6.4l-1.4 1.4" />
+    <path d="M13.5 10.5a4.5 4.5 0 0 0-6.4 0l-2.6 2.6a4.5 4.5 0 0 0 6.4 6.4l1.4-1.4" />
+  </Svg>
+);
+
+export const AlertIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M10.3 4.2L2.6 17.6A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-2.9L13.7 4.2a2 2 0 0 0-3.4 0z" />
+    <path d="M12 9.5v4.5" />
+    <circle cx="12" cy="17.3" r=".9" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+export const LockIcon = (p: Props) => (
+  <Svg {...p}>
+    <rect x="4" y="10.5" width="16" height="10.5" rx="2" />
+    <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+  </Svg>
+);
+
+export const CheckIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M20 6L9 17l-5-5" />
+  </Svg>
+);
+
+export const ExternalIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M7 17L17 7M8 7h9v9" />
+  </Svg>
+);
+
+export const MenuIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth={2.4} />
+  </Svg>
+);
+
+export const LogOutIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+    <path d="M16 17l5-5-5-5M21 12H9" />
+  </Svg>
+);
+
+export const BookIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+  </Svg>
+);
+
+export function IconSpinner({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width={16} height={16} aria-hidden="true">
+      <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" strokeWidth="2" strokeOpacity=".2" />
+      <path d="M20.5 12a8.5 8.5 0 0 0-8.5-8.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}

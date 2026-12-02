@@ -1,0 +1,12 @@
+.git
+node_modules
+**/node_modules
+dist
+**/dist
+.tmp-pg
+.npm-cache
+data
+docs
+mockup
+*.log
+.env

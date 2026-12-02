@@ -1,0 +1,700 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { api, ApiError, describeError } from '../api';
+import {
+  AlertIcon,
+  BranchIcon,
+  HistoryIcon,
+  IconSpinner,
+  LogOutIcon,
+  PlusIcon,
+  RefreshIcon,
+  SearchIcon,
+  XIcon,
+} from '../icons';
+import type { AuthSession, Note, RepoStatus, Tab, TreeNode, Vault } from '../types';
+import { collectDirs, firstNotePath, hasAnyNote, pathExists, resolveNoteTarget } from '../tree';
+import { initials, pluralNotes } from '../utils';
+import { ConnectDialog } from './ConnectDialog';
+import { CreateNoteDialog } from './CreateNoteDialog';
+import { HistoryPanel } from './HistoryPanel';
+import { NoteView } from './NoteView';
+import { Onboarding } from './Onboarding';
+import { SearchOverlay } from './SearchOverlay';
+import { Sidebar } from './Sidebar';
+
+const LAST_VAULT = 'vault.lastVault';
+const lastNoteKey = (vaultId: string) => `vault.lastNote.${vaultId}`;
+
+const SYNC_LABELS: Record<string, string> = {
+  ok: 'Синхронизировано',
+  unpushed: 'Есть локальные коммиты',
+  conflict: 'Конфликт слияния',
+  error: 'Ошибка синхронизации',
+  cloning: 'Клонирование',
+};
+
+type Busy = 'note' | 'save' | 'sync' | null;
+
+export function Workspace({
+  session,
+  onLogout,
+}: {
+  session: AuthSession;
+  onLogout: () => void | Promise<void>;
+}) {
+  const [vaults, setVaults] = useState<Vault[]>([]);
+  const [loadingVaults, setLoadingVaults] = useState(true);
+  const [currentId, setCurrentId] = useState<string | null>(null);
+
+  const [tree, setTree] = useState<TreeNode[]>([]);
+  const [treeLoading, setTreeLoading] = useState(false);
+  const [openDirs, setOpenDirs] = useState<Set<string>>(new Set());
+
+  const [tabs, setTabs] = useState<Tab[]>([]);
+  const [activePath, setActivePath] = useState<string | null>(null);
+  const [note, setNote] = useState<Note | null>(null);
+  const [mode, setMode] = useState<'reading' | 'source'>('reading');
+  const [draft, setDraft] = useState('');
+  const [dirty, setDirty] = useState(false);
+  const [conflict, setConflict] = useState<Note | null>(null);
+  const [status, setStatus] = useState<RepoStatus | null>(null);
+
+  const [busy, setBusy] = useState<Busy>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 4600);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const loadNote = useCallback(async (vaultId: string, notePath: string) => {
+    setBusy('note');
+    try {
+      const response = await api.note(vaultId, notePath);
+      setNote(response.note);
+      setDraft(response.note.content);
+      setDirty(false);
+      setConflict(null);
+      setActivePath(notePath);
+      setTabs((previous) =>
+        previous.some((tab) => tab.path === notePath)
+          ? previous.map((tab) =>
+              tab.path === notePath ? { ...tab, title: response.note.title, dirty: false } : tab,
+            )
+          : [...previous, { path: notePath, title: response.note.title }],
+      );
+      localStorage.setItem(lastNoteKey(vaultId), notePath);
+      setError(null);
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setBusy(null);
+    }
+  }, []);
+
+  const refreshTree = useCallback(async (vaultId: string) => {
+    const response = await api.tree(vaultId);
+    setTree(response.tree);
+    setOpenDirs((previous) => {
+      const next = new Set(previous);
+      for (const dir of collectDirs(response.tree)) next.add(dir);
+      return next;
+    });
+    return response.tree;
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await api.vaults();
+        if (cancelled) return;
+        setVaults(response.vaults);
+        const stored = localStorage.getItem(LAST_VAULT);
+        const next = response.vaults.find((vault) => vault.id === stored) ?? response.vaults[0];
+        if (next) {
+          localStorage.setItem(LAST_VAULT, next.id);
+          setCurrentId(next.id);
+        }
+      } catch (err) {
+        if (!cancelled) setError(describeError(err));
+      } finally {
+        if (!cancelled) setLoadingVaults(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!currentId) {
+      setTree([]);
+      setNote(null);
+      setTabs([]);
+      setActivePath(null);
+      setStatus(null);
+      return;
+    }
+
+    let cancelled = false;
+    setTreeLoading(true);
+    setTabs([]);
+    setNote(null);
+    setActivePath(null);
+    setDraft('');
+    setDirty(false);
+    setConflict(null);
+
+    (async () => {
+      try {
+        const [treeResponse, info] = await Promise.all([
+          api.tree(currentId),
+          api.vault(currentId),
+        ]);
+        if (cancelled) return;
+
+        setTree(treeResponse.tree);
+        setOpenDirs(new Set(collectDirs(treeResponse.tree)));
+        setStatus(info.status);
+        setVaults((previous) =>
+          previous.map((vault) => (vault.id === currentId ? info.vault : vault)),
+        );
+
+        const stored = localStorage.getItem(lastNoteKey(currentId));
+        const candidate =
+          stored && pathExists(treeResponse.tree, stored)
+            ? stored
+            : firstNotePath(treeResponse.tree);
+
+        if (candidate) {
+          await loadNote(currentId, candidate);
+        }
+      } catch (err) {
+        if (!cancelled) setError(describeError(err));
+      } finally {
+        if (!cancelled) setTreeLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentId, loadNote]);
+
+  const currentVault = useMemo(
+    () => vaults.find((vault) => vault.id === currentId) ?? vaults[0] ?? null,
+    [vaults, currentId],
+  );
+
+  const hasNotes = useMemo(() => hasAnyNote(tree), [tree]);
+
+  const words = useMemo(() => {
+    const text = (draft || note?.body || '').trim();
+    return text ? text.split(/\s+/).length : 0;
+  }, [draft, note]);
+
+  const openNote = useCallback(
+    (notePath: string) => {
+      if (!currentId) return;
+      if (dirty && note && notePath !== note.path) {
+        const confirmed = window.confirm(
+          'В текущей заметке есть несохранённые изменения. Перейти и потерять их?',
+        );
+        if (!confirmed) return;
+      }
+      void loadNote(currentId, notePath);
+    },
+    [currentId, dirty, note, loadNote],
+  );
+
+  const save = useCallback(
+    async (force = false) => {
+      if (!currentId || !note || busy === 'save') return;
+      setBusy('save');
+      try {
+        const result = await api.saveNote(
+          currentId,
+          note.path,
+          draft,
+          force ? undefined : note.blobSha,
+        );
+        setNote(result.note);
+        setDraft(result.note.content);
+        setDirty(false);
+        setConflict(null);
+        setTabs((previous) =>
+          previous.map((tab) =>
+            tab.path === result.note.path
+              ? { ...tab, title: result.note.title, dirty: false }
+              : tab,
+          ),
+        );
+        setStatus((previous) =>
+          previous ? { ...previous, ahead: previous.ahead + 1 } : previous,
+        );
+        setToast(
+          result.push && !result.push.ok
+            ? `Сохранено локально, push не удался: ${result.push.error ?? 'ошибка'}`
+            : `Сохранено · коммит ${result.commit.short}`,
+        );
+      } catch (err) {
+        if (
+          err instanceof ApiError &&
+          err.status === 409 &&
+          err.details &&
+          typeof err.details === 'object' &&
+          'current' in err.details
+        ) {
+          setConflict((err.details as { current: Note }).current);
+        } else {
+          setError(describeError(err));
+        }
+      } finally {
+        setBusy(null);
+      }
+    },
+    [currentId, note, draft, busy],
+  );
+
+  const changeDraft = useCallback(
+    (value: string) => {
+      setDraft(value);
+      const isDirty = value !== (note?.content ?? '');
+      setDirty(isDirty);
+      setTabs((previous) =>
+        previous.map((tab) => (tab.path === note?.path ? { ...tab, dirty: isDirty } : tab)),
+      );
+    },
+    [note],
+  );
+
+  const sync = useCallback(async () => {
+    if (!currentId || busy) return;
+    setBusy('sync');
+    try {
+      const result = await api.sync(currentId);
+      setVaults((previous) =>
+        previous.map((vault) => (vault.id === currentId ? result.vault : vault)),
+      );
+      const info = await api.vault(currentId);
+      setStatus(info.status);
+      const nextTree = await refreshTree(currentId);
+      if (activePath && pathExists(nextTree, activePath)) {
+        await loadNote(currentId, activePath);
+      }
+      setToast(
+        result.pull && !result.pull.ok
+          ? `Синхронизация: ${result.pull.message ?? 'конфликт'}`
+          : `Готово · ${result.notes} ${pluralNotes(result.notes)}`,
+      );
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setBusy(null);
+    }
+  }, [currentId, busy, activePath, refreshTree, loadNote]);
+
+  const createNote = useCallback(
+    async (title: string) => {
+      if (!currentId) throw new Error('Vault не выбран');
+      const result = await api.createNote(currentId, title);
+      await refreshTree(currentId);
+      await loadNote(currentId, result.note.path);
+      setToast('Заметка создана и закоммичена');
+    },
+    [currentId, refreshTree, loadNote],
+  );
+
+  const handleConnected = useCallback((vault: Vault) => {
+    setVaults((previous) =>
+      previous.some((item) => item.id === vault.id)
+        ? previous.map((item) => (item.id === vault.id ? vault : item))
+        : [...previous, vault],
+    );
+    localStorage.setItem(LAST_VAULT, vault.id);
+    setCurrentId(vault.id);
+    setToast(
+      vault.notesCount > 0
+        ? `Репозиторий подключён · ${vault.notesCount} ${pluralNotes(vault.notesCount)}`
+        : 'Репозиторий подключён · пока пустой',
+    );
+  }, []);
+
+  const switchVault = useCallback(
+    (nextId: string) => {
+      if (nextId === currentId) return;
+      if (dirty && !window.confirm('Несохранённые изменения будут потеряны. Переключить vault?')) {
+        return;
+      }
+      localStorage.setItem(LAST_VAULT, nextId);
+      setCurrentId(nextId);
+    },
+    [currentId, dirty],
+  );
+
+  const closeTab = useCallback(
+    (path: string) => {
+      const index = tabs.findIndex((tab) => tab.path === path);
+      if (path === activePath && dirty) {
+        if (!window.confirm('Закрыть заметку без сохранения?')) return;
+      }
+      const next = tabs.filter((tab) => tab.path !== path);
+      setTabs(next);
+      if (path === activePath) {
+        const neighbour = next[Math.max(0, index - 1)] ?? next[0];
+        if (neighbour && currentId) {
+          void loadNote(currentId, neighbour.path);
+        } else {
+          setNote(null);
+          setActivePath(null);
+          setDraft('');
+          setDirty(false);
+        }
+      }
+    },
+    [tabs, activePath, dirty, currentId, loadNote],
+  );
+
+  const openWiki = useCallback(
+    (target: string) => {
+      const resolved = resolveNoteTarget(tree, target);
+      if (resolved) {
+        openNote(resolved);
+      } else {
+        setToast(`Заметка «${target}» не найдена в этом vault`);
+      }
+    },
+    [tree, openNote],
+  );
+
+  const toggleDir = useCallback((path: string) => {
+    setOpenDirs((previous) => {
+      const next = new Set(previous);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      const mod = event.metaKey || event.ctrlKey;
+      if (mod && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        void save();
+      }
+      if (mod && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+      if (event.key === 'Escape') {
+        setSearchOpen(false);
+        setHistoryOpen(false);
+        setConnectOpen(false);
+        setCreateOpen(false);
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [save]);
+
+  if (loadingVaults) {
+    return (
+      <div className="splash">
+        <IconSpinner className="spin" />
+        <span>Загрузка…</span>
+      </div>
+    );
+  }
+
+  if (!vaults.length) {
+    return (
+      <Onboarding
+        user={session.user}
+        onLogout={() => void onLogout()}
+        onConnected={handleConnected}
+      />
+    );
+  }
+
+  const activeVault = currentVault;
+  if (!activeVault) {
+    return (
+      <div className="splash">
+        <IconSpinner className="spin" />
+        <span>Выбор vault…</span>
+      </div>
+    );
+  }
+
+  const syncState = activeVault.syncState;
+  const syncLabel = SYNC_LABELS[syncState] ?? 'Синхронизировано';
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark">V</span>
+          <span className="brand-name">Vault</span>
+        </div>
+
+        <div className="vault-switcher">
+          <select
+            className="vault-select"
+            value={activeVault.id}
+            onChange={(event) => switchVault(event.target.value)}
+            aria-label="Vault"
+          >
+            {vaults.map((vault) => (
+              <option key={vault.id} value={vault.id}>
+                {vault.name}
+              </option>
+            ))}
+          </select>
+          <button
+            className="icon-btn"
+            onClick={() => setConnectOpen(true)}
+            title="Подключить репозиторий"
+          >
+            <PlusIcon />
+          </button>
+        </div>
+
+        <span className="branch-chip" title="Текущая ветка">
+          <BranchIcon />
+          <span>{status?.branch ?? activeVault.defaultBranch}</span>
+          {status && (status.ahead > 0 || status.behind > 0) && (
+            <em>
+              ↑{status.ahead} ↓{status.behind}
+            </em>
+          )}
+        </span>
+
+        <button className="search-trigger" onClick={() => setSearchOpen(true)}>
+          <SearchIcon />
+          <span className="search-label">Поиск по vault…</span>
+          <kbd>⌘K</kbd>
+        </button>
+
+        <button
+          className="icon-btn"
+          onClick={() => void sync()}
+          disabled={busy === 'sync'}
+          title="Синхронизировать с remote"
+        >
+          {busy === 'sync' ? <IconSpinner className="spin" /> : <RefreshIcon />}
+        </button>
+        <button
+          className="icon-btn"
+          onClick={() => setHistoryOpen(true)}
+          title="История коммитов"
+        >
+          <HistoryIcon />
+        </button>
+
+        <div className="user-menu">
+          <button
+            className="avatar"
+            onClick={() => setMenuOpen((value) => !value)}
+            title={session.user.email}
+          >
+            {initials(session.user.name)}
+          </button>
+          {menuOpen && (
+            <>
+              <div className="menu-backdrop" onClick={() => setMenuOpen(false)} />
+              <div className="menu">
+                <div className="menu-user">
+                  <b>{session.user.name}</b>
+                  <span>{session.user.email}</span>
+                </div>
+                <button
+                  className="menu-item"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    void onLogout();
+                  }}
+                >
+                  <LogOutIcon />
+                  Выйти
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </header>
+
+      <div className="shell">
+        <nav className="ribbon" aria-label="Быстрые действия">
+          <button className="icon-btn" onClick={() => setSearchOpen(true)} title="Поиск">
+            <SearchIcon />
+          </button>
+          <button
+            className="icon-btn"
+            onClick={() => setHistoryOpen(true)}
+            title="История"
+          >
+            <HistoryIcon />
+          </button>
+          <button
+            className="icon-btn"
+            onClick={() => void sync()}
+            disabled={busy === 'sync'}
+            title="Синхронизировать"
+          >
+            <RefreshIcon />
+          </button>
+          <span className="ribbon-spacer" />
+          <button
+            className="icon-btn"
+            onClick={() => setConnectOpen(true)}
+            title="Подключить репозиторий"
+          >
+            <PlusIcon />
+          </button>
+        </nav>
+
+        <Sidebar
+          tree={tree}
+          openDirs={openDirs}
+          activePath={activePath}
+          loading={treeLoading}
+          notesCount={activeVault.notesCount}
+          onToggle={toggleDir}
+          onOpen={openNote}
+          onCreate={() => setCreateOpen(true)}
+        />
+
+        <main className="workspace">
+          <div className="tabs" role="tablist" aria-label="Открытые заметки">
+            {tabs.map((tab) => (
+              <div
+                key={tab.path}
+                className={tab.path === activePath ? 'tab active' : 'tab'}
+                role="tab"
+                aria-selected={tab.path === activePath}
+                onClick={() => openNote(tab.path)}
+                title={tab.path}
+              >
+                <span className="tab-name">{tab.title}</span>
+                {tab.dirty && <span className="tab-dirty" />}
+                <button
+                  className="tab-close"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    closeTab(tab.path);
+                  }}
+                  aria-label="Закрыть вкладку"
+                >
+                  <XIcon width={12} height={12} />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {error && (
+            <div className="banner error">
+              <AlertIcon />
+              <span className="grow">{error}</span>
+              <button className="icon-btn" onClick={() => setError(null)} aria-label="Скрыть">
+                <XIcon />
+              </button>
+            </div>
+          )}
+
+          <NoteView
+            vaultId={activeVault.id}
+            note={note}
+            mode={mode}
+            draft={draft}
+            dirty={dirty}
+            saving={busy === 'save'}
+            conflict={conflict}
+            hasNotes={hasNotes}
+            onMode={setMode}
+            onDraft={changeDraft}
+            onSave={(force) => void save(force)}
+            onReload={() => {
+              if (currentId && note) void loadNote(currentId, note.path);
+            }}
+            onWiki={openWiki}
+            onOpenNote={openNote}
+            onHistory={() => setHistoryOpen(true)}
+            onCreate={() => setCreateOpen(true)}
+          />
+        </main>
+      </div>
+
+      <footer className="statusbar">
+        <div className="sb-left">
+          <span className="sb-item">
+            <BranchIcon />
+            {status?.branch ?? activeVault.defaultBranch}
+          </span>
+          <span className="sb-sep" />
+          <span className="sb-item">
+            <span className={`state-dot ${syncState}`} />
+            {syncLabel}
+          </span>
+          <span className="sb-sep" />
+          <span className="sb-item">
+            {activeVault.notesCount} {pluralNotes(activeVault.notesCount)}
+          </span>
+        </div>
+        <div className="sb-right">
+          {note && (
+            <>
+              <span className="sb-item">{words} слов</span>
+              <span className="sb-sep" />
+            </>
+          )}
+          <span className="sb-item">Markdown</span>
+          {busy && (
+            <>
+              <span className="sb-sep" />
+              <span className="sb-item">
+                <IconSpinner className="spin" />
+                {busy === 'save'
+                  ? 'Сохраняю'
+                  : busy === 'sync'
+                    ? 'Синхронизирую'
+                    : 'Загружаю'}
+              </span>
+            </>
+          )}
+        </div>
+      </footer>
+
+      {searchOpen && (
+        <SearchOverlay
+          vaultId={activeVault.id}
+          onClose={() => setSearchOpen(false)}
+          onOpen={openNote}
+        />
+      )}
+      {historyOpen && (
+        <HistoryPanel vaultId={activeVault.id} onClose={() => setHistoryOpen(false)} />
+      )}
+      {connectOpen && (
+        <ConnectDialog
+          onClose={() => setConnectOpen(false)}
+          onConnected={handleConnected}
+        />
+      )}
+      {createOpen && (
+        <CreateNoteDialog onClose={() => setCreateOpen(false)} onCreate={createNote} />
+      )}
+      {toast && <div className="toast">{toast}</div>}
+    </div>
+  );
+}

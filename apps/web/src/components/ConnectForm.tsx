@@ -1,0 +1,162 @@
+import { useState, type FormEvent } from 'react';
+import { api, describeError } from '../api';
+import { IconSpinner } from '../icons';
+import type { Vault } from '../types';
+
+type Props = {
+  onConnected: (vault: Vault) => void;
+  autoFocus?: boolean;
+  initialMode?: 'connect' | 'create';
+};
+
+export function ConnectForm({ onConnected, autoFocus = true, initialMode = 'connect' }: Props) {
+  const [mode, setMode] = useState<'connect' | 'create'>(initialMode);
+  const [repoUrl, setRepoUrl] = useState('');
+  const [token, setToken] = useState('');
+  const [withToken, setWithToken] = useState(false);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    if (mode === 'connect' && !repoUrl.trim()) {
+      setError('Вставьте ссылку на репозиторий');
+      return;
+    }
+
+    setBusy(true);
+    setError(null);
+    try {
+      const result =
+        mode === 'connect'
+          ? await api.createVault({
+              repoUrl: repoUrl.trim(),
+              token: withToken && token.trim() ? token.trim() : undefined,
+              name: name.trim() || undefined,
+            })
+          : await api.createVault({
+              create: true,
+              name: name.trim() || undefined,
+            });
+      onConnected(result.vault);
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="connect">
+      <div className="segmented full" role="tablist" aria-label="Способ подключения">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'connect'}
+          className={mode === 'connect' ? 'active' : ''}
+          onClick={() => setMode('connect')}
+        >
+          Подключить репозиторий
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'create'}
+          className={mode === 'create' ? 'active' : ''}
+          onClick={() => setMode('create')}
+        >
+          Создать новый
+        </button>
+      </div>
+
+      <form className="connect-form" onSubmit={submit}>
+        {mode === 'connect' ? (
+          <>
+            <label className="field">
+              <span>URL репозитория</span>
+              <input
+                value={repoUrl}
+                onChange={(event) => setRepoUrl(event.target.value)}
+                placeholder="https://github.com/you/notes или you/notes"
+                spellCheck={false}
+                autoFocus={autoFocus}
+                required
+              />
+            </label>
+
+            <label className="field">
+              <span>
+                Название <em>необязательно</em>
+              </span>
+              <input
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="По умолчанию — имя репозитория"
+                maxLength={120}
+              />
+            </label>
+
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={withToken}
+                onChange={(event) => setWithToken(event.target.checked)}
+              />
+              Приватный репозиторий
+            </label>
+
+            {withToken && (
+              <label className="field">
+                <span>Токен доступа</span>
+                <input
+                  type="password"
+                  value={token}
+                  onChange={(event) => setToken(event.target.value)}
+                  placeholder="ghp_… или токен Gitea/GitLab"
+                  autoComplete="off"
+                />
+              </label>
+            )}
+          </>
+        ) : (
+          <>
+            <label className="field">
+              <span>Название</span>
+              <input
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Моя база знаний"
+                maxLength={120}
+                autoFocus={autoFocus}
+              />
+            </label>
+            <p className="field-hint">
+              Создадим локальный git-репозиторий на сервере и добавим приветственную заметку.
+              Позже его можно будет запушить на GitHub или в Gitea.
+            </p>
+          </>
+        )}
+
+        {error && <div className="form-error">{error}</div>}
+
+        <button className="btn primary block" disabled={busy}>
+          {busy && <IconSpinner className="spin" />}
+          {busy
+            ? mode === 'connect'
+              ? 'Клонирую репозиторий…'
+              : 'Создаю репозиторий…'
+            : mode === 'connect'
+              ? 'Подключить'
+              : 'Создать и открыть'}
+        </button>
+
+        <p className="form-hint">
+          Поддерживается HTTPS. Публичный репозиторий подключается без токена, токен хранится
+          в зашифрованном виде и не попадает в URL.
+        </p>
+      </form>
+    </div>
+  );
+}
