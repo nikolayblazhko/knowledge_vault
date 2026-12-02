@@ -67,7 +67,7 @@ function parseHeadings(content: string): Heading[] {
 }
 
 export function ContextPanel({ vaultId, notePath, note, content, onOpenNote, onClose }: Props) {
-  const [tab, setTab] = useState<'links' | 'outline'>('links');
+  const [tab, setTab] = useState<'links' | 'outline'>('outline');
   const [links, setLinks] = useState<NoteLinks | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,6 +118,15 @@ export function ContextPanel({ vaultId, notePath, note, content, onOpenNote, onC
 
       <div className="context-tabs" role="tablist">
         <button
+          className={tab === 'outline' ? 'active' : ''}
+          onClick={() => setTab('outline')}
+          role="tab"
+          aria-selected={tab === 'outline'}
+        >
+          <BookIcon /> Структура
+          {headings.length > 0 && <span className="context-count">{headings.length}</span>}
+        </button>
+        <button
           className={tab === 'links' ? 'active' : ''}
           onClick={() => setTab('links')}
           role="tab"
@@ -127,15 +136,6 @@ export function ContextPanel({ vaultId, notePath, note, content, onOpenNote, onC
           {backlinks.length + mentions.length > 0 && (
             <span className="context-count">{backlinks.length + mentions.length}</span>
           )}
-        </button>
-        <button
-          className={tab === 'outline' ? 'active' : ''}
-          onClick={() => setTab('outline')}
-          role="tab"
-          aria-selected={tab === 'outline'}
-        >
-          <BookIcon /> Структура
-          {headings.length > 0 && <span className="context-count">{headings.length}</span>}
         </button>
       </div>
 

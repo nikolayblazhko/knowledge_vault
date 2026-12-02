@@ -931,7 +931,7 @@ export function Workspace({
         </div>
       </header>
 
-      <div className={panelOpen ? 'shell has-panel' : 'shell'}>
+      <div className="shell">
         <nav className="ribbon" aria-label="Быстрые действия">
           <button
             className="icon-btn"
@@ -990,7 +990,7 @@ export function Workspace({
           onVaultSettings={() => setVaultSettingsOpen(true)}
         />
 
-        <main className="workspace">
+        <main className={panelOpen ? 'workspace has-panel' : 'workspace'}>
           <div className="tabs" role="tablist" aria-label="Открытые заметки">
             {tabs.map((tab) => (
               <div
@@ -1025,17 +1025,19 @@ export function Workspace({
             </button>
           </div>
 
-          {error && (
-            <div className="banner error">
-              <AlertIcon />
-              <span className="grow">{error}</span>
-              <button className="icon-btn" onClick={() => setError(null)} aria-label="Скрыть">
-                <XIcon />
-              </button>
-            </div>
-          )}
+          <div className="workspace-body">
+            <div className="editor-pane">
+              {error && (
+                <div className="banner error">
+                  <AlertIcon />
+                  <span className="grow">{error}</span>
+                  <button className="icon-btn" onClick={() => setError(null)} aria-label="Скрыть">
+                    <XIcon />
+                  </button>
+                </div>
+              )}
 
-          <NoteView
+              <NoteView
             vaultId={activeVault.id}
             note={note}
             mode={mode}
@@ -1060,20 +1062,22 @@ export function Workspace({
             onAttach={attachFile}
             wikiTargets={wikiTargets}
             spellcheck={userSettings?.editor.spellcheck ?? true}
-            wikiAutocomplete={userSettings?.editor.wikiAutocomplete ?? true}
-          />
-        </main>
+                wikiAutocomplete={userSettings?.editor.wikiAutocomplete ?? true}
+              />
+            </div>
 
-        {panelOpen && (
-          <ContextPanel
-            vaultId={activeVault.id}
-            notePath={activePath}
-            note={note}
-            content={dirty ? draft : (note?.content ?? '')}
-            onOpenNote={openNote}
-            onClose={() => setPanelOpen(false)}
-          />
-        )}
+            {panelOpen && (
+              <ContextPanel
+                vaultId={activeVault.id}
+                notePath={activePath}
+                note={note}
+                content={dirty ? draft : (note?.content ?? '')}
+                onOpenNote={openNote}
+                onClose={() => setPanelOpen(false)}
+              />
+            )}
+          </div>
+        </main>
       </div>
 
       <footer className="statusbar">
