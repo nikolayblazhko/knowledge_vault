@@ -1,6 +1,7 @@
 import {
   lazy,
   Suspense,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -71,12 +72,28 @@ export function NoteView({
     [note, previewSource, vaultId],
   );
 
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const index = (event as CustomEvent<{ index: number }>).detail?.index ?? 0;
+      if (mode === 'reading') {
+        const headings = articleRef.current?.querySelectorAll('h1, h2, h3, h4, h5, h6');
+        headings?.[index]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        editorRef.current?.goToHeading(index);
+      }
+    };
+
+    window.addEventListener('vault:outline-jump', handler);
+    return () => window.removeEventListener('vault:outline-jump', handler);
+  }, [mode]);
+
   const words = useMemo(() => {
     const text = (draft || note?.body || '').trim();
     return text ? text.split(/\s+/).length : 0;
   }, [draft, note]);
 
   const editorRef = useRef<MarkdownEditorHandle | null>(null);
+  const articleRef = useRef<HTMLElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
@@ -279,6 +296,7 @@ export function NoteView({
 
           {mode === 'reading' ? (
             <article
+              ref={articleRef}
               className="markdown"
               onClick={handleContentClick}
               dangerouslySetInnerHTML={{ __html: html }}

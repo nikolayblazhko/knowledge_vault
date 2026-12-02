@@ -7,6 +7,7 @@ import {
   HistoryIcon,
   IconSpinner,
   LogOutIcon,
+  PanelIcon,
   PlusIcon,
   RefreshIcon,
   SearchIcon,
@@ -27,6 +28,7 @@ import { ConnectDialog } from './ConnectDialog';
 import { CreateNoteDialog } from './CreateNoteDialog';
 import { RenameDialog } from './RenameDialog';
 import { ConfirmDialog } from './ConfirmDialog';
+import { ContextPanel } from './ContextPanel';
 import { HistoryPanel } from './HistoryPanel';
 import { NoteView } from './NoteView';
 import { Onboarding } from './Onboarding';
@@ -118,6 +120,9 @@ export function Workspace({
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [vaultSettingsOpen, setVaultSettingsOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(
+    () => localStorage.getItem('vault.panelOpen') !== '0',
+  );
   const [userSettings, setUserSettings] = useState<UserSettings | null>(null);
   const [displayName, setDisplayName] = useState(session.user.name);
 
@@ -141,6 +146,10 @@ export function Workspace({
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    localStorage.setItem('vault.panelOpen', panelOpen ? '1' : '0');
+  }, [panelOpen]);
 
   useEffect(() => {
     if (!userSettings) return;
@@ -922,7 +931,7 @@ export function Workspace({
         </div>
       </header>
 
-      <div className="shell">
+      <div className={panelOpen ? 'shell has-panel' : 'shell'}>
         <nav className="ribbon" aria-label="Быстрые действия">
           <button
             className="icon-btn"
@@ -1006,6 +1015,14 @@ export function Workspace({
                 </button>
               </div>
             ))}
+            <button
+              className={panelOpen ? 'panel-toggle active' : 'panel-toggle'}
+              onClick={() => setPanelOpen((value) => !value)}
+              aria-pressed={panelOpen}
+              title={panelOpen ? 'Скрыть панель контекста' : 'Показать связи и структуру'}
+            >
+              <PanelIcon />
+            </button>
           </div>
 
           {error && (
@@ -1046,6 +1063,17 @@ export function Workspace({
             wikiAutocomplete={userSettings?.editor.wikiAutocomplete ?? true}
           />
         </main>
+
+        {panelOpen && (
+          <ContextPanel
+            vaultId={activeVault.id}
+            notePath={activePath}
+            note={note}
+            content={dirty ? draft : (note?.content ?? '')}
+            onOpenNote={openNote}
+            onClose={() => setPanelOpen(false)}
+          />
+        )}
       </div>
 
       <footer className="statusbar">

@@ -12,6 +12,7 @@ import searchRoutes from './routes/search.js';
 import attachmentRoutes from './routes/attachments.js';
 import structureRoutes from './routes/structure.js';
 import settingsRoutes from './routes/settings.js';
+import linksRoutes from './routes/links.js';
 import { startJobRunner, stopJobRunner } from './worker.js';
 
 const app = Fastify({
@@ -99,6 +100,7 @@ await app.register(searchRoutes, { prefix: '/api' });
 await app.register(attachmentRoutes, { prefix: '/api' });
 await app.register(structureRoutes, { prefix: '/api' });
 await app.register(settingsRoutes, { prefix: '/api' });
+await app.register(linksRoutes, { prefix: '/api' });
 
 async function start(): Promise<void> {
   await initGit();

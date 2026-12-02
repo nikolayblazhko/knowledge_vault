@@ -2,6 +2,7 @@ import type {
   Commit,
   CreateVaultResult,
   Note,
+  NoteLinks,
   RepoStatus,
   SearchResult,
   Session,
@@ -206,6 +207,9 @@ export const api = {
     request<{ commit: Commit; patch: string }>(
       `/vaults/${vaultId}/commits/${sha}${path ? `?path=${encodeURIComponent(path)}` : ''}`,
     ),
+
+  noteLinks: (vaultId: string, path: string) =>
+    request<NoteLinks>(`/vaults/${vaultId}/note/links?path=${encodeURIComponent(path)}`),
 
   noteHistory: (vaultId: string, path: string) =>
     request<{ commits: Commit[] }>(

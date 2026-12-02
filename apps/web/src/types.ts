@@ -114,3 +114,15 @@ export type VaultSettingsInfo = {
   };
   settings: VaultSettings;
 };
+
+export type NoteLinkItem = {
+  path: string;
+  title: string;
+  snippet: string;
+};
+
+export type NoteLinks = {
+  path: string;
+  backlinks: NoteLinkItem[];
+  mentions: NoteLinkItem[];
+};

@@ -28,6 +28,7 @@ type Props = {
 export type MarkdownEditorHandle = {
   insertText: (text: string) => void;
   focus: () => void;
+  goToHeading: (index: number) => void;
 };
 
 function initialAnchor(doc: string): number {
@@ -115,6 +116,25 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
       },
       focus() {
         viewRef.current?.focus();
+      },
+      goToHeading(index: number) {
+        const view = viewRef.current;
+        if (!view) return;
+        const doc = view.state.doc;
+        let current = 0;
+        for (let lineNumber = 1; lineNumber <= doc.lines; lineNumber += 1) {
+          const line = doc.line(lineNumber);
+          if (!/^#{1,6}\s/.test(line.text)) continue;
+          if (current === index) {
+            view.dispatch({
+              selection: { anchor: line.from },
+              effects: EditorView.scrollIntoView(line.from, { y: 'start' }),
+            });
+            view.focus();
+            return;
+          }
+          current += 1;
+        }
       },
     }),
     [],

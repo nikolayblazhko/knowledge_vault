@@ -1,0 +1,226 @@
+import { useEffect, useMemo, useState } from 'react';
+import { api, describeError } from '../api';
+import type { Note, NoteLinks } from '../types';
+import { BookIcon, LinkIcon, XIcon } from '../icons';
+
+type Props = {
+  vaultId: string;
+  notePath: string | null;
+  note: Note | null;
+  content: string;
+  onOpenNote: (path: string) => void;
+  onClose: () => void;
+};
+
+type Heading = { level: number; text: string; index: number };
+
+function stripInline(value: string): string {
+  return value
+    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
+    .replace(/\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/~~([^~]+)~~/g, '$1');
+}
+
+function parseHeadings(content: string): Heading[] {
+  const lines = content.split('\n');
+  const headings: Heading[] = [];
+  let inCode = false;
+  let inFrontmatter = false;
+  let frontmatterDone = false;
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+
+    if (index === 0 && line.trim() === '---') {
+      inFrontmatter = true;
+      continue;
+    }
+    if (inFrontmatter) {
+      if (line.trim() === '---') {
+        inFrontmatter = false;
+        frontmatterDone = true;
+      }
+      continue;
+    }
+    if (!frontmatterDone && index === 0) frontmatterDone = true;
+
+    if (/^\s*(```|~~~)/.test(line)) {
+      inCode = !inCode;
+      continue;
+    }
+    if (inCode) continue;
+
+    const match = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);
+    if (!match) continue;
+    headings.push({
+      level: match[1].length,
+      text: stripInline(match[2]).trim(),
+      index: headings.length,
+    });
+  }
+
+  return headings;
+}
+
+export function ContextPanel({ vaultId, notePath, note, content, onOpenNote, onClose }: Props) {
+  const [tab, setTab] = useState<'links' | 'outline'>('links');
+  const [links, setLinks] = useState<NoteLinks | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!notePath) {
+      setLinks(null);
+      return;
+    }
+
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    api
+      .noteLinks(vaultId, notePath)
+      .then((response) => {
+        if (!cancelled) setLinks(response);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(describeError(err));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [vaultId, notePath]);
+
+  const headings = useMemo(() => parseHeadings(content), [content]);
+  const backlinks = links?.backlinks ?? [];
+  const mentions = links?.mentions ?? [];
+
+  function jumpToHeading(index: number) {
+    window.dispatchEvent(new CustomEvent('vault:outline-jump', { detail: { index } }));
+  }
+
+  return (
+    <aside className="context-panel" aria-label="Контекст заметки">
+      <div className="context-head">
+        <span>Контекст</span>
+        <button className="icon-btn" onClick={onClose} title="Скрыть панель" aria-label="Скрыть панель">
+          <XIcon />
+        </button>
+      </div>
+
+      <div className="context-tabs" role="tablist">
+        <button
+          className={tab === 'links' ? 'active' : ''}
+          onClick={() => setTab('links')}
+          role="tab"
+          aria-selected={tab === 'links'}
+        >
+          <LinkIcon /> Связи
+          {backlinks.length + mentions.length > 0 && (
+            <span className="context-count">{backlinks.length + mentions.length}</span>
+          )}
+        </button>
+        <button
+          className={tab === 'outline' ? 'active' : ''}
+          onClick={() => setTab('outline')}
+          role="tab"
+          aria-selected={tab === 'outline'}
+        >
+          <BookIcon /> Структура
+          {headings.length > 0 && <span className="context-count">{headings.length}</span>}
+        </button>
+      </div>
+
+      <div className="context-body">
+        {tab === 'links' ? (
+          <>
+            {!notePath && <div className="context-empty">Откройте заметку</div>}
+            {error && <div className="context-empty">{error}</div>}
+            {loading && !links && <div className="context-empty">Ищу связи…</div>}
+
+            {notePath && (
+              <>
+                <section className="context-section">
+                  <h4>
+                    Обратные ссылки <span>{backlinks.length}</span>
+                  </h4>
+                  {backlinks.length === 0 && !loading ? (
+                    <p className="context-empty small">Пока никто не ссылается на эту заметку</p>
+                  ) : (
+                    backlinks.map((item) => (
+                      <button
+                        key={item.path}
+                        className="context-item"
+                        onClick={() => onOpenNote(item.path)}
+                        title={item.path}
+                      >
+                        <span className="context-item-title">{item.title}</span>
+                        <span className="context-item-path">{item.path}</span>
+                        <span className="context-item-snippet">{item.snippet}</span>
+                      </button>
+                    ))
+                  )}
+                </section>
+
+                <section className="context-section">
+                  <h4>
+                    Упоминания без ссылки <span>{mentions.length}</span>
+                  </h4>
+                  {mentions.length === 0 && !loading ? (
+                    <p className="context-empty small">Упоминаний без ссылки нет</p>
+                  ) : (
+                    mentions.map((item) => (
+                      <button
+                        key={item.path}
+                        className="context-item"
+                        onClick={() => onOpenNote(item.path)}
+                        title={item.path}
+                      >
+                        <span className="context-item-title">{item.title}</span>
+                        <span className="context-item-path">{item.path}</span>
+                        <span className="context-item-snippet">{item.snippet}</span>
+                      </button>
+                    ))
+                  )}
+                </section>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            {headings.length === 0 ? (
+              <div className="context-empty">В заметке нет заголовков</div>
+            ) : (
+              <div className="outline-list">
+                {headings.map((heading) => (
+                  <button
+                    key={`${heading.index}-${heading.text}`}
+                    className="outline-item"
+                    style={{ paddingLeft: 10 + (heading.level - 1) * 12 }}
+                    onClick={() => jumpToHeading(heading.index)}
+                    title={heading.text}
+                  >
+                    {heading.text}
+                  </button>
+                ))}
+              </div>
+            )}
+            {note && (
+              <div className="context-footnote">
+                {note.path} · {headings.length} заголовков
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </aside>
+  );
+}
