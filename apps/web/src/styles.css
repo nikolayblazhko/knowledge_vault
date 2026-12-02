@@ -1169,6 +1169,23 @@ kbd {
   margin: 0 3px;
 }
 
+.path-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.path-link:hover {
+  color: var(--accent);
+}
+
+.path-link:hover .path-sep {
+  color: var(--accent);
+}
+
 .path-current {
   color: var(--text-2);
   overflow: hidden;
@@ -2384,6 +2401,11 @@ kbd {
   background: var(--bg-input);
 }
 
+.context-menu button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .context-menu button.danger {
   color: var(--danger);
 }
@@ -2408,6 +2430,22 @@ kbd {
   height: 1px;
   margin: 4px;
   background: var(--border-soft);
+}
+
+.tree-row.revealed {
+  background: var(--accent-soft);
+  outline: 1px solid var(--accent-line);
+  outline-offset: -1px;
+  animation: reveal-pulse 1.2s ease;
+}
+
+@keyframes reveal-pulse {
+  0% {
+    background: rgba(45, 212, 191, 0.34);
+  }
+  100% {
+    background: var(--accent-soft);
+  }
 }
 
 .tree-row.drop-target {

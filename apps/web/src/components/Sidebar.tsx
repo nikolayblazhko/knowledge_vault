@@ -29,6 +29,7 @@ type Props = {
   onMove: (from: string, toDir: string) => void;
   vaultName: string;
   onVaultSettings: () => void;
+  revealedPath: string | null;
 };
 
 type MenuState = { node: TreeNode; x: number; y: number } | null;
@@ -51,9 +52,18 @@ export function Sidebar({
   onMove,
   vaultName,
   onVaultSettings,
+  revealedPath,
 }: Props) {
   const [menu, setMenu] = useState<MenuState>(null);
   const [dropDir, setDropDir] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!revealedPath) return;
+    const node = document.querySelector<HTMLElement>(
+      `[data-tree-path="${CSS.escape(revealedPath)}"]`,
+    );
+    node?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [revealedPath]);
 
   useEffect(() => {
     if (!menu) return;
@@ -145,6 +155,7 @@ export function Sidebar({
               onMove={onMove}
               dropDir={dropDir}
               setDropDir={setDropDir}
+              revealedPath={revealedPath}
             />
           ))
         )}
@@ -224,6 +235,7 @@ type ItemProps = {
   onMove: (from: string, toDir: string) => void;
   dropDir: string | null;
   setDropDir: (path: string | null) => void;
+  revealedPath: string | null;
 };
 
 function TreeItem({
@@ -239,6 +251,7 @@ function TreeItem({
   onMove,
   dropDir,
   setDropDir,
+  revealedPath,
 }: ItemProps) {
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'F2') {
@@ -263,11 +276,14 @@ function TreeItem({
     return (
       <div className="tree-group">
         <button
-          className={`tree-row dir${isDropTarget ? ' drop-target' : ''}`}
+          className={`tree-row dir${isDropTarget ? ' drop-target' : ''}${
+            revealedPath === node.path ? ' revealed' : ''
+          }`}
           style={{ paddingLeft: 6 + depth * 14 }}
           onClick={() => onToggle(node.path)}
           aria-expanded={open}
           title={node.path}
+          data-tree-path={node.path}
           onKeyDown={onKeyDown}
           {...dragProps}
           onDragOver={(event) => {
@@ -311,6 +327,7 @@ function TreeItem({
               onMove={onMove}
               dropDir={dropDir}
               setDropDir={setDropDir}
+              revealedPath={revealedPath}
             />
           ))}
       </div>
@@ -320,10 +337,13 @@ function TreeItem({
   const active = activePath === node.path;
   return (
     <button
-      className={active ? 'tree-row file active' : 'tree-row file'}
+      className={`tree-row file${active ? ' active' : ''}${
+        revealedPath === node.path ? ' revealed' : ''
+      }`}
       style={{ paddingLeft: 6 + depth * 14 + 18 }}
       onClick={() => onOpen(node.path)}
       title={node.path}
+      data-tree-path={node.path}
       onKeyDown={onKeyDown}
       {...dragProps}
     >

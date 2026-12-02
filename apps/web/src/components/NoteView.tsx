@@ -38,6 +38,7 @@ type Props = {
   onOpenNote: (path: string) => void;
   onHistory: () => void;
   onCreate: () => void;
+  onRevealPath: (path: string) => void;
   onAttach: (file: File) => Promise<string>;
   wikiTargets: string[];
   spellcheck: boolean;
@@ -67,6 +68,7 @@ export function NoteView({
   onOpenNote,
   onHistory,
   onCreate,
+  onRevealPath,
   onAttach,
   wikiTargets,
   spellcheck,
@@ -195,12 +197,20 @@ export function NoteView({
     <div className="note-view">
       <div className="note-toolbar">
         <div className="note-path" title={note.path}>
-          {pathSegments.slice(0, -1).map((segment) => (
-            <span key={segment} className="path-seg">
-              {segment}
-              <span className="path-sep">/</span>
-            </span>
-          ))}
+          {pathSegments.slice(0, -1).map((segment, index) => {
+            const folderPath = pathSegments.slice(0, index + 1).join('/');
+            return (
+              <button
+                key={folderPath}
+                className="path-seg path-link"
+                onClick={() => onRevealPath(folderPath)}
+                title="Показать в дереве"
+              >
+                {segment}
+                <span className="path-sep">/</span>
+              </button>
+            );
+          })}
           <span className="path-current">{pathSegments[pathSegments.length - 1]}</span>
         </div>
 

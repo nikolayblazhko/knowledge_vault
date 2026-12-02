@@ -139,6 +139,9 @@ export function Workspace({
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   const [closeRequest, setCloseRequest] = useState<string | null>(null);
+  const [tabMenu, setTabMenu] = useState<{ path: string; x: number; y: number } | null>(null);
+  const [revealedPath, setRevealedPath] = useState<string | null>(null);
+  const revealTimerRef = useRef<number | null>(null);
   const [revertOpen, setRevertOpen] = useState(false);
   const [conflict, setConflict] = useState<Note | null>(null);
   const [status, setStatus] = useState<RepoStatus | null>(null);
@@ -385,6 +388,37 @@ export function Workspace({
     if (!currentId || tabsVaultRef.current !== currentId) return;
     writeTabs(currentId, tabs.map((tab) => tab.path), activePath);
   }, [currentId, tabs, activePath]);
+
+  useEffect(() => {
+    if (!tabMenu) return;
+    const close = () => setTabMenu(null);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setTabMenu(null);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [tabMenu]);
+
+  const revealInTree = useCallback((path: string) => {
+    setOpenDirs((previous) => {
+      const next = new Set(previous);
+      const parts = path.split('/');
+      for (let index = 1; index <= parts.length; index += 1) {
+        next.add(parts.slice(0, index).join('/'));
+      }
+      return next;
+    });
+    setRevealedPath(path);
+    if (revealTimerRef.current) window.clearTimeout(revealTimerRef.current);
+    revealTimerRef.current = window.setTimeout(() => {
+      setRevealedPath(null);
+      revealTimerRef.current = null;
+    }, 2200);
+  }, []);
 
   const pendingSync = currentVault?.syncState === 'pending';
 
@@ -921,6 +955,50 @@ export function Workspace({
     [tabs, activePath, dirty, currentId, loadNote],
   );
 
+  const finishBulkClose = useCallback(
+    (next: Tab[], preferred: string | null) => {
+      flushDraft();
+      setTabs(next);
+      setTabMenu(null);
+
+      const preferredExists = preferred && next.some((tab) => tab.path === preferred);
+      const activeExists = activePath && next.some((tab) => tab.path === activePath);
+      const target = preferredExists ? preferred : activeExists ? activePath : next[0]?.path ?? null;
+
+      if (!target) {
+        setNote(null);
+        setDraft('');
+        setActivePath(null);
+        setDirty(false);
+        return;
+      }
+      if (target !== activePath && currentId) void loadNote(currentId, target);
+    },
+    [flushDraft, activePath, currentId, loadNote],
+  );
+
+  const closeOtherTabs = useCallback(
+    (path: string) => {
+      const kept = tabs.find((tab) => tab.path === path);
+      if (kept) finishBulkClose([kept], path);
+    },
+    [tabs, finishBulkClose],
+  );
+
+  const closeTabsToRight = useCallback(
+    (path: string) => {
+      const index = tabs.findIndex((tab) => tab.path === path);
+      if (index < 0) return;
+      const next = tabs.slice(0, index + 1);
+      finishBulkClose(next, next.some((tab) => tab.path === activePath) ? activePath : path);
+    },
+    [tabs, activePath, finishBulkClose],
+  );
+
+  const closeAllTabs = useCallback(() => {
+    finishBulkClose([], null);
+  }, [finishBulkClose]);
+
   const openWiki = useCallback(
     (target: string) => {
       const resolved = resolveNoteTarget(tree, target);
@@ -1194,6 +1272,7 @@ export function Workspace({
           onMove={(from, toDir) => void moveEntry(from, toDir)}
           vaultName={activeVault.name}
           onVaultSettings={() => setVaultSettingsOpen(true)}
+          revealedPath={revealedPath}
         />
 
         <main className={panelOpen ? 'workspace has-panel' : 'workspace'}>
@@ -1249,7 +1328,15 @@ export function Workspace({
                     closeTab(tab.path);
                   }
                 }}
-                onContextMenu={(event) => event.preventDefault()}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setTabMenu({
+                    path: tab.path,
+                    x: Math.min(event.clientX, window.innerWidth - 230),
+                    y: Math.min(event.clientY, window.innerHeight - 190),
+                  });
+                }}
                 draggable
                 onDragStart={(event) => {
                   const snapshot = new Map<string, DOMRect>();
@@ -1370,6 +1457,7 @@ export function Workspace({
                 onRestoreDraft={restoreDraft}
                 onDiscardDraft={discardRecoveredDraft}
                 onRevert={() => setRevertOpen(true)}
+                onRevealPath={revealInTree}
               />
             </div>
 
@@ -1474,6 +1562,36 @@ export function Workspace({
           onClose={() => setDeleteTarget(null)}
           onConfirm={removeEntry}
         />
+      )}
+      {tabMenu && (
+        <div
+          className="context-menu"
+          style={{ left: tabMenu.x, top: tabMenu.y }}
+          onMouseDown={(event) => event.stopPropagation()}
+        >
+          <button
+            onClick={() => {
+              const path = tabMenu.path;
+              setTabMenu(null);
+              closeTab(path);
+            }}
+          >
+            Закрыть
+          </button>
+          <button
+            disabled={tabs.length < 2}
+            onClick={() => closeOtherTabs(tabMenu.path)}
+          >
+            Закрыть другие
+          </button>
+          <button
+            disabled={tabs.findIndex((tab) => tab.path === tabMenu.path) === tabs.length - 1}
+            onClick={() => closeTabsToRight(tabMenu.path)}
+          >
+            Закрыть справа
+          </button>
+          <button onClick={closeAllTabs}>Закрыть все</button>
+        </div>
       )}
       {closeRequest && (
         <UnsavedCloseDialog
