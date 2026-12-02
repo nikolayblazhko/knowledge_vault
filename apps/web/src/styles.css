@@ -3364,3 +3364,141 @@ body.resizing * {
     margin: 0 4px;
   }
 }
+
+/* ---------- focus mode ---------- */
+.app.focus-mode {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.app.focus-mode .topbar,
+.app.focus-mode .ribbon,
+.app.focus-mode .sidebar,
+.app.focus-mode .tabs,
+.app.focus-mode .statusbar,
+.app.focus-mode .context-panel,
+.app.focus-mode .mobile-scrim {
+  display: none;
+}
+
+.app.focus-mode .shell {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.app.focus-mode .workspace {
+  grid-column: 1;
+}
+
+.app.focus-mode .workspace-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.app.focus-mode .note-wrap {
+  max-width: 760px;
+  padding-top: 32px;
+}
+
+.focus-exit {
+  position: fixed;
+  top: 10px;
+  right: 12px;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: rgba(24, 28, 33, 0.85);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  backdrop-filter: blur(6px);
+}
+
+.focus-exit:hover {
+  border-color: var(--accent-line);
+  color: var(--text);
+}
+
+.focus-exit kbd {
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--faint);
+  font-size: 9.5px;
+}
+
+/* ---------- reading: code copy and lightbox ---------- */
+.markdown pre {
+  position: relative;
+}
+
+.code-copy {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: rgba(20, 24, 29, 0.9);
+  color: var(--muted);
+  font: 10px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  opacity: 0;
+  transition: opacity 120ms ease, color 120ms ease;
+}
+
+.markdown pre:hover .code-copy,
+.code-copy:focus {
+  opacity: 1;
+}
+
+.code-copy:hover {
+  color: var(--accent);
+}
+
+@media (hover: none) {
+  .code-copy {
+    opacity: 0.8;
+  }
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(5, 7, 10, 0.9);
+  backdrop-filter: blur(3px);
+}
+
+.lightbox img {
+  max-width: 92vw;
+  max-height: 86vh;
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+
+.lightbox-close {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: rgba(24, 28, 33, 0.9);
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.lightbox-close:hover {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}

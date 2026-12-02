@@ -19,6 +19,7 @@ type Props = {
   onConnect: () => void;
   onSettings: () => void;
   onVaultSettings: () => void;
+  onFocusMode: () => void;
 };
 
 type Mode = 'search' | 'quick' | 'commands';
@@ -85,6 +86,7 @@ export function SearchBox({
   onConnect,
   onSettings,
   onVaultSettings,
+  onFocusMode,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>('search');
@@ -150,6 +152,13 @@ export function SearchBox({
         run: onSettings,
       },
       {
+        key: 'focus-mode',
+        title: 'Режим фокуса',
+        hint: '⌘⇧F',
+        keywords: 'focus фокус zen',
+        run: onFocusMode,
+      },
+      {
         key: 'vault-settings',
         title: 'Настройки vault',
         hint: 'репозиторий',
@@ -175,6 +184,7 @@ export function SearchBox({
       onConnect,
       onSettings,
       onVaultSettings,
+      onFocusMode,
     ],
   );
 

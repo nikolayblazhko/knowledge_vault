@@ -112,6 +112,52 @@ export function NoteView({
     return match ? match[0].split('\n').length - 1 : 0;
   }, [note]);
 
+  const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
+
+  useEffect(() => {
+    if (mode !== 'reading') return;
+    const article = articleRef.current;
+    if (!article) return;
+
+    for (const pre of article.querySelectorAll('pre')) {
+      if (pre.querySelector('.code-copy')) continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'code-copy';
+      button.textContent = 'Копировать';
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const code = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
+        void navigator.clipboard.writeText(code);
+        button.textContent = 'Скопировано';
+        window.setTimeout(() => {
+          button.textContent = 'Копировать';
+        }, 1500);
+      });
+      pre.appendChild(button);
+    }
+
+    for (const anchor of article.querySelectorAll('a[href]')) {
+      const href = anchor.getAttribute('href') ?? '';
+      if (/^https?:\/\//i.test(href)) {
+        anchor.setAttribute('target', '_blank');
+        anchor.setAttribute('rel', 'noopener noreferrer');
+      }
+    }
+  }, [html, mode]);
+
+  useEffect(() => {
+    if (!lightbox) return;
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setLightbox(null);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [lightbox]);
+
   const words = useMemo(() => {
     const text = (draft || note?.body || '').trim();
     return text ? text.split(/\s+/).length : 0;
@@ -191,6 +237,13 @@ export function NoteView({
   const pathSegments = note.path.split('/');
 
   function handleContentClick(event: MouseEvent<HTMLElement>) {
+    const image = (event.target as HTMLElement).closest('img') as HTMLImageElement | null;
+    if (image?.src) {
+      event.preventDefault();
+      setLightbox({ src: image.src, alt: image.alt });
+      return;
+    }
+
     const anchor = (event.target as HTMLElement).closest('a');
     if (!anchor) return;
     const wiki = anchor.getAttribute('data-wiki');
@@ -397,6 +450,29 @@ export function NoteView({
           </div>
         </div>
       </div>
+
+      {lightbox && (
+        <div
+          className="lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Просмотр изображения"
+          onClick={() => setLightbox(null)}
+        >
+          <button
+            className="lightbox-close"
+            onClick={() => setLightbox(null)}
+            aria-label="Закрыть изображение"
+          >
+            ×
+          </button>
+          <img
+            src={lightbox.src}
+            alt={lightbox.alt}
+            onClick={(event) => event.stopPropagation()}
+          />
+        </div>
+      )}
     </div>
   );
 }

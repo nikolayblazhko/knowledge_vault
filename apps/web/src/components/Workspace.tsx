@@ -153,6 +153,7 @@ export function Workspace({
   const [revealedPath, setRevealedPath] = useState<string | null>(null);
   const [jumpLine, setJumpLine] = useState<number | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(() =>
     Math.min(420, Math.max(200, Number(localStorage.getItem('vault.sidebarWidth')) || 264)),
   );
@@ -1113,6 +1114,10 @@ export function Workspace({
         event.preventDefault();
         setPanelOpen((value) => !value);
       }
+      if (mod && event.shiftKey && event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        setFocusMode((value) => !value);
+      }
       if (mod && event.key === ',') {
         event.preventDefault();
         setSettingsOpen(true);
@@ -1124,6 +1129,7 @@ export function Workspace({
         );
       }
       if (event.key === 'Escape') {
+        setFocusMode(false);
         setHistoryOpen(false);
         setConnectOpen(false);
         setSettingsOpen(false);
@@ -1174,7 +1180,13 @@ export function Workspace({
 
   return (
     <div
-      className={mobileNavOpen ? 'app mobile-nav-open' : 'app'}
+      className={[
+        'app',
+        mobileNavOpen ? 'mobile-nav-open' : '',
+        focusMode ? 'focus-mode' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       style={
         {
           '--sidebar-width': `${sidebarWidth}px`,
@@ -1251,6 +1263,7 @@ export function Workspace({
           onConnect={() => setConnectOpen(true)}
           onSettings={() => setSettingsOpen(true)}
           onVaultSettings={() => setVaultSettingsOpen(true)}
+          onFocusMode={() => setFocusMode((value) => !value)}
         />
 
         <button
@@ -1788,6 +1801,11 @@ export function Workspace({
           }}
           onSync={() => void sync()}
         />
+      )}
+      {focusMode && (
+        <button className="focus-exit" onClick={() => setFocusMode(false)}>
+          Выйти из фокуса <kbd>Esc</kbd>
+        </button>
       )}
       {toast && (userSettings?.notifications.toasts ?? true) && (
         <div className="toast">{toast}</div>
