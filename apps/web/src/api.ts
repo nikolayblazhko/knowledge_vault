@@ -1,4 +1,14 @@
-import type { Commit, Note, RepoStatus, SearchResult, Session, TreeNode, Vault } from './types';
+import type {
+  Commit,
+  CreateVaultResult,
+  Note,
+  RepoStatus,
+  SearchResult,
+  Session,
+  SshKeyInfo,
+  TreeNode,
+  Vault,
+} from './types';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -15,13 +25,19 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers: Record<string, string> = {
+    ...((init?.headers as Record<string, string> | undefined) ?? {}),
+  };
+  // Only advertise a JSON body when we actually send one: Fastify rejects
+  // empty bodies that claim to be application/json.
+  if (init?.body !== undefined && init.body !== null) {
+    headers['content-type'] = 'application/json';
+  }
+
   const response = await fetch(`/api${path}`, {
     credentials: 'same-origin',
     ...init,
-    headers: {
-      'content-type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
+    headers,
   });
 
   const text = await response.text();
@@ -97,10 +113,22 @@ export const api = {
     name?: string;
     create?: boolean;
   }) =>
-    request<{ vault: Vault; notes: number; files: number }>('/vaults', {
+    request<CreateVaultResult>('/vaults', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  connectVault: (vaultId: string) =>
+    request<{ vault: Vault; notes: number; files: number }>(
+      `/vaults/${vaultId}/connect`,
+      { method: 'POST', body: '{}' },
+    ),
+
+  deleteVault: (vaultId: string) =>
+    request<{ ok: boolean }>(`/vaults/${vaultId}`, { method: 'DELETE' }),
+
+  sshKey: (vaultId: string) =>
+    request<{ ssh: SshKeyInfo }>(`/vaults/${vaultId}/ssh-key`),
 
   sync: (vaultId: string) =>
     request<{

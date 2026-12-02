@@ -14,18 +14,33 @@ case "$1" in
 esac
 `;
 
+const SSH_WRAPPER_SCRIPT = `#!/bin/sh
+exec ssh -F /dev/null -i "\${VAULT_SSH_KEY}" -o IdentitiesOnly=yes \\
+  -o StrictHostKeyChecking="\${VAULT_SSH_STRICT:-accept-new}" \\
+  -o UserKnownHostsFile="\${VAULT_SSH_KNOWN_HOSTS}" \\
+  -o BatchMode=yes "$@"
+`;
+
 let askpassPath = '';
+let sshWrapperPath = '';
+let knownHostsPath = '';
 
 export async function initGit(): Promise<void> {
   await fs.mkdir(env.reposDir, { recursive: true });
   askpassPath = path.join(env.dataDir, 'git-askpass.sh');
   await fs.writeFile(askpassPath, ASKPASS_SCRIPT, { mode: 0o700 });
+
+  sshWrapperPath = path.join(env.dataDir, 'git-ssh.sh');
+  knownHostsPath = path.join(env.dataDir, 'known_hosts');
+  await fs.writeFile(sshWrapperPath, SSH_WRAPPER_SCRIPT, { mode: 0o700 });
+  await fs.writeFile(knownHostsPath, '', { flag: 'a', mode: 0o600 });
 }
 
 type GitOptions = {
   cwd?: string;
   token?: string | null;
   username?: string;
+  sshKeyPath?: string;
   timeoutMs?: number;
   allowFailure?: boolean;
 };
@@ -40,6 +55,14 @@ async function runGit(args: string[], options: GitOptions = {}): Promise<GitResu
     GIT_ASKPASS_TOKEN: options.token ?? '',
     GIT_ASKPASS_USER: options.username ?? 'x-access-token',
   };
+  delete childEnv.GIT_SSH;
+
+  if (options.sshKeyPath) {
+    childEnv.GIT_SSH = sshWrapperPath;
+    childEnv.VAULT_SSH_KEY = options.sshKeyPath;
+    childEnv.VAULT_SSH_KNOWN_HOSTS = knownHostsPath;
+    childEnv.VAULT_SSH_STRICT = process.env.SSH_STRICT_HOST_KEY_CHECKING ?? 'accept-new';
+  }
 
   try {
     const { stdout, stderr } = await exec(env.gitBinary, args, {
@@ -77,7 +100,13 @@ function humanizeGitError(error: unknown): string {
     return 'Не удалось подключиться к хосту. Проверьте URL и сеть.';
   }
   if (/Permission denied \(publickey\)/i.test(raw)) {
-    return 'SSH-ключи не поддерживаются. Используйте HTTPS-ссылку на репозиторий.';
+    return 'Хост не принял SSH-ключ. Добавьте публичный ключ в настройках репозитория и нажмите «Проверить доступ» ещё раз.';
+  }
+  if (/Host key verification failed|REMOTE HOST IDENTIFICATION HAS CHANGED/i.test(raw)) {
+    return 'Не удалось проверить host key сервера. Проверьте отпечаток или удалите запись из known_hosts.';
+  }
+  if (/Connection refused|Connection timed out|Operation timed out/i.test(raw)) {
+    return 'Хост не отвечает. Проверьте адрес и доступность SSH-порта.';
   }
   if (/already exists and is not an empty directory/i.test(raw)) {
     return 'Каталог репозитория уже существует.';
@@ -85,7 +114,24 @@ function humanizeGitError(error: unknown): string {
   return raw.slice(0, 500) || 'Операция с git завершилась ошибкой.';
 }
 
-export function normalizeRepoUrl(input: string): { url: string; provider: string } {
+export type RepoLocation = {
+  url: string;
+  provider: string;
+  transport: 'https' | 'ssh' | 'file';
+  host: string | null;
+  sshUser?: string;
+  sshPort?: number;
+};
+
+function providerForHost(host: string): string {
+  const value = host.toLowerCase();
+  if (value.includes('github')) return 'github';
+  if (value.includes('gitlab')) return 'gitlab';
+  if (value.includes('gitea') || value.includes('forgejo')) return 'gitea';
+  return 'git';
+}
+
+export function normalizeRepoUrl(input: string): RepoLocation {
   let value = input.trim();
   if (!value) throw new HttpError(422, 'Укажите URL репозитория', 'repo_url');
 
@@ -95,14 +141,30 @@ export function normalizeRepoUrl(input: string): { url: string; provider: string
   if (value.startsWith('/')) {
     value = `file://${value}`;
   }
-  if (/^git@/i.test(value) || /^ssh:\/\//i.test(value)) {
-    throw new HttpError(
-      422,
-      'Пока поддерживается только HTTPS. Скопируйте https-ссылку на репозиторий.',
-      'ssh_unsupported',
-    );
-  }
-  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
+
+  const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(value);
+
+  if (!hasScheme) {
+    // scp-like syntax: git@github.com:owner/repo.git
+    const scp = value.match(/^(?<user>[A-Za-z0-9._-]+)@(?<host>[^:/\s]+):(?<path>[^:]+)$/);
+    if (scp?.groups) {
+      const { user, host, path: repoPath } = scp.groups as {
+        user: string;
+        host: string;
+        path: string;
+      };
+      if (!repoPath || repoPath.startsWith('//')) {
+        throw new HttpError(422, 'Некорректный SSH-адрес репозитория', 'repo_url');
+      }
+      return {
+        url: value,
+        provider: providerForHost(host),
+        transport: 'ssh',
+        host: host.toLowerCase(),
+        sshUser: user,
+        sshPort: 22,
+      };
+    }
     value = `https://${value}`;
   }
 
@@ -112,8 +174,30 @@ export function normalizeRepoUrl(input: string): { url: string; provider: string
   } catch {
     throw new HttpError(422, 'Некорректный URL репозитория', 'repo_url');
   }
+
+  if (url.protocol === 'ssh:') {
+    if (!url.hostname) {
+      throw new HttpError(422, 'В SSH-ссылке не указан хост', 'repo_url');
+    }
+    const sshPort = url.port ? Number(url.port) : 22;
+    if (!Number.isFinite(sshPort) || sshPort <= 0) {
+      throw new HttpError(422, 'Некорректный порт в SSH-ссылке', 'repo_url');
+    }
+    const normalized = new URL(url.toString());
+    normalized.hash = '';
+    normalized.search = '';
+    return {
+      url: normalized.toString(),
+      provider: providerForHost(url.hostname),
+      transport: 'ssh',
+      host: url.hostname.toLowerCase(),
+      sshUser: url.username || 'git',
+      sshPort,
+    };
+  }
+
   if (!['http:', 'https:', 'file:'].includes(url.protocol)) {
-    throw new HttpError(422, 'Поддерживаются только http(s) и file URL', 'repo_url');
+    throw new HttpError(422, 'Поддерживаются HTTPS, SSH и file-ссылки', 'repo_url');
   }
 
   url.username = '';
@@ -121,29 +205,24 @@ export function normalizeRepoUrl(input: string): { url: string; provider: string
   url.hash = '';
   url.search = '';
 
-  const host = url.host.toLowerCase();
-  const provider =
-    url.protocol === 'file:'
-      ? 'local'
-      : host.includes('github')
-        ? 'github'
-        : host.includes('gitlab')
-          ? 'gitlab'
-          : host.includes('gitea') || host.includes('forgejo')
-            ? 'gitea'
-            : 'git';
-
-  return { url: url.toString().replace(/\/+$/, ''), provider };
+  return {
+    url: url.toString().replace(/\/+$/, ''),
+    provider: url.protocol === 'file:' ? 'local' : providerForHost(url.host),
+    transport: url.protocol === 'file:' ? 'file' : 'https',
+    host: url.protocol === 'file:' ? null : url.host.toLowerCase(),
+  };
 }
 
 export async function lsRemote(
   url: string,
   token: string | null,
   username?: string,
+  sshKeyPath?: string,
 ): Promise<{ branch: string; head: string }> {
   const result = await runGit(['ls-remote', '--symref', url, 'HEAD'], {
     token,
     username,
+    sshKeyPath,
     timeoutMs: 60_000,
   });
   const branch = result.stdout.match(/^ref:\s+refs\/heads\/(\S+)\s+HEAD$/m)?.[1];
@@ -156,12 +235,14 @@ export async function cloneRepo(
   destination: string,
   token: string | null,
   username?: string,
+  sshKeyPath?: string,
 ): Promise<void> {
   await fs.mkdir(path.dirname(destination), { recursive: true });
   try {
     await runGit(['clone', '--quiet', '--origin', 'origin', url, destination], {
       token,
       username,
+      sshKeyPath,
       timeoutMs: 15 * 60_000,
     });
   } catch (error) {
@@ -242,11 +323,13 @@ export async function pushRepo(
   dir: string,
   token: string | null,
   username?: string,
+  sshKeyPath?: string,
 ): Promise<{ ok: boolean; error?: string }> {
   const result = await runGit(['push', '--quiet', 'origin', 'HEAD'], {
     cwd: dir,
     token,
     username,
+    sshKeyPath,
     timeoutMs: 120_000,
     allowFailure: true,
   });
@@ -257,11 +340,13 @@ export async function pullRepo(
   dir: string,
   token: string | null,
   username?: string,
+  sshKeyPath?: string,
 ): Promise<{ ok: boolean; conflict: boolean; message?: string }> {
   const result = await runGit(['pull', '--rebase', '--autostash', '--no-edit'], {
     cwd: dir,
     token,
     username,
+    sshKeyPath,
     timeoutMs: 180_000,
     allowFailure: true,
   });

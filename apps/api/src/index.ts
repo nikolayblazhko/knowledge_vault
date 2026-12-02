@@ -1,7 +1,7 @@
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import { env } from './env.js';
-import { migrate, pool } from './db.js';
+import { migrate, pool, query } from './db.js';
 import { HttpError } from './http.js';
 import { initGit } from './git.js';
 import authRoutes from './routes/auth.js';
@@ -60,6 +60,12 @@ app.setErrorHandler((error, request, reply) => {
       details: fastifyError.validation,
     });
   }
+  if (fastifyError.statusCode && fastifyError.statusCode >= 400 && fastifyError.statusCode < 500) {
+    return reply.status(fastifyError.statusCode).send({
+      error: fastifyError.message ?? 'Некорректный запрос',
+      code: 'bad_request',
+    });
+  }
 
   request.log.error({ err: error }, 'unhandled request error');
   return reply.status(500).send({
@@ -76,6 +82,10 @@ await app.register(searchRoutes, { prefix: '/api' });
 async function start(): Promise<void> {
   await initGit();
   await migrate();
+  // Abandoned SSH setup attempts are invisible to users; clean them up.
+  await query(
+    "delete from vaults where sync_state = 'awaiting_key' and created_at < now() - interval '1 day'",
+  ).catch(() => undefined);
   await app.listen({ port: env.port, host: env.host });
   app.log.info(`vault api listening on ${env.host}:${env.port}`);
 }

@@ -28,14 +28,29 @@ docker compose up -d --build
 | `https://github.com/you/notes.git` | HTTPS-репозиторий |
 | `you/notes` | сокращение для `https://github.com/you/notes.git` |
 | `https://git.example.com/team/kb` | GitLab, Gitea, Forgejo, любой git по HTTPS |
+| `git@github.com:you/notes.git` | SSH (scp-синтаксис) |
+| `ssh://git@host:2222/team/kb.git` | SSH с явным портом |
 | `file:///srv/repos/kb.git` | локальный репозиторий на сервере |
 
 - **Публичный репозиторий** подключается без токена.
 - **Приватный** — с токеном: для GitHub это PAT с правом `repo`, для Gitea/GitLab —
   personal access token. Токен хранится в базе в зашифрованном виде (AES-256-GCM),
   не попадает в URL и в `.git/config`.
-- SSH пока не поддерживается: при попытке подключить `git@…` API вернёт подсказку.
 - Повторное подключение того же репозитория в пространстве — `409`.
+
+### SSH
+
+Для `git@…` токен не нужен: приложение создаёт отдельный ed25519 deploy-ключ для этого
+vault и показывает публичную часть с отпечатком. Добавьте ключ в настройках репозитория
+(GitHub → Settings → SSH and GPG keys, GitLab → Preferences → SSH Keys, Gitea → Settings →
+SSH Keys), вернитесь и нажмите «Проверить доступ».
+
+- Приватная часть шифруется AES-256-GCM и никогда не отдаётся в API.
+- Host key запоминается при первом контакте (`$DATA_DIR/known_hosts`, TOFU). Строгий режим —
+  `SSH_STRICT_HOST_KEY_CHECKING=yes`: неизвестный хост будет отвергнут.
+- Неподключённые vault скрыты из списка, отменяются кнопкой и вычищаются через сутки.
+- Один ключ на vault: отзыв ключа в настройках репозитория отключает push, но не ломает
+  локальные коммиты — они останутся в рабочей копии.
 - Ошибки доступа, отсутствующий репозиторий и недоступный хост возвращаются
   человеческими сообщениями, а не сырым stderr git.
 
@@ -53,11 +68,12 @@ docker compose up -d --build
 - Коммит на сохранение, push в remote, история коммитов, ручная синхронизация.
 - Полнотекстовый поиск: Postgres FTS (`russian` + `english`) плюс `pg_trgm` по заголовкам.
 - Wiki-ссылки `[[…]]`, относительные ссылки на `.md`, картинки через `/raw`.
-- Аудит действий в `audit_log`, шифрование токенов, защита от path traversal.
+- Подключение по HTTPS (токен) и SSH (deploy-ключ), аудит действий, защита от path traversal.
 
 Проверено локально: API-сценарии (регистрация → vault → чтение → правка → коммит → push →
-поиск → конфликт версий) и интерфейс в headless Chrome. Docker-образы в этом окружении
-не собирались: здесь нет Docker, первый `docker compose up` стоит прогнать на вашей машине.
+поиск → конфликт версий → SSH-key flow) и интерфейс в headless Chrome. Конфигурация compose
+валидируется, но образы в среде разработки не собирались — первый `docker compose up -d --build`
+выполняется на вашей машине.
 
 ## Локальная разработка
 
@@ -94,6 +110,7 @@ npm run build       # dist API + статика web
 | `COOKIE_SECURE` | `false` | `true` при HTTPS |
 | `ALLOWED_ORIGINS` | пусто | дополнительные Origin через запятую |
 | `MAX_REPO_SIZE_MB` | `4096` | зарезервировано под лимит клона |
+| `SSH_STRICT_HOST_KEY_CHECKING` | `accept-new` | `yes` — отвергать неизвестный host key |
 
 ## Структура
 
@@ -112,7 +129,10 @@ CONCEPT.md          архитектура, дорожная карта, рис�
 ```
 $DATA_DIR/
   repos/<vaultId>/        рабочая копия репозитория (источник правды)
-  git-askpass.sh          одноразовый helper для токена, 0700
+  known_hosts             запомненные host key (TOFU), 0600
+  git-askpass.sh          helper для токена, 0700
+  git-ssh.sh              обёртка ssh с ключом vault'а, 0700
+  tmp/                    временные файлы ключей на время git-операции
 ```
 
 ## API
@@ -127,6 +147,9 @@ $DATA_DIR/
 | POST | `/api/vaults` | подключить репозиторий или создать новый |
 | GET | `/api/vaults/:id` | vault, статус git, последние коммиты |
 | POST | `/api/vaults/:id/sync` | pull + переиндексация |
+| POST | `/api/vaults/:id/connect` | проверить ключ и клонировать после SSH-настройки |
+| GET | `/api/vaults/:id/ssh-key` | публичный ключ и отпечаток для настройки |
+| DELETE | `/api/vaults/:id` | отменить неподключённый vault |
 | GET | `/api/vaults/:id/tree` | дерево файлов |
 | GET | `/api/vaults/:id/note?path=` | заметка (body, content, etag) |
 | PUT | `/api/vaults/:id/note` | сохранить, проверив `etag` |
@@ -140,7 +163,8 @@ $DATA_DIR/
 - Пароли — scrypt (N=16384), сравнение через `timingSafeEqual`.
 - Сессия — случайный токен в httpOnly/SameSite=Lax cookie, в базе только SHA-256.
 - State-changing запросы проверяют `Origin`; API принимает только JSON.
-- Токены git шифруются AES-256-GCM ключом из `ENCRYPTION_KEY`.
+- Токены и приватные SSH-ключи шифруются AES-256-GCM ключом из `ENCRYPTION_KEY`; при git-операции
+  ключ существует только как файл 0600 в `$DATA_DIR/tmp` и удаляется сразу после.
 - Пути нормализуются и проверяются на выход за пределы vault, `.git` недоступен.
 - Git вызывается через `execFile` с массивом аргументов, без shell-интерполяции.
 

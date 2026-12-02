@@ -1748,6 +1748,122 @@ kbd {
   }
 }
 
+/* ---------- ssh setup ---------- */
+.ssh-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.ssh-badge {
+  flex: none;
+  margin-top: 1px;
+  padding: 3px 6px;
+  border: 1px solid var(--accent-line);
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.ssh-head h3 {
+  margin: 0 0 2px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ssh-head p {
+  margin: 0;
+  color: var(--faint);
+  font-size: 10.5px;
+  word-break: break-all;
+}
+
+.ssh-steps {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.ssh-steps li {
+  margin: 3px 0;
+}
+
+.ssh-steps li::marker {
+  color: var(--accent);
+}
+
+.ssh-key-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 8px;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+.ssh-key {
+  flex: 1;
+  min-width: 0;
+  max-height: 108px;
+  margin: 0;
+  overflow: auto;
+  color: #b9c4d2;
+  font: 10.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.ssh-key-box .btn {
+  flex: none;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+.ssh-meta {
+  margin-bottom: 6px;
+  color: var(--faint);
+  font-size: 10.5px;
+  word-break: break-all;
+}
+
+.ssh-meta code {
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.ssh-link {
+  display: inline-block;
+  margin-bottom: 10px;
+  color: var(--accent);
+  font-size: 11.5px;
+  text-decoration: none;
+}
+
+.ssh-link:hover {
+  text-decoration: underline;
+}
+
+.ssh-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ssh-hint {
+  margin-top: -4px;
+}
+
 /* ---------- responsive ---------- */
 @media (max-width: 1000px) {
   .onboard-main {

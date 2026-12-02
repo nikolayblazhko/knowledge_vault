@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { api, describeError } from '../api';
 import { IconSpinner } from '../icons';
-import type { Vault } from '../types';
+import type { SshKeyInfo, Vault } from '../types';
+import { SshKeyPanel } from './SshKeyPanel';
 
 type Props = {
   onConnected: (vault: Vault) => void;
@@ -17,6 +18,7 @@ export function ConnectForm({ onConnected, autoFocus = true, initialMode = 'conn
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ vault: Vault; ssh: SshKeyInfo } | null>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -40,13 +42,32 @@ export function ConnectForm({ onConnected, autoFocus = true, initialMode = 'conn
               create: true,
               name: name.trim() || undefined,
             });
-      onConnected(result.vault);
+      if (result.needsKey && result.ssh) {
+        setPending({ vault: result.vault, ssh: result.ssh });
+      } else {
+        onConnected(result.vault);
+      }
     } catch (err) {
       setError(describeError(err));
     } finally {
       setBusy(false);
     }
   }
+
+  if (pending) {
+    return (
+      <div className="connect">
+        <SshKeyPanel
+          vault={pending.vault}
+          ssh={pending.ssh}
+          onConnected={onConnected}
+          onCancel={() => setPending(null)}
+        />
+      </div>
+    );
+  }
+
+  const looksLikeSsh = /^(ssh:\/\/|[\w.-]+@)/i.test(repoUrl.trim());
 
   return (
     <div className="connect">
@@ -79,7 +100,7 @@ export function ConnectForm({ onConnected, autoFocus = true, initialMode = 'conn
               <input
                 value={repoUrl}
                 onChange={(event) => setRepoUrl(event.target.value)}
-                placeholder="https://github.com/you/notes или you/notes"
+                placeholder="https://github.com/you/notes, git@github.com:you/notes.git или you/notes"
                 spellCheck={false}
                 autoFocus={autoFocus}
                 required
@@ -98,16 +119,23 @@ export function ConnectForm({ onConnected, autoFocus = true, initialMode = 'conn
               />
             </label>
 
-            <label className="checkbox-row">
-              <input
-                type="checkbox"
-                checked={withToken}
-                onChange={(event) => setWithToken(event.target.checked)}
-              />
-              Приватный репозиторий
-            </label>
+            {looksLikeSsh ? (
+              <p className="field-hint ssh-hint">
+                Для SSH токен не нужен: на следующем шаге сгенерируем deploy-ключ и покажем, куда
+                его добавить.
+              </p>
+            ) : (
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={withToken}
+                  onChange={(event) => setWithToken(event.target.checked)}
+                />
+                Приватный репозиторий
+              </label>
+            )}
 
-            {withToken && (
+            {withToken && !looksLikeSsh && (
               <label className="field">
                 <span>Токен доступа</span>
                 <input
@@ -153,8 +181,8 @@ export function ConnectForm({ onConnected, autoFocus = true, initialMode = 'conn
         </button>
 
         <p className="form-hint">
-          Поддерживается HTTPS. Публичный репозиторий подключается без токена, токен хранится
-          в зашифрованном виде и не попадает в URL.
+          HTTPS — публично или по токену. SSH — по deploy-ключу, который выдадим на следующем
+          шаге. Токены и ключи хранятся в зашифрованном виде и не попадают в URL.
         </p>
       </form>
     </div>

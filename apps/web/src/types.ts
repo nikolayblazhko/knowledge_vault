@@ -60,3 +60,22 @@ export type SearchResult = {
 };
 
 export type Tab = { path: string; title: string; dirty?: boolean };
+
+export type SshKeyInfo = {
+  publicKey: string;
+  fingerprint: string;
+  provider: string;
+  host: string | null;
+  user: string;
+  port: number;
+  keysUrl: string;
+  instructions: string;
+};
+
+export type CreateVaultResult = {
+  vault: Vault;
+  notes: number;
+  files: number;
+  needsKey?: boolean;
+  ssh?: SshKeyInfo;
+};

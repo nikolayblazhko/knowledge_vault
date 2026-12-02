@@ -114,6 +114,9 @@ export type VaultAccess = {
   provider: string;
   defaultBranch: string;
   tokenEnc: string | null;
+  sshPublicKey: string | null;
+  sshPrivateEnc: string | null;
+  sshFingerprint: string | null;
   syncState: string;
 };
 
@@ -125,6 +128,8 @@ export async function requireVaultAccess(
   const row = await one<VaultAccess & { role: Role }>(
     `select v.id as "vaultId", v.workspace_id as "workspaceId", v.name, v.repo_url as "repoUrl",
             v.provider, v.default_branch as "defaultBranch", v.token_enc as "tokenEnc",
+            v.ssh_public_key as "sshPublicKey", v.ssh_private_enc as "sshPrivateEnc",
+            v.ssh_fingerprint as "sshFingerprint",
             v.sync_state as "syncState", m.role
        from vaults v
        join memberships m on m.workspace_id = v.workspace_id

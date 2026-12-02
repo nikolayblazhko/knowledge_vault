@@ -9,6 +9,7 @@ import { commitAll, pushRepo } from '../git.js';
 import { indexNote, noteByPath, writeNote } from '../indexer.js';
 import { readFileInside, resolveInside } from '../files.js';
 import { tokenUsername, vaultDir } from '../storage.js';
+import { materializeSshKey } from '../ssh.js';
 
 const saveSchema = z.object({
   path: z.string().trim().min(1).max(1000),
@@ -79,7 +80,13 @@ async function commitAfterWrite(
   let push: { ok: boolean; error?: string } | null = null;
   if (access.repoUrl) {
     const token = decryptSecret(access.tokenEnc);
-    push = await pushRepo(dir, token, tokenUsername(access.provider));
+    const privateKey = decryptSecret(access.sshPrivateEnc);
+    const key = privateKey ? await materializeSshKey(vaultId, privateKey) : null;
+    try {
+      push = await pushRepo(dir, token, tokenUsername(access.provider), key?.path);
+    } finally {
+      if (key) await key.cleanup();
+    }
     request.log.info({ vaultId, push: push.ok, sha: commit.short }, 'vault push');
   }
 

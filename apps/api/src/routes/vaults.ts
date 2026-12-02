@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import crypto from 'node:crypto';
+import path from 'node:path';
 import fs from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
-import path from 'node:path';
 import { z } from 'zod';
 import { one, query } from '../db.js';
 import { decryptSecret, encryptSecret } from '../crypto.js';
@@ -27,6 +27,12 @@ import {
 import { indexVault, titlesForVault } from '../indexer.js';
 import { mimeFor, readTree, resolveInside } from '../files.js';
 import { tokenUsername, vaultDir } from '../storage.js';
+import {
+  generateSshIdentity,
+  keysPageUrl,
+  materializeSshKey,
+  sshInstructions,
+} from '../ssh.js';
 
 export type VaultView = {
   id: string;
@@ -62,8 +68,18 @@ const createSchema = z.object({
 
 function repoNameFromUrl(url: string): string {
   const clean = url.replace(/\/+$/, '');
-  const base = clean.split('/').pop() ?? 'vault';
+  const segments = clean.split('/');
+  const base = segments[segments.length - 1] || 'vault';
   return base.replace(/\.git$/i, '').replace(/[^\w.-]+/g, '-').slice(0, 80) || 'vault';
+}
+
+function sshHostFromUrl(repoUrl: string | null): string | null {
+  if (!repoUrl) return null;
+  try {
+    return normalizeRepoUrl(repoUrl).host;
+  } catch {
+    return null;
+  }
 }
 
 export default async function vaultRoutes(app: FastifyInstance): Promise<void> {
@@ -73,7 +89,10 @@ export default async function vaultRoutes(app: FastifyInstance): Promise<void> {
     if (!spaces.length) return { vaults: [] };
 
     const result = await query<VaultView>(
-      `${VAULT_SELECT} where v.workspace_id = any($1::uuid[]) order by v.created_at asc`,
+      `${VAULT_SELECT}
+        where v.workspace_id = any($1::uuid[])
+          and v.sync_state <> 'awaiting_key'
+        order by v.created_at asc`,
       [spaces.map((space) => space.id)],
     );
     return { vaults: result.rows };
@@ -119,13 +138,71 @@ export default async function vaultRoutes(app: FastifyInstance): Promise<void> {
       }
     }
 
-    const { url, provider } = normalizeRepoUrl(body.repoUrl ?? '');
+    const location = normalizeRepoUrl(body.repoUrl ?? '');
+    const { url, provider, transport } = location;
     const duplicate = await one<{ id: string }>(
-      'select id from vaults where workspace_id = $1 and repo_url = $2',
+      `select id from vaults
+        where workspace_id = $1 and repo_url = $2 and sync_state <> 'awaiting_key'`,
       [workspaceId, url],
     );
     if (duplicate) {
       throw new HttpError(409, 'Этот репозиторий уже подключён', 'repo_exists');
+    }
+
+    // An abandoned SSH setup must not block reconnecting the same URL.
+    await query(
+      `delete from vaults
+        where workspace_id = $1 and repo_url = $2 and sync_state = 'awaiting_key'`,
+      [workspaceId, url],
+    );
+
+    const name = body.name?.trim() || repoNameFromUrl(url);
+
+    // SSH cannot be validated without a key the host already trusts:
+    // generate a deploy key, park the vault and wait for the user to add it.
+    if (transport === 'ssh') {
+      const identity = await generateSshIdentity(vaultId);
+      await query(
+        `insert into vaults
+           (id, workspace_id, name, repo_url, provider, default_branch, sync_state,
+            ssh_public_key, ssh_private_enc, ssh_fingerprint)
+         values ($1, $2, $3, $4, $5, 'main', 'awaiting_key', $6, $7, $8)`,
+        [
+          vaultId,
+          workspaceId,
+          name,
+          url,
+          provider,
+          identity.publicKey,
+          encryptSecret(identity.privateKey),
+          identity.fingerprint,
+        ],
+      );
+      await logAudit(
+        request,
+        user.id,
+        'vault.ssh_pending',
+        'vault',
+        { repoUrl: url, provider },
+        workspaceId,
+      );
+
+      return reply.status(201).send({
+        vault: await vaultView(vaultId),
+        notes: 0,
+        files: 0,
+        needsKey: true,
+        ssh: {
+          publicKey: identity.publicKey,
+          fingerprint: identity.fingerprint,
+          provider,
+          host: location.host,
+          user: location.sshUser ?? 'git',
+          port: location.sshPort ?? 22,
+          keysUrl: keysPageUrl(provider, location.host),
+          instructions: sshInstructions(provider, location.host),
+        },
+      });
     }
 
     const token = body.token?.trim() || null;
@@ -134,7 +211,6 @@ export default async function vaultRoutes(app: FastifyInstance): Promise<void> {
     // Validates access and detects the default branch before we create anything.
     const remote = await lsRemote(url, token, username);
 
-    const name = body.name?.trim() || repoNameFromUrl(url);
     await query(
       `insert into vaults (id, workspace_id, name, repo_url, provider, default_branch, token_enc, sync_state)
        values ($1, $2, $3, $4, $5, $6, $7, 'cloning')`,
@@ -194,32 +270,171 @@ export default async function vaultRoutes(app: FastifyInstance): Promise<void> {
     return { vault, status, commits };
   });
 
+  app.get('/vaults/:vaultId/ssh-key', async (request) => {
+    const user = await requireUser(request);
+    const { vaultId } = request.params as { vaultId: string };
+    const access = await requireVaultAccess(user.id, vaultId, 'viewer');
+
+    if (!access.sshPublicKey) {
+      throw new HttpError(404, 'Для этого vault не настроен SSH-ключ', 'no_ssh_key');
+    }
+    const host = sshHostFromUrl(access.repoUrl);
+
+    return {
+      ssh: {
+        publicKey: access.sshPublicKey,
+        fingerprint: access.sshFingerprint ?? '',
+        provider: access.provider,
+        host,
+        user: 'git',
+        port: 22,
+        keysUrl: keysPageUrl(access.provider, host),
+        instructions: sshInstructions(access.provider, host),
+      },
+    };
+  });
+
+  app.post('/vaults/:vaultId/connect', async (request) => {
+    const user = await requireUser(request);
+    const { vaultId } = request.params as { vaultId: string };
+    const access = await requireVaultAccess(user.id, vaultId, 'editor');
+
+    if (!access.repoUrl) {
+      throw new HttpError(400, 'Локальному vault подключение не требуется', 'not_remote');
+    }
+    if (access.syncState === 'ok') {
+      throw new HttpError(409, 'Vault уже подключён', 'already_connected');
+    }
+
+    const privateKey = decryptSecret(access.sshPrivateEnc);
+    if (!privateKey) {
+      throw new HttpError(409, 'Для этого vault не сохранён SSH-ключ', 'no_ssh_key');
+    }
+
+    const dir = vaultDir(vaultId);
+    const key = await materializeSshKey(vaultId, privateKey);
+
+    try {
+      const remote = await lsRemote(access.repoUrl, null, undefined, key.path);
+      await query(
+        `update vaults set sync_state = 'cloning', default_branch = $2 where id = $1`,
+        [vaultId, remote.branch],
+      );
+
+      await cloneRepo(access.repoUrl, dir, null, undefined, key.path);
+      const branch = await currentBranch(dir);
+      const counts = await indexVault(vaultId, dir);
+      await query(
+        `update vaults set default_branch = $2, sync_state = 'ok', last_synced_at = now()
+          where id = $1`,
+        [vaultId, branch],
+      );
+      await logAudit(
+        request,
+        user.id,
+        'vault.connect',
+        'vault',
+        { repoUrl: access.repoUrl, transport: 'ssh', notes: counts.notes },
+        access.workspaceId,
+      );
+
+      return {
+        vault: await vaultView(vaultId),
+        notes: counts.notes,
+        files: counts.files,
+      };
+    } catch (error) {
+      // A failed key check must not strand the vault: keep it retryable unless
+      // a clone actually landed on disk.
+      const cloned = await fs
+        .stat(path.join(dir, '.git'))
+        .then(() => true)
+        .catch(() => false);
+      await query(`update vaults set sync_state = $2 where id = $1`, [
+        vaultId,
+        cloned ? 'error' : 'awaiting_key',
+      ]).catch(() => undefined);
+      throw error;
+    } finally {
+      await key.cleanup();
+    }
+  });
+
+  app.delete('/vaults/:vaultId', async (request) => {
+    const user = await requireUser(request);
+    const { vaultId } = request.params as { vaultId: string };
+    const access = await requireVaultAccess(user.id, vaultId, 'editor');
+
+    const cloned = await fs
+      .stat(path.join(vaultDir(vaultId), '.git'))
+      .then(() => true)
+      .catch(() => false);
+
+    if (cloned || (access.syncState !== 'awaiting_key' && access.syncState !== 'error')) {
+      throw new HttpError(409, 'Можно отменить только ещё не подключённый vault', 'not_pending');
+    }
+
+    await query('delete from vaults where id = $1', [vaultId]);
+    await fs.rm(vaultDir(vaultId), { recursive: true, force: true }).catch(() => undefined);
+    await logAudit(
+      request,
+      user.id,
+      'vault.delete_pending',
+      'vault',
+      { repoUrl: access.repoUrl },
+      access.workspaceId,
+    );
+
+    return { ok: true };
+  });
+
   app.post('/vaults/:vaultId/sync', async (request) => {
     const user = await requireUser(request);
     const { vaultId } = request.params as { vaultId: string };
     const access = await requireVaultAccess(user.id, vaultId, 'editor');
-    const dir = vaultDir(vaultId);
 
-    let pull: { ok: boolean; conflict: boolean; message?: string } | null = null;
-    if (access.repoUrl) {
-      const token = decryptSecret(access.tokenEnc);
-      pull = await pullRepo(dir, token, tokenUsername(access.provider));
+    if (access.syncState === 'awaiting_key') {
+      throw new HttpError(
+        409,
+        'Сначала добавьте SSH-ключ в репозиторий и нажмите «Проверить доступ»',
+        'awaiting_key',
+      );
     }
 
-    const counts = await indexVault(vaultId, dir);
-    const syncState = pull && !pull.ok ? (pull.conflict ? 'conflict' : 'error') : 'ok';
-    await query('update vaults set sync_state = $2, last_synced_at = now() where id = $1', [
-      vaultId,
-      syncState,
-    ]);
-    await logAudit(request, user.id, 'vault.sync', 'vault', { syncState }, access.workspaceId);
+    const dir = vaultDir(vaultId);
+    let pull: { ok: boolean; conflict: boolean; message?: string } | null = null;
 
-    return {
-      pull,
-      notes: counts.notes,
-      files: counts.files,
-      vault: await vaultView(vaultId),
-    };
+    const privateKey = decryptSecret(access.sshPrivateEnc);
+    const key = privateKey ? await materializeSshKey(vaultId, privateKey) : null;
+
+    try {
+      if (access.repoUrl) {
+        const token = decryptSecret(access.tokenEnc);
+        pull = await pullRepo(
+          dir,
+          token,
+          tokenUsername(access.provider),
+          key?.path,
+        );
+      }
+
+      const counts = await indexVault(vaultId, dir);
+      const syncState = pull && !pull.ok ? (pull.conflict ? 'conflict' : 'error') : 'ok';
+      await query('update vaults set sync_state = $2, last_synced_at = now() where id = $1', [
+        vaultId,
+        syncState,
+      ]);
+      await logAudit(request, user.id, 'vault.sync', 'vault', { syncState }, access.workspaceId);
+
+      return {
+        pull,
+        notes: counts.notes,
+        files: counts.files,
+        vault: await vaultView(vaultId),
+      };
+    } finally {
+      if (key) await key.cleanup();
+    }
   });
 
   app.get('/vaults/:vaultId/tree', async (request) => {

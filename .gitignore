@@ -8,3 +8,4 @@ apps/*/node_modules/
 apps/*/dist/
 .npm-cache/
 .tmp-pg/
+.docker-config/
