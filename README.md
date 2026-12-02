@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/nikolayblazhko/knowledge_vault/actions/workflows/ci.yml/badge.svg)](https://github.com/nikolayblazhko/knowledge_vault/actions/workflows/ci.yml)
 
+**Текущая версия:** `v0.5.0-beta.1` — первая устанавливаемая бета.
+
 База знаний, которая живёт в git: заметки — обычные markdown-файлы в репозитории, каждое
 сохранение — коммит, а Postgres хранит только индекс и его можно пересобрать из репозитория.
 
@@ -20,8 +22,8 @@ docker compose up -d --build
 Откройте <http://localhost:8080>, зарегистрируйтесь и вставьте ссылку на репозиторий —
 или создайте новый, если репозитория пока нет.
 
-Порт меняется через `APP_PORT` в `.env`, для HTTPS поставьте перед Caddy reverse proxy
-и включите `COOKIE_SECURE=true`.
+Порт меняется через `APP_PORT` в `.env`. HTTPS через Caddy по домену, бэкапы и обновления —
+в [INSTALL.md](INSTALL.md); чек-лист приёмки беты — в [BETA-RELEASE.md](BETA-RELEASE.md).
 
 ## Подключение репозитория
 

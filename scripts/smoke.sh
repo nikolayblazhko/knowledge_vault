@@ -11,10 +11,13 @@ fi
 # shellcheck disable=SC1091
 set -a; . ./.env; set +a
 PORT="${APP_PORT:-8080}"
-BASE="http://127.0.0.1:$PORT"
+BASE="${BASE_URL:-http://127.0.0.1:$PORT}"
 
-echo "== compose =="
-docker compose ps
+if [ "${SMOKE_SKIP_COMPOSE:-0}" != "1" ]; then
+  echo "== compose =="
+  docker compose ps
+  echo
+fi
 
 echo
 echo "== health =="
