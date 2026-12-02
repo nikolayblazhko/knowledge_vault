@@ -65,6 +65,7 @@ export function Workspace({
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyPath, setHistoryPath] = useState<string | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -314,6 +315,17 @@ export function Workspace({
     [currentId, refreshTree, loadNote],
   );
 
+  const handleRestored = useCallback(
+    async (path: string) => {
+      if (!currentId) return;
+      await loadNote(currentId, path);
+      setHistoryOpen(false);
+      setHistoryPath(null);
+      setToast('Версия восстановлена — создан новый коммит');
+    },
+    [currentId, loadNote],
+  );
+
   const handleConnected = useCallback((vault: Vault) => {
     setVaults((previous) =>
       previous.some((item) => item.id === vault.id)
@@ -502,7 +514,10 @@ export function Workspace({
         </button>
         <button
           className="icon-btn"
-          onClick={() => setHistoryOpen(true)}
+          onClick={() => {
+            setHistoryPath(null);
+            setHistoryOpen(true);
+          }}
           title="История коммитов"
         >
           <HistoryIcon />
@@ -547,7 +562,10 @@ export function Workspace({
           </button>
           <button
             className="icon-btn"
-            onClick={() => setHistoryOpen(true)}
+            onClick={() => {
+            setHistoryPath(null);
+            setHistoryOpen(true);
+          }}
             title="История"
           >
             <HistoryIcon />
@@ -635,7 +653,10 @@ export function Workspace({
             }}
             onWiki={openWiki}
             onOpenNote={openNote}
-            onHistory={() => setHistoryOpen(true)}
+            onHistory={() => {
+              setHistoryPath(activePath);
+              setHistoryOpen(true);
+            }}
             onCreate={() => setCreateOpen(true)}
           />
         </main>
@@ -689,7 +710,15 @@ export function Workspace({
         />
       )}
       {historyOpen && (
-        <HistoryPanel vaultId={activeVault.id} onClose={() => setHistoryOpen(false)} />
+        <HistoryPanel
+          vaultId={activeVault.id}
+          notePath={historyPath}
+          onClose={() => {
+            setHistoryOpen(false);
+            setHistoryPath(null);
+          }}
+          onRestored={(path) => void handleRestored(path)}
+        />
       )}
       {connectOpen && (
         <ConnectDialog

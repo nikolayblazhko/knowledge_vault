@@ -19,10 +19,10 @@
 
 ## 0. Статус
 
-**M0 готов (2 декабря 2026), M0.1 — SSH, M1.1 — live preview.** Реализованы: локальный вход,
-workspace и vault, подключение и создание git-репозитория по HTTPS, SSH (deploy-ключ) и `file://`,
-дерево файлов, чтение и правка Markdown в трёх режимах (Reading / Live preview / Source), коммит
-и push, история, поиск по FTS, аудит. Проверено end-to-end на локальном Postgres 18, в headless
+**M0 (2 декабря 2026), M0.1 — SSH, M1.1 — live preview, M1.2 — история.** Реализованы: локальный
+вход, workspace и vault, подключение и создание git-репозитория по HTTPS, SSH (deploy-ключ) и
+`file://`, дерево файлов, чтение и правка Markdown в трёх режимах (Reading / Live preview /
+Source), коммит и push, история с diff и восстановлением версии, поиск по FTS, аудит. Проверено end-to-end на локальном Postgres 18, в headless
 Chrome и в Docker-стеке: `docker compose up -d --build`, миграции, SPA за Caddy, API, генерация
 SSH-ключей и git внутри контейнера. Запуск — в [README.md](README.md).
 
@@ -94,7 +94,8 @@ bare-репо и worktree → индексация всех `.md` → запис
    прерывается, заметка помечается `conflicted`, открывается UI разрешения.
 
 **История.** `git log --follow -- <path>`, diff через `git diff <sha>^ <sha>`, «восстановить» =
-checkout blob + новый коммит (история не переписывается). Blame — построчно с автором.
+checkout blob + новый коммит `restore: <path> @ <sha>` (история не переписывается). Blame —
+построчно с автором.
 
 **Ветки как черновики.** Ветка = черновик, «PR» = сравнение ветки с базовой + комментарии к
 строкам + approve → merge (fast-forward или merge-коммит). Защита базовой ветки: запрет
@@ -213,7 +214,7 @@ vault, `Cmd/Ctrl+E` — переключение режима, `Cmd/Ctrl+S` — 
 | Этап | Содержание | Оценка (1 разработчик) |
 |---|---|---|
 | M0 ✅ | Локальный вход, workspace/vault, подключение и создание репо, SSH-ключи, дерево, чтение, индексация, поиск, коммит и push | сделано 2 дек 2026 |
-| M1 | Live preview ✅ (M1.1); история с diff и restore, вложения, Redis-локи, worker и очередь коммитов | 2 нед |
+| M1 | Live preview ✅ (M1.1), история с diff/restore ✅ (M1.2); вложения, Redis-локи, worker и очередь коммитов | 1.5 нед |
 | M2 | Backlinks, теги, свойства, граф, шаблоны и daily notes, quick switcher, палитра команд | 2.5 нед |
 | M3 | Форж: ветки, compare, PR-lite с ревью, merge, webhooks, OIDC/SSO, аудит-UI, экран ролей | 3 нед |
 | M4 | Share-ссылки с TTL, экспорт PDF/DOCX, статическая публикация, Canvas, импорт Obsidian, PWA-чтение | 2.5 нед |

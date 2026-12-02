@@ -16,8 +16,10 @@ import {
 } from '../auth.js';
 import {
   cloneRepo,
+  commitInfo,
   createLocalRepo,
   currentBranch,
+  diffCommit,
   logRepo,
   lsRemote,
   normalizeRepoUrl,
@@ -472,5 +474,24 @@ export default async function vaultRoutes(app: FastifyInstance): Promise<void> {
 
     const limit = Math.min(200, Math.max(1, Number((request.query as { limit?: string }).limit ?? 30)));
     return { commits: await logRepo(vaultDir(vaultId), Number.isFinite(limit) ? limit : 30) };
+  });
+
+  app.get('/vaults/:vaultId/commits/:sha', async (request) => {
+    const user = await requireUser(request);
+    const { vaultId, sha } = request.params as { vaultId: string; sha: string };
+    await requireVaultAccess(user.id, vaultId, 'viewer');
+
+    if (!/^[0-9a-f]{7,40}$/i.test(sha)) {
+      throw new HttpError(400, 'Некорректный хеш коммита', 'bad_commit_sha');
+    }
+
+    const notePath = (request.query as { path?: string }).path;
+    if (notePath) resolveInside(vaultDir(vaultId), notePath);
+
+    const dir = vaultDir(vaultId);
+    const commit = await commitInfo(dir, sha);
+    if (!commit) throw new HttpError(404, 'Коммит не найден', 'commit_not_found');
+
+    return { commit, patch: await diffCommit(dir, sha, notePath) };
   });
 }

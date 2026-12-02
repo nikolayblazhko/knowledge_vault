@@ -5,7 +5,7 @@ import { query } from '../db.js';
 import { decryptSecret } from '../crypto.js';
 import { HttpError, parseInput } from '../http.js';
 import { logAudit, requireUser, requireVaultAccess, type SessionUser, type VaultAccess } from '../auth.js';
-import { commitAll, pushRepo } from '../git.js';
+import { commitAll, fileAtCommit, logRepo, pushRepo } from '../git.js';
 import { indexNote, noteByPath, writeNote } from '../indexer.js';
 import { readFileInside, resolveInside } from '../files.js';
 import { tokenUsername, vaultDir } from '../storage.js';
@@ -20,6 +20,11 @@ const saveSchema = z.object({
 const createSchema = z.object({
   title: z.string().trim().min(1, 'Укажите название').max(120),
   path: z.string().trim().min(1).max(1000).optional(),
+});
+
+const restoreSchema = z.object({
+  path: z.string().trim().min(1).max(1000),
+  sha: z.string().trim().regex(/^[0-9a-f]{7,40}$/i, 'Некорректный хеш коммита'),
 });
 
 const locks = new Map<string, Promise<unknown>>();
@@ -60,6 +65,11 @@ async function commitAfterWrite(
   access: VaultAccess,
   user: SessionUser,
   notePath: string,
+  options: {
+    message?: string;
+    auditAction?: string;
+    auditMeta?: Record<string, unknown>;
+  } = {},
 ): Promise<{
   note: NoteDto;
   commit: { sha: string; short: string; empty: boolean };
@@ -72,7 +82,7 @@ async function commitAfterWrite(
   if (!current) throw new HttpError(500, 'Заметка не найдена после записи', 'internal');
 
   const commit = await commitAll(dir, {
-    message: `note: ${parsed.title}`,
+    message: options.message ?? `note: ${parsed.title}`,
     author: { name: user.name, email: user.email },
     trailers: [`Note-Id=${current.id}`, `Edited-By=${user.email}`],
   });
@@ -102,9 +112,9 @@ async function commitAfterWrite(
   await logAudit(
     request,
     user.id,
-    'note.save',
+    options.auditAction ?? 'note.save',
     'note',
-    { path: notePath, commit: commit.short },
+    { path: notePath, commit: commit.short, ...(options.auditMeta ?? {}) },
     access.workspaceId,
   );
 
@@ -195,6 +205,47 @@ export default async function noteRoutes(app: FastifyInstance): Promise<void> {
       await writeNote(dir, notePath, `# ${body.title}\n\n`);
       const result = await commitAfterWrite(request, vaultId, access, user, notePath);
       return reply.status(201).send(result);
+    });
+  });
+
+  app.get('/vaults/:vaultId/note/history', async (request) => {
+    const user = await requireUser(request);
+    const { vaultId } = request.params as { vaultId: string };
+    await requireVaultAccess(user.id, vaultId, 'viewer');
+
+    const notePath = String((request.query as { path?: string }).path ?? '').trim();
+    if (!notePath) throw new HttpError(400, 'Путь не указан', 'path_required');
+    if (!/\.md$/i.test(notePath)) {
+      throw new HttpError(400, 'История доступна только для markdown-файлов', 'not_markdown');
+    }
+
+    return { commits: await logRepo(vaultDir(vaultId), 50, notePath) };
+  });
+
+  app.post('/vaults/:vaultId/note/restore', async (request) => {
+    const user = await requireUser(request);
+    const { vaultId } = request.params as { vaultId: string };
+    const body = parseInput(restoreSchema, request.body);
+
+    if (!/\.md$/i.test(body.path)) {
+      throw new HttpError(400, 'Восстанавливать можно только markdown-файлы', 'not_markdown');
+    }
+
+    const access = await requireVaultAccess(user.id, vaultId, 'editor');
+    const dir = vaultDir(vaultId);
+
+    return withVaultLock(vaultId, async () => {
+      const content = await fileAtCommit(dir, body.sha, body.path);
+      if (content === null) {
+        throw new HttpError(404, 'В этой версии нет такого файла', 'version_not_found');
+      }
+
+      await writeNote(dir, body.path, content);
+      return commitAfterWrite(request, vaultId, access, user, body.path, {
+        message: `restore: ${body.path} @ ${body.sha.slice(0, 7)}`,
+        auditAction: 'note.restore',
+        auditMeta: { from: body.sha },
+      });
     });
   });
 }

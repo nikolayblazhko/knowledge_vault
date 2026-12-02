@@ -1870,6 +1870,111 @@ kbd {
   margin-top: -4px;
 }
 
+/* ---------- history diff ---------- */
+.history-drawer {
+  width: min(560px, 96vw);
+}
+
+.history-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.history-tabs button {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.history-tabs button:hover {
+  background: #1e242b;
+  color: var(--text-2);
+}
+
+.history-tabs button.active {
+  background: #2b3340;
+  color: var(--text);
+}
+
+.drawer-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.drawer-title .icon-btn {
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+  flex: none;
+}
+
+.drawer-banner {
+  margin: 8px 10px 0;
+}
+
+.commit {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+}
+
+.diff-scroll {
+  flex: 1;
+  overflow: auto;
+  background: var(--code-bg);
+}
+
+.diff {
+  margin: 0;
+  padding: 8px 0;
+  min-height: 100%;
+  color: #b9c4d2;
+  font: 11.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.diff-line {
+  display: block;
+  padding: 0 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.diff-line.add {
+  background: rgba(52, 211, 153, 0.09);
+  color: #a9e6c8;
+}
+
+.diff-line.del {
+  background: rgba(248, 113, 113, 0.08);
+  color: #efb4b4;
+}
+
+.diff-line.hunk {
+  background: rgba(122, 162, 247, 0.06);
+  color: #7aa2f7;
+}
+
+.diff-line.meta {
+  color: #6b7683;
+}
+
+.diff-actions {
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.diff-actions .hint {
+  color: #5f6a77;
+  font-size: 10px;
+}
+
 /* ---------- responsive ---------- */
 @media (max-width: 1000px) {
   .onboard-main {

@@ -158,6 +158,22 @@ export const api = {
   commits: (vaultId: string, limit = 50) =>
     request<{ commits: Commit[] }>(`/vaults/${vaultId}/commits?limit=${limit}`),
 
+  commitDiff: (vaultId: string, sha: string, path?: string) =>
+    request<{ commit: Commit; patch: string }>(
+      `/vaults/${vaultId}/commits/${sha}${path ? `?path=${encodeURIComponent(path)}` : ''}`,
+    ),
+
+  noteHistory: (vaultId: string, path: string) =>
+    request<{ commits: Commit[] }>(
+      `/vaults/${vaultId}/note/history?path=${encodeURIComponent(path)}`,
+    ),
+
+  restoreNote: (vaultId: string, path: string, sha: string) =>
+    request<SaveResult>(`/vaults/${vaultId}/note/restore`, {
+      method: 'POST',
+      body: JSON.stringify({ path, sha }),
+    }),
+
   search: (vaultId: string, query: string) =>
     request<{ results: SearchResult[]; query: string }>(
       `/vaults/${vaultId}/search?q=${encodeURIComponent(query)}`,

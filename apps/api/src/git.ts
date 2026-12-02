@@ -43,6 +43,8 @@ type GitOptions = {
   sshKeyPath?: string;
   timeoutMs?: number;
   allowFailure?: boolean;
+  /** Keep the exact bytes (used when restoring a file from history). */
+  trim?: boolean;
 };
 
 type GitResult = { stdout: string; stderr: string; failed: boolean };
@@ -72,7 +74,11 @@ async function runGit(args: string[], options: GitOptions = {}): Promise<GitResu
       timeout: options.timeoutMs ?? 300_000,
       windowsHide: true,
     });
-    return { stdout: stdout.trim(), stderr: stderr.trim(), failed: false };
+    return {
+      stdout: options.trim === false ? stdout : stdout.trim(),
+      stderr: options.trim === false ? stderr : stderr.trim(),
+      failed: false,
+    };
   } catch (error) {
     const failed: GitResult = {
       stdout: '',
@@ -357,15 +363,20 @@ export async function pullRepo(
   return { ok: false, conflict, message: result.stderr };
 }
 
-export async function logRepo(dir: string, limit = 50): Promise<CommitInfo[]> {
-  const result = await runGit(
-    [
-      'log',
-      `-n${Math.max(1, Math.min(200, limit))}`,
-      '--pretty=format:%H%x1f%h%x1f%an%x1f%ae%x1f%at%x1f%s%x1e',
-    ],
-    { cwd: dir, allowFailure: true },
-  );
+export async function logRepo(
+  dir: string,
+  limit = 50,
+  filePath?: string,
+): Promise<CommitInfo[]> {
+  const args = [
+    'log',
+    `-n${Math.max(1, Math.min(200, limit))}`,
+    '--pretty=format:%H%x1f%h%x1f%an%x1f%ae%x1f%at%x1f%s%x1e',
+  ];
+  if (filePath) {
+    args.push('--follow', '--', filePath);
+  }
+  const result = await runGit(args, { cwd: dir, allowFailure: true });
   if (result.failed || !result.stdout) return [];
 
   return result.stdout
@@ -413,4 +424,46 @@ export async function statusRepo(dir: string): Promise<RepoStatus> {
     dirty,
     hasRemote: Boolean(remote.stdout),
   };
+}
+
+export async function commitInfo(dir: string, sha: string): Promise<CommitInfo | null> {
+  const result = await runGit(
+    ['show', '-s', '--pretty=format:%H%x1f%h%x1f%an%x1f%ae%x1f%at%x1f%s', sha],
+    { cwd: dir, allowFailure: true },
+  );
+  if (result.failed || !result.stdout) return null;
+
+  const [full, short, author, email, at, subject] = result.stdout.split('\x1f');
+  return {
+    sha: full ?? '',
+    short: short ?? '',
+    author: author ?? '',
+    email: email ?? '',
+    date: new Date(Number(at ?? 0) * 1000).toISOString(),
+    subject: subject ?? '',
+  };
+}
+
+export async function diffCommit(
+  dir: string,
+  sha: string,
+  filePath?: string,
+): Promise<string> {
+  const args = ['show', '--format=', '--no-color', '--unified=3', sha];
+  if (filePath) args.push('--', filePath);
+  const result = await runGit(args, { cwd: dir, allowFailure: true });
+  return result.failed ? '' : result.stdout;
+}
+
+export async function fileAtCommit(
+  dir: string,
+  sha: string,
+  filePath: string,
+): Promise<string | null> {
+  const result = await runGit(['show', `${sha}:${filePath}`], {
+    cwd: dir,
+    allowFailure: true,
+    trim: false,
+  });
+  return result.failed ? null : result.stdout;
 }
