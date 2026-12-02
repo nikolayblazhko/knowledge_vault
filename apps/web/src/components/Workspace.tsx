@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, describeError } from '../api';
 import {
   AlertIcon,
@@ -25,6 +25,7 @@ import {
 } from '../tree';
 import { initials, pluralNotes, relativeFilePath } from '../utils';
 import { clearDraft, readDraft, writeDraft, type StoredDraft } from '../drafts';
+import { readTabs, writeTabs } from '../tabs';
 import { ConnectDialog } from './ConnectDialog';
 import { UnsavedCloseDialog } from './UnsavedCloseDialog';
 import { CreateNoteDialog } from './CreateNoteDialog';
@@ -102,6 +103,8 @@ export function Workspace({
 
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
+  const [dragTab, setDragTab] = useState<string | null>(null);
+  const tabsVaultRef = useRef<string | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   const [mode, setMode] = useState<'reading' | 'live' | 'source'>('reading');
   const [draft, setDraft] = useState('');
@@ -245,6 +248,7 @@ export function Workspace({
       setTabs([]);
       setActivePath(null);
       setStatus(null);
+      tabsVaultRef.current = null;
       return;
     }
 
@@ -276,12 +280,41 @@ export function Workspace({
           previous.map((vault) => (vault.id === currentId ? info.vault : vault)),
         );
 
+        const savedTabs = readTabs(currentId);
+        const validTabs =
+          savedTabs?.tabs.filter((path) => pathExists(treeResponse.tree, path)) ?? [];
+
+        if (savedTabs && savedTabs.tabs.length === 0) {
+          tabsVaultRef.current = currentId;
+          setNote(null);
+          setDraft('');
+          setActivePath(null);
+          setDirty(false);
+          return;
+        }
+
+        if (savedTabs && validTabs.length > 0) {
+          const restored = validTabs.map((path) => ({
+            path,
+            title: baseOf(path).replace(/\.md$/i, ''),
+          }));
+          setTabs(restored);
+          tabsVaultRef.current = currentId;
+          const active =
+            savedTabs.active && validTabs.includes(savedTabs.active)
+              ? savedTabs.active
+              : validTabs[0];
+          await loadNote(currentId, active);
+          return;
+        }
+
         const stored = localStorage.getItem(lastNoteKey(currentId));
         const candidate =
           stored && pathExists(treeResponse.tree, stored)
             ? stored
             : firstNotePath(treeResponse.tree);
 
+        tabsVaultRef.current = currentId;
         if (candidate) {
           await loadNote(currentId, candidate);
         }
@@ -321,6 +354,11 @@ export function Workspace({
   useEffect(() => {
     localStorage.setItem('vault.notesOnly', notesOnly ? '1' : '0');
   }, [notesOnly]);
+
+  useEffect(() => {
+    if (!currentId || tabsVaultRef.current !== currentId) return;
+    writeTabs(currentId, tabs.map((tab) => tab.path), activePath);
+  }, [currentId, tabs, activePath]);
 
   const pendingSync = currentVault?.syncState === 'pending';
 
@@ -788,6 +826,18 @@ export function Workspace({
     [currentId, flushDraft],
   );
 
+  const reorderTabs = useCallback((from: string, to: string) => {
+    setTabs((previous) => {
+      const fromIndex = previous.findIndex((tab) => tab.path === from);
+      const toIndex = previous.findIndex((tab) => tab.path === to);
+      if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return previous;
+      const next = [...previous];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return next;
+    });
+  }, []);
+
   const closeTab = useCallback(
     (path: string, force = false) => {
       const index = tabs.findIndex((tab) => tab.path === path);
@@ -839,6 +889,10 @@ export function Workspace({
       if (mod && event.key.toLowerCase() === 's') {
         event.preventDefault();
         void save();
+      }
+      if (mod && event.shiftKey && event.key.toLowerCase() === 'b') {
+        event.preventDefault();
+        setPanelOpen((value) => !value);
       }
       if (mod && event.key === ',') {
         event.preventDefault();
@@ -1092,6 +1146,27 @@ export function Workspace({
                 role="tab"
                 aria-selected={tab.path === activePath}
                 onClick={() => openNote(tab.path)}
+                onAuxClick={(event) => {
+                  if (event.button === 1) {
+                    event.preventDefault();
+                    closeTab(tab.path);
+                  }
+                }}
+                onContextMenu={(event) => event.preventDefault()}
+                draggable
+                onDragStart={(event) => {
+                  setDragTab(tab.path);
+                  event.dataTransfer.effectAllowed = 'move';
+                }}
+                onDragOver={(event) => {
+                  if (dragTab) event.preventDefault();
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  if (dragTab) reorderTabs(dragTab, tab.path);
+                  setDragTab(null);
+                }}
+                onDragEnd={() => setDragTab(null)}
                 title={tab.path}
               >
                 <span className="tab-name">{tab.title}</span>
