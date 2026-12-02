@@ -20,6 +20,8 @@ type Props = {
   docKey: string;
   mode: Mode;
   wikiTargets?: string[];
+  spellcheck?: boolean;
+  wikiAutocomplete?: boolean;
   onChange: (value: string) => void;
 };
 
@@ -45,7 +47,7 @@ const editorTheme = EditorView.theme(
     '&': {
       backgroundColor: 'transparent',
       color: 'inherit',
-      fontSize: '16px',
+      fontSize: 'var(--editor-font-size, 16px)',
     },
     '&.cm-focused': { outline: 'none' },
     '.cm-content': {
@@ -83,14 +85,20 @@ const editorTheme = EditorView.theme(
 );
 
 export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
-  function MarkdownEditor({ value, docKey, mode, wikiTargets, onChange }, ref) {
+  function MarkdownEditor(
+    { value, docKey, mode, wikiTargets, spellcheck = true, wikiAutocomplete = true, onChange },
+    ref,
+  ) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   const valueRef = useRef(value);
   const modeRef = useRef(mode);
   const targetsRef = useRef<string[]>(wikiTargets ?? []);
+  const spellcheckRef = useRef(spellcheck);
+  const wikiRef = useRef(wikiAutocomplete);
   const compartment = useRef(new Compartment());
+  const behaviorCompartment = useRef(new Compartment());
 
   useImperativeHandle(
     ref,
@@ -116,6 +124,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
   valueRef.current = value;
   modeRef.current = mode;
   targetsRef.current = wikiTargets ?? [];
+  spellcheckRef.current = spellcheck;
+  wikiRef.current = wikiAutocomplete;
 
   const wikiSource = useCallback(
     (context: CompletionContext): CompletionResult | null => {
@@ -153,6 +163,16 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
     [],
   );
 
+  const behaviorExtensions = useCallback(
+    () => [
+      EditorView.contentAttributes.of({ spellcheck: String(spellcheckRef.current) }),
+      ...(wikiRef.current
+        ? [autocompletion({ override: [wikiSource], activateOnTyping: true })]
+        : []),
+    ],
+    [wikiSource],
+  );
+
   const makeState = useCallback((doc: string, currentMode: Mode) => {
     return EditorState.create({
       doc,
@@ -163,9 +183,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
         keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap]),
         markdown({ base: markdownLanguage }),
         syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
-        autocompletion({ override: [wikiSource], activateOnTyping: true }),
         EditorView.lineWrapping,
         editorTheme,
+        behaviorCompartment.current.of(behaviorExtensions()),
         compartment.current.of(
           currentMode === 'live' ? [livePreview(), blockWidgets] : [],
         ),
@@ -176,7 +196,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
         }),
       ],
     });
-  }, [wikiSource]);
+  }, [wikiSource, behaviorExtensions]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -220,6 +240,14 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
       ),
     });
   }, [mode]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: behaviorCompartment.current.reconfigure(behaviorExtensions()),
+    });
+  }, [spellcheck, wikiAutocomplete, behaviorExtensions]);
 
   return (
     <div

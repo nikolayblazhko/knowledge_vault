@@ -38,6 +38,8 @@ type Props = {
   onCreate: () => void;
   onAttach: (file: File) => Promise<string>;
   wikiTargets: string[];
+  spellcheck: boolean;
+  wikiAutocomplete: boolean;
 };
 
 export function NoteView({
@@ -59,6 +61,8 @@ export function NoteView({
   onCreate,
   onAttach,
   wikiTargets,
+  spellcheck,
+  wikiAutocomplete,
 }: Props) {
   // While editing, the preview reflects unsaved changes (frontmatter is not rendered).
   const previewSource = dirty && draft ? stripFrontmatter(draft) : (note?.body ?? '');
@@ -287,6 +291,8 @@ export function NoteView({
                 value={draft}
                 mode={mode}
                 wikiTargets={wikiTargets}
+                spellcheck={spellcheck}
+                wikiAutocomplete={wikiAutocomplete}
                 onChange={onDraft}
               />
             </Suspense>

@@ -79,3 +79,38 @@ export type CreateVaultResult = {
   needsKey?: boolean;
   ssh?: SshKeyInfo;
 };
+
+export type UserSettings = {
+  appearance: {
+    accent: 'teal' | 'blue';
+    density: 'comfort' | 'compact';
+    editorFont: number;
+    contentWidth: number;
+  };
+  editor: {
+    defaultMode: 'reading' | 'live' | 'source';
+    spellcheck: boolean;
+    wikiAutocomplete: boolean;
+  };
+  notifications: {
+    toasts: boolean;
+  };
+};
+
+export type VaultSettings = {
+  notesOnlyDefault: boolean;
+};
+
+export type VaultSettingsInfo = {
+  vault: {
+    id: string;
+    name: string;
+    repoUrl: string | null;
+    provider: string;
+    defaultBranch: string;
+    syncState: string;
+    sshPublicKey: string | null;
+    sshFingerprint: string | null;
+  };
+  settings: VaultSettings;
+};

@@ -7,7 +7,10 @@ import type {
   Session,
   SshKeyInfo,
   TreeNode,
+  UserSettings,
   Vault,
+  VaultSettings,
+  VaultSettingsInfo,
 } from './types';
 
 export class ApiError extends Error {
@@ -234,6 +237,50 @@ export const api = {
     }
     return data as AttachmentResult;
   },
+
+  settings: () => request<{ settings: UserSettings }>('/settings'),
+
+  saveSettings: (patch: Partial<UserSettings>) =>
+    request<{ settings: UserSettings }>('/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+
+  updateProfile: (name: string) =>
+    request<{ user: { id: string; email: string; name: string } }>('/me', {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    }),
+
+  changePassword: (current: string, next: string) =>
+    request<{ ok: boolean; sessionsRevoked: number }>('/me/password', {
+      method: 'POST',
+      body: JSON.stringify({ current, next }),
+    }),
+
+  vaultSettings: (vaultId: string) =>
+    request<VaultSettingsInfo>(`/vaults/${vaultId}/settings`),
+
+  saveVaultSettings: (
+    vaultId: string,
+    body: { name?: string; settings?: Partial<VaultSettings> },
+  ) =>
+    request<{ name: string; settings: VaultSettings }>(`/vaults/${vaultId}/settings`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  disconnectRemote: (vaultId: string) =>
+    request<{ ok: boolean }>(`/vaults/${vaultId}/remote`, { method: 'DELETE' }),
+
+  deleteVaultAll: (vaultId: string, name: string) =>
+    request<{ ok: boolean }>(`/vaults/${vaultId}/all`, {
+      method: 'DELETE',
+      body: JSON.stringify({ name }),
+    }),
+
+  version: () =>
+    request<{ version: string; commit: string; node: string }>('/version'),
 
   search: (vaultId: string, query: string) =>
     request<{ results: SearchResult[]; query: string }>(

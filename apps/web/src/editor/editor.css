@@ -7,7 +7,7 @@
 .cm-host .cm-editor {
   background: transparent;
   color: #cbd4e0;
-  font-size: 16px;
+  font-size: var(--editor-font-size, 16px);
 }
 
 .cm-host .cm-editor.cm-focused {

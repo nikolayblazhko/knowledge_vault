@@ -17,6 +17,7 @@ type Props = {
   onToggleMode: () => void;
   onToggleNotesOnly: () => void;
   onConnect: () => void;
+  onSettings: () => void;
 };
 
 type Mode = 'search' | 'quick' | 'commands';
@@ -81,6 +82,7 @@ export function SearchBox({
   onToggleMode,
   onToggleNotesOnly,
   onConnect,
+  onSettings,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>('search');
@@ -139,6 +141,13 @@ export function SearchBox({
         run: onToggleNotesOnly,
       },
       {
+        key: 'settings',
+        title: 'Настройки',
+        hint: '⌘,',
+        keywords: 'settings настройки профиль',
+        run: onSettings,
+      },
+      {
         key: 'connect',
         title: 'Подключить репозиторий',
         hint: 'HTTPS или SSH',
@@ -146,7 +155,17 @@ export function SearchBox({
         run: onConnect,
       },
     ],
-    [notesOnly, onNewNote, onNewFolder, onSync, onHistory, onToggleMode, onToggleNotesOnly, onConnect],
+    [
+      notesOnly,
+      onNewNote,
+      onNewFolder,
+      onSync,
+      onHistory,
+      onToggleMode,
+      onToggleNotesOnly,
+      onConnect,
+      onSettings,
+    ],
   );
 
   function focusInput(nextMode: Mode) {

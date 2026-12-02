@@ -3,6 +3,7 @@ import { api, ApiError, describeError } from '../api';
 import {
   AlertIcon,
   BranchIcon,
+  GearIcon,
   HistoryIcon,
   IconSpinner,
   LogOutIcon,
@@ -11,7 +12,7 @@ import {
   SearchIcon,
   XIcon,
 } from '../icons';
-import type { AuthSession, Note, RepoStatus, Tab, TreeNode, Vault } from '../types';
+import type { AuthSession, Note, RepoStatus, Tab, TreeNode, UserSettings, Vault } from '../types';
 import {
   collectDirs,
   filterTree,
@@ -30,6 +31,7 @@ import { HistoryPanel } from './HistoryPanel';
 import { NoteView } from './NoteView';
 import { Onboarding } from './Onboarding';
 import { SearchBox } from './SearchBox';
+import { SettingsDialog } from './SettingsDialog';
 import { Sidebar } from './Sidebar';
 
 const LAST_VAULT = 'vault.lastVault';
@@ -113,12 +115,39 @@ export function Workspace({
   const [renameTarget, setRenameTarget] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [userSettings, setUserSettings] = useState<UserSettings | null>(null);
+  const [displayName, setDisplayName] = useState(session.user.name);
 
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 4600);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .settings()
+      .then((response) => {
+        if (cancelled) return;
+        setUserSettings(response.settings);
+        setMode(response.settings.editor.defaultMode);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!userSettings) return;
+    const root = document.documentElement;
+    root.dataset.accent = userSettings.appearance.accent;
+    root.dataset.density = userSettings.appearance.density;
+    root.style.setProperty('--editor-font-size', `${userSettings.appearance.editorFont}px`);
+    root.style.setProperty('--content-width', `${userSettings.appearance.contentWidth}px`);
+  }, [userSettings]);
 
   const loadNote = useCallback(async (vaultId: string, notePath: string) => {
     setBusy('note');
@@ -202,15 +231,19 @@ export function Workspace({
 
     (async () => {
       try {
-        const [treeResponse, info] = await Promise.all([
+        const [treeResponse, info, vaultSettings] = await Promise.all([
           api.tree(currentId),
           api.vault(currentId),
+          api.vaultSettings(currentId).catch(() => null),
         ]);
         if (cancelled) return;
 
         setTree(treeResponse.tree);
         setOpenDirs(new Set(collectDirs(treeResponse.tree)));
         setStatus(info.status);
+        if (vaultSettings) {
+          setNotesOnly(vaultSettings.settings.notesOnlyDefault);
+        }
         setVaults((previous) =>
           previous.map((vault) => (vault.id === currentId ? info.vault : vault)),
         );
@@ -401,6 +434,18 @@ export function Workspace({
       setBusy(null);
     }
   }, [currentId, busy, activePath, refreshTree, loadNote]);
+
+  const toggleNotesOnly = useCallback(() => {
+    setNotesOnly((current) => {
+      const next = !current;
+      if (currentId) {
+        void api
+          .saveVaultSettings(currentId, { settings: { notesOnlyDefault: next } })
+          .catch(() => undefined);
+      }
+      return next;
+    });
+  }, [currentId]);
 
   const activeDir = activePath ? dirOf(activePath) : '';
 
@@ -693,6 +738,10 @@ export function Workspace({
         event.preventDefault();
         void save();
       }
+      if (mod && event.key === ',') {
+        event.preventDefault();
+        setSettingsOpen(true);
+      }
       if (mod && event.key.toLowerCase() === 'e') {
         event.preventDefault();
         setMode((current) =>
@@ -702,6 +751,7 @@ export function Workspace({
       if (event.key === 'Escape') {
         setHistoryOpen(false);
         setConnectOpen(false);
+        setSettingsOpen(false);
         setCreateDialog(null);
         setRenameTarget(null);
         setDeleteTarget(null);
@@ -802,8 +852,9 @@ export function Workspace({
               current === 'reading' ? 'live' : current === 'live' ? 'source' : 'reading',
             )
           }
-          onToggleNotesOnly={() => setNotesOnly((value) => !value)}
+          onToggleNotesOnly={toggleNotesOnly}
           onConnect={() => setConnectOpen(true)}
+          onSettings={() => setSettingsOpen(true)}
         />
 
         <button
@@ -831,16 +882,26 @@ export function Workspace({
             onClick={() => setMenuOpen((value) => !value)}
             title={session.user.email}
           >
-            {initials(session.user.name)}
+            {initials(displayName)}
           </button>
           {menuOpen && (
             <>
               <div className="menu-backdrop" onClick={() => setMenuOpen(false)} />
               <div className="menu">
                 <div className="menu-user">
-                  <b>{session.user.name}</b>
+                  <b>{displayName}</b>
                   <span>{session.user.email}</span>
                 </div>
+                <button
+                  className="menu-item"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setSettingsOpen(true);
+                  }}
+                >
+                  <GearIcon />
+                  Настройки
+                </button>
                 <button
                   className="menu-item"
                   onClick={() => {
@@ -903,7 +964,7 @@ export function Workspace({
           loading={treeLoading}
           notesCount={activeVault.notesCount}
           notesOnly={notesOnly}
-          onToggleNotesOnly={() => setNotesOnly((value) => !value)}
+          onToggleNotesOnly={toggleNotesOnly}
           activeDir={activeDir}
           onToggle={toggleDir}
           onOpen={openNote}
@@ -975,6 +1036,8 @@ export function Workspace({
             onCreate={() => setCreateDialog({ kind: 'note', dir: activeDir })}
             onAttach={attachFile}
             wikiTargets={wikiTargets}
+            spellcheck={userSettings?.editor.spellcheck ?? true}
+            wikiAutocomplete={userSettings?.editor.wikiAutocomplete ?? true}
           />
         </main>
       </div>
@@ -1067,7 +1130,49 @@ export function Workspace({
           onConfirm={removeEntry}
         />
       )}
-      {toast && <div className="toast">{toast}</div>}
+      {settingsOpen && activeVault && (
+        <SettingsDialog
+          vault={activeVault}
+          userName={displayName}
+          userEmail={session.user.email}
+          onClose={() => setSettingsOpen(false)}
+          onPreview={setUserSettings}
+          onSaved={(saved, name) => {
+            setUserSettings(saved);
+            setDisplayName(name);
+            setToast('Настройки сохранены');
+          }}
+          onVaultRenamed={(name) => {
+            setVaults((previous) =>
+              previous.map((vault) => (vault.id === activeVault.id ? { ...vault, name } : vault)),
+            );
+          }}
+          onVaultSettingsSaved={(value) => {
+            setNotesOnly(value.notesOnlyDefault);
+            localStorage.setItem('vault.notesOnly', value.notesOnlyDefault ? '1' : '0');
+          }}
+          onVaultDeleted={() => {
+            const remaining = vaults.filter((vault) => vault.id !== activeVault.id);
+            setVaults(remaining);
+            setSettingsOpen(false);
+            setCurrentId(remaining[0]?.id ?? null);
+            setToast('Vault удалён');
+          }}
+          onRemoteDisconnected={() => {
+            if (!currentId) return;
+            void api.vault(currentId).then((info) => {
+              setVaults((previous) =>
+                previous.map((vault) => (vault.id === currentId ? info.vault : vault)),
+              );
+              setToast('Remote отключён, коммиты остались локально');
+            });
+          }}
+          onSync={() => void sync()}
+        />
+      )}
+      {toast && (userSettings?.notifications.toasts ?? true) && (
+        <div className="toast">{toast}</div>
+      )}
     </div>
   );
 }
