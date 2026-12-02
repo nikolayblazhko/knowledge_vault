@@ -5,6 +5,7 @@ import {
   FileIcon,
   FolderIcon,
   FolderPlusIcon,
+  GearIcon,
   PencilIcon,
   PlusIcon,
   TrashIcon,
@@ -26,6 +27,8 @@ type Props = {
   onRename: (path: string) => void;
   onDelete: (path: string) => void;
   onMove: (from: string, toDir: string) => void;
+  vaultName: string;
+  onVaultSettings: () => void;
 };
 
 type MenuState = { node: TreeNode; x: number; y: number } | null;
@@ -46,6 +49,8 @@ export function Sidebar({
   onRename,
   onDelete,
   onMove,
+  vaultName,
+  onVaultSettings,
 }: Props) {
   const [menu, setMenu] = useState<MenuState>(null);
   const [dropDir, setDropDir] = useState<string | null>(null);
@@ -144,6 +149,12 @@ export function Sidebar({
           ))
         )}
       </div>
+
+      <button className="side-vault" onClick={onVaultSettings} title="Настройки vault">
+        <FolderIcon />
+        <span className="side-vault-name">{vaultName}</span>
+        <GearIcon className="side-vault-gear" />
+      </button>
 
       <div className="side-foot">
         <span className="state-dot ok" />

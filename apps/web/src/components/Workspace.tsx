@@ -32,6 +32,7 @@ import { NoteView } from './NoteView';
 import { Onboarding } from './Onboarding';
 import { SearchBox } from './SearchBox';
 import { SettingsDialog } from './SettingsDialog';
+import { VaultSettingsDialog } from './VaultSettingsDialog';
 import { Sidebar } from './Sidebar';
 
 const LAST_VAULT = 'vault.lastVault';
@@ -116,6 +117,7 @@ export function Workspace({
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [vaultSettingsOpen, setVaultSettingsOpen] = useState(false);
   const [userSettings, setUserSettings] = useState<UserSettings | null>(null);
   const [displayName, setDisplayName] = useState(session.user.name);
 
@@ -752,6 +754,7 @@ export function Workspace({
         setHistoryOpen(false);
         setConnectOpen(false);
         setSettingsOpen(false);
+        setVaultSettingsOpen(false);
         setCreateDialog(null);
         setRenameTarget(null);
         setDeleteTarget(null);
@@ -855,6 +858,7 @@ export function Workspace({
           onToggleNotesOnly={toggleNotesOnly}
           onConnect={() => setConnectOpen(true)}
           onSettings={() => setSettingsOpen(true)}
+          onVaultSettings={() => setVaultSettingsOpen(true)}
         />
 
         <button
@@ -973,6 +977,8 @@ export function Workspace({
           onRename={(path) => setRenameTarget(path)}
           onDelete={(path) => setDeleteTarget(path)}
           onMove={(from, toDir) => void moveEntry(from, toDir)}
+          vaultName={activeVault.name}
+          onVaultSettings={() => setVaultSettingsOpen(true)}
         />
 
         <main className="workspace">
@@ -1130,9 +1136,8 @@ export function Workspace({
           onConfirm={removeEntry}
         />
       )}
-      {settingsOpen && activeVault && (
+      {settingsOpen && (
         <SettingsDialog
-          vault={activeVault}
           userName={displayName}
           userEmail={session.user.email}
           onClose={() => setSettingsOpen(false)}
@@ -1142,6 +1147,12 @@ export function Workspace({
             setDisplayName(name);
             setToast('Настройки сохранены');
           }}
+        />
+      )}
+      {vaultSettingsOpen && activeVault && (
+        <VaultSettingsDialog
+          vault={activeVault}
+          onClose={() => setVaultSettingsOpen(false)}
           onVaultRenamed={(name) => {
             setVaults((previous) =>
               previous.map((vault) => (vault.id === activeVault.id ? { ...vault, name } : vault)),
@@ -1150,11 +1161,12 @@ export function Workspace({
           onVaultSettingsSaved={(value) => {
             setNotesOnly(value.notesOnlyDefault);
             localStorage.setItem('vault.notesOnly', value.notesOnlyDefault ? '1' : '0');
+            setToast('Настройки vault сохранены');
           }}
           onVaultDeleted={() => {
             const remaining = vaults.filter((vault) => vault.id !== activeVault.id);
             setVaults(remaining);
-            setSettingsOpen(false);
+            setVaultSettingsOpen(false);
             setCurrentId(remaining[0]?.id ?? null);
             setToast('Vault удалён');
           }}

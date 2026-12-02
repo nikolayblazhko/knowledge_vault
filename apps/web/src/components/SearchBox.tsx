@@ -18,6 +18,7 @@ type Props = {
   onToggleNotesOnly: () => void;
   onConnect: () => void;
   onSettings: () => void;
+  onVaultSettings: () => void;
 };
 
 type Mode = 'search' | 'quick' | 'commands';
@@ -83,6 +84,7 @@ export function SearchBox({
   onToggleNotesOnly,
   onConnect,
   onSettings,
+  onVaultSettings,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>('search');
@@ -148,6 +150,13 @@ export function SearchBox({
         run: onSettings,
       },
       {
+        key: 'vault-settings',
+        title: 'Настройки vault',
+        hint: 'репозиторий',
+        keywords: 'vault repo remote ssh настройки репозиторий',
+        run: onVaultSettings,
+      },
+      {
         key: 'connect',
         title: 'Подключить репозиторий',
         hint: 'HTTPS или SSH',
@@ -165,6 +174,7 @@ export function SearchBox({
       onToggleNotesOnly,
       onConnect,
       onSettings,
+      onVaultSettings,
     ],
   );
 

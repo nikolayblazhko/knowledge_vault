@@ -1,55 +1,34 @@
 import { useEffect, useState } from 'react';
 import { api, describeError } from '../api';
-import type { UserSettings, Vault, VaultSettingsInfo } from '../types';
+import type { UserSettings } from '../types';
 import { IconSpinner, XIcon } from '../icons';
 
-type Section = 'profile' | 'appearance' | 'editor' | 'vault' | 'about';
+type Section = 'profile' | 'appearance' | 'editor' | 'about';
 
 type Props = {
-  vault: Vault;
   userName: string;
   userEmail: string;
   onClose: () => void;
   onPreview: (settings: UserSettings) => void;
   onSaved: (settings: UserSettings, name: string) => void;
-  onVaultRenamed: (name: string) => void;
-  onVaultSettingsSaved: (settings: VaultSettingsInfo['settings']) => void;
-  onVaultDeleted: () => void;
-  onRemoteDisconnected: () => void;
-  onSync: () => void;
 };
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'profile', label: 'Профиль' },
   { id: 'appearance', label: 'Внешний вид' },
   { id: 'editor', label: 'Редактор' },
-  { id: 'vault', label: 'Vault' },
   { id: 'about', label: 'О приложении' },
 ];
 
-export function SettingsDialog({
-  vault,
-  userName,
-  userEmail,
-  onClose,
-  onPreview,
-  onSaved,
-  onVaultRenamed,
-  onVaultSettingsSaved,
-  onVaultDeleted,
-  onRemoteDisconnected,
-  onSync,
-}: Props) {
+export function SettingsDialog({ userName, userEmail, onClose, onPreview, onSaved }: Props) {
   const [section, setSection] = useState<Section>('profile');
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [initial, setInitial] = useState<UserSettings | null>(null);
-  const [vaultInfo, setVaultInfo] = useState<VaultSettingsInfo | null>(null);
-  const [version, setVersion] = useState<{ version: string; commit: string; node: string } | null>(null);
+  const [version, setVersion] = useState<{ version: string; commit: string; node: string } | null>(
+    null,
+  );
 
   const [profileName, setProfileName] = useState(userName);
-  const [vaultName, setVaultName] = useState(vault.name);
-  const [notesOnlyDefault, setNotesOnlyDefault] = useState(false);
-
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,27 +38,18 @@ export function SettingsDialog({
   const [nextPassword, setNextPassword] = useState('');
   const [passwordBusy, setPasswordBusy] = useState(false);
 
-  const [disconnectArmed, setDisconnectArmed] = useState(false);
-  const [deleteConfirm, setDeleteConfirm] = useState('');
-  const [deleteBusy, setDeleteBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
-
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [settingsResponse, vaultResponse, versionResponse] = await Promise.all([
+        const [settingsResponse, versionResponse] = await Promise.all([
           api.settings(),
-          api.vaultSettings(vault.id),
           api.version(),
         ]);
         if (cancelled) return;
         setSettings(settingsResponse.settings);
         setInitial(settingsResponse.settings);
         onPreview(settingsResponse.settings);
-        setVaultInfo(vaultResponse);
-        setVaultName(vaultResponse.vault.name);
-        setNotesOnlyDefault(vaultResponse.settings.notesOnlyDefault);
         setVersion(versionResponse);
       } catch (err) {
         if (!cancelled) setError(describeError(err));
@@ -90,7 +60,7 @@ export function SettingsDialog({
     return () => {
       cancelled = true;
     };
-  }, [vault.id, onPreview]);
+  }, [onPreview]);
 
   useEffect(() => {
     if (settings) onPreview(settings);
@@ -120,25 +90,11 @@ export function SettingsDialog({
     setError(null);
     try {
       const saved = await api.saveSettings(settings);
-
-      if (profileName.trim() && profileName.trim() !== userName) {
-        await api.updateProfile(profileName.trim());
+      const name = profileName.trim() || userName;
+      if (name !== userName) {
+        await api.updateProfile(name);
       }
-
-      if (
-        vaultInfo &&
-        (vaultName.trim() !== vaultInfo.vault.name ||
-          notesOnlyDefault !== vaultInfo.settings.notesOnlyDefault)
-      ) {
-        await api.saveVaultSettings(vault.id, {
-          name: vaultName.trim() || vaultInfo.vault.name,
-          settings: { notesOnlyDefault },
-        });
-        onVaultRenamed(vaultName.trim() || vaultInfo.vault.name);
-        onVaultSettingsSaved({ notesOnlyDefault });
-      }
-
-      onSaved(saved.settings, profileName.trim() || userName);
+      onSaved(saved.settings, name);
       onClose();
     } catch (err) {
       setError(describeError(err));
@@ -168,38 +124,6 @@ export function SettingsDialog({
     }
   }
 
-  async function disconnectRemote() {
-    if (!disconnectArmed) {
-      setDisconnectArmed(true);
-      return;
-    }
-    try {
-      await api.disconnectRemote(vault.id);
-      onRemoteDisconnected();
-      setVaultInfo((current) =>
-        current ? { ...current, vault: { ...current.vault, repoUrl: null } } : current,
-      );
-      setDisconnectArmed(false);
-      setNotice('Remote отключён. Коммиты остались локально.');
-    } catch (err) {
-      setError(describeError(err));
-    }
-  }
-
-  async function deleteVault() {
-    if (deleteBusy || deleteConfirm.trim() !== vault.name) return;
-    setDeleteBusy(true);
-    setError(null);
-    try {
-      await api.deleteVaultAll(vault.id, deleteConfirm.trim());
-      onVaultDeleted();
-    } catch (err) {
-      setError(describeError(err));
-    } finally {
-      setDeleteBusy(false);
-    }
-  }
-
   function close() {
     if (initial) onPreview(initial);
     onClose();
@@ -216,7 +140,7 @@ export function SettingsDialog({
         <div className="modal-head">
           <div>
             <h2>Настройки</h2>
-            <p>{vault.name}</p>
+            <p>{userEmail}</p>
           </div>
           <button className="icon-btn" onClick={close} aria-label="Закрыть">
             <XIcon />
@@ -424,7 +348,10 @@ export function SettingsDialog({
                           current
                             ? {
                                 ...current,
-                                notifications: { ...current.notifications, toasts: event.target.checked },
+                                notifications: {
+                                  ...current.notifications,
+                                  toasts: event.target.checked,
+                                },
                               }
                             : current,
                         )
@@ -432,107 +359,6 @@ export function SettingsDialog({
                     />
                     <span>Показывать уведомления о сохранении и синхронизации</span>
                   </label>
-                </section>
-              )}
-
-              {section === 'vault' && (
-                <section className="settings-section">
-                  <h3>Vault</h3>
-                  <label className="field">
-                    <span>Название</span>
-                    <input
-                      value={vaultName}
-                      onChange={(event) => setVaultName(event.target.value)}
-                      maxLength={120}
-                    />
-                  </label>
-
-                  <div className="settings-row">
-                    <div>
-                      <strong>Репозиторий</strong>
-                      <p className="settings-hint settings-mono">
-                        {vaultInfo?.vault.repoUrl ?? 'локальный, без remote'}
-                      </p>
-                    </div>
-                    <span className="settings-badge">{vaultInfo?.vault.provider ?? 'local'}</span>
-                  </div>
-
-                  <div className="settings-row">
-                    <div>
-                      <strong>Ветка</strong>
-                      <p className="settings-hint">{vaultInfo?.vault.defaultBranch ?? 'main'}</p>
-                    </div>
-                    <button className="btn" onClick={() => { onSync(); onClose(); }}>
-                      Синхронизировать
-                    </button>
-                  </div>
-
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={notesOnlyDefault}
-                      onChange={(event) => setNotesOnlyDefault(event.target.checked)}
-                    />
-                    <span>По умолчанию показывать только `.md`</span>
-                  </label>
-
-                  {vaultInfo?.vault.sshPublicKey && (
-                    <>
-                      <h3 className="settings-subhead">SSH-ключ</h3>
-                      <p className="settings-hint">Отпечаток: {vaultInfo.vault.sshFingerprint}</p>
-                      <pre className="settings-key">{vaultInfo.vault.sshPublicKey}</pre>
-                      <button
-                        className="btn"
-                        onClick={() => {
-                          void navigator.clipboard.writeText(vaultInfo.vault.sshPublicKey ?? '');
-                          setCopied(true);
-                          window.setTimeout(() => setCopied(false), 1500);
-                        }}
-                      >
-                        {copied ? 'Скопировано' : 'Скопировать ключ'}
-                      </button>
-                    </>
-                  )}
-
-                  <h3 className="settings-subhead">Опасная зона</h3>
-
-                  {vaultInfo?.vault.repoUrl && (
-                    <div className="danger-row">
-                      <div>
-                        <strong>Отключить remote</strong>
-                        <p className="settings-hint">
-                          Коммиты останутся локально, push перестанет работать.
-                        </p>
-                      </div>
-                      <button className="btn danger-ghost" onClick={() => void disconnectRemote()}>
-                        {disconnectArmed ? 'Подтвердить' : 'Отключить'}
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="danger-row">
-                    <div>
-                      <strong>Удалить vault</strong>
-                      <p className="settings-hint">
-                        База и рабочая копия удаляются. Введите имя «{vault.name}» для подтверждения.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="delete-row">
-                    <input
-                      value={deleteConfirm}
-                      onChange={(event) => setDeleteConfirm(event.target.value)}
-                      placeholder={vault.name}
-                    />
-                    <button
-                      className="btn danger"
-                      onClick={() => void deleteVault()}
-                      disabled={deleteBusy || deleteConfirm.trim() !== vault.name}
-                    >
-                      {deleteBusy && <IconSpinner className="spin" />}
-                      Удалить vault
-                    </button>
-                  </div>
                 </section>
               )}
 

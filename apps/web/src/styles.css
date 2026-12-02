@@ -910,6 +910,43 @@ kbd {
   transform: rotate(90deg);
 }
 
+.side-vault {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-top: 1px solid var(--border-soft);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+}
+
+.side-vault:hover {
+  background: var(--bg-input);
+  color: var(--text);
+}
+
+.side-vault svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.side-vault-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-vault-gear {
+  color: var(--faint);
+}
+
 .side-foot {
   flex: none;
   display: flex;
@@ -2361,6 +2398,26 @@ kbd {
   flex: none;
 }
 
+.modal.vault-settings {
+  display: flex;
+  width: min(640px, calc(100vw - 32px));
+  max-height: 88vh;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.modal.vault-settings .modal-head {
+  flex: none;
+  padding: 18px 20px 12px;
+}
+
+.vault-settings-body {
+  flex: 1;
+  padding: 4px 20px 20px;
+  overflow: auto;
+}
+
 .settings-layout {
   display: grid;
   flex: 1;
@@ -2648,7 +2705,27 @@ kbd {
     max-height: 94vh;
   }
 
-  .settings-layout {
+  .modal.vault-settings {
+  display: flex;
+  width: min(640px, calc(100vw - 32px));
+  max-height: 88vh;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.modal.vault-settings .modal-head {
+  flex: none;
+  padding: 18px 20px 12px;
+}
+
+.vault-settings-body {
+  flex: 1;
+  padding: 4px 20px 20px;
+  overflow: auto;
+}
+
+.settings-layout {
     grid-template-columns: 1fr;
   }
 
