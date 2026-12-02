@@ -9,3 +9,4 @@ apps/*/dist/
 .npm-cache/
 .tmp-pg/
 .docker-config/
+.tmp-ui/

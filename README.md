@@ -64,11 +64,15 @@ SSH Keys), вернитесь и нажмите «Проверить досту�
 
 - Локальная авторизация (email + пароль, scrypt), сессии в httpOnly cookie, роли в схеме.
 - Workspace и vault, создание пустого репозитория или подключение существующего.
-- Дерево файлов, вкладки, чтение markdown, режим Source и сохранение с etag-защитой.
+- Дерево файлов, вкладки, чтение Markdown, live preview и Source, сохранение с etag-защитой.
+- Live preview на CodeMirror 6: заголовки, жирный/курсив, инлайн-код, ссылки и wiki-ссылки,
+  чекбоксы, цитаты и блоки кода; разметка видна только в строке с курсором.
 - Коммит на сохранение, push в remote, история коммитов, ручная синхронизация.
 - Полнотекстовый поиск: Postgres FTS (`russian` + `english`) плюс `pg_trgm` по заголовкам.
 - Wiki-ссылки `[[…]]`, относительные ссылки на `.md`, картинки через `/raw`.
 - Подключение по HTTPS (токен) и SSH (deploy-ключ), аудит действий, защита от path traversal.
+
+![Live preview](docs/live.png)
 
 Проверено: API-сценарии (регистрация → vault → чтение → правка → коммит → push → поиск →
 конфликт версий → SSH-key flow), интерфейс в headless Chrome и Docker-стек: `docker compose up`,
@@ -115,7 +119,7 @@ npm run build       # dist API + статика web
 
 ```
 apps/api            Fastify + pg, git через execFile, миграции SQL
-apps/web            React 19 + Vite, CodeMirror ещё нет — M1
+apps/web            React 19 + Vite, CodeMirror 6 (live preview и source)
 docker/             Dockerfile'ы и Caddyfile
 scripts/init.sh     генерация .env
 mockup/             статический макет интерфейса (дизайн-референс)
@@ -169,7 +173,8 @@ $DATA_DIR/
 
 ## Дальше по плану
 
-M1 — live preview в CodeMirror, блокировки на Redis, отдельный worker и очередь коммитов.
+M1 — live preview готов; дальше история с diff/восстановлением, вложения, блокировки на Redis,
+отдельный worker и очередь коммитов.
 M2 — обратные ссылки, граф, теги, свойства, шаблоны.
 M3 — собственный хостинг репозиториев, ветки и review-flow, OIDC/SSO, админка.
 M4 — share-ссылки, экспорт, публикация, импорт Obsidian, PWA.

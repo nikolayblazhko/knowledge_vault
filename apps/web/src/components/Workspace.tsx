@@ -53,7 +53,7 @@ export function Workspace({
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
   const [note, setNote] = useState<Note | null>(null);
-  const [mode, setMode] = useState<'reading' | 'source'>('reading');
+  const [mode, setMode] = useState<'reading' | 'live' | 'source'>('reading');
   const [draft, setDraft] = useState('');
   const [dirty, setDirty] = useState(false);
   const [conflict, setConflict] = useState<Note | null>(null);
@@ -395,6 +395,12 @@ export function Workspace({
       if (mod && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setSearchOpen(true);
+      }
+      if (mod && event.key.toLowerCase() === 'e') {
+        event.preventDefault();
+        setMode((current) =>
+          current === 'reading' ? 'live' : current === 'live' ? 'source' : 'reading',
+        );
       }
       if (event.key === 'Escape') {
         setSearchOpen(false);

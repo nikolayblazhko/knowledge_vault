@@ -1356,6 +1356,12 @@ kbd {
   tab-size: 2;
 }
 
+.editor-loading {
+  padding: 18px 0;
+  color: #5f6a77;
+  font-size: 12px;
+}
+
 .editor-hint {
   margin-top: 34px;
   padding-top: 12px;

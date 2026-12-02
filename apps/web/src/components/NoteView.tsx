@@ -1,19 +1,24 @@
-import { useMemo, type MouseEvent } from 'react';
+import { lazy, Suspense, useMemo, type MouseEvent } from 'react';
 import { renderMarkdown, stripFrontmatter } from '../markdown';
 import type { Note } from '../types';
 import { AlertIcon, BookIcon, HistoryIcon } from '../icons';
 import { formatDateTime } from '../utils';
+const MarkdownEditor = lazy(() =>
+  import('../editor/MarkdownEditor').then((module) => ({ default: module.MarkdownEditor })),
+);
+
+type ViewMode = 'reading' | 'live' | 'source';
 
 type Props = {
   vaultId: string;
   note: Note | null;
-  mode: 'reading' | 'source';
+  mode: ViewMode;
   draft: string;
   dirty: boolean;
   saving: boolean;
   conflict: Note | null;
   hasNotes: boolean;
-  onMode: (mode: 'reading' | 'source') => void;
+  onMode: (mode: ViewMode) => void;
   onDraft: (value: string) => void;
   onSave: (force?: boolean) => void;
   onReload: () => void;
@@ -118,6 +123,14 @@ export function NoteView({
               Чтение
             </button>
             <button
+              className={mode === 'live' ? 'active' : ''}
+              aria-pressed={mode === 'live'}
+              onClick={() => onMode('live')}
+              title="Живой предпросмотр: разметка скрыта вне активной строки"
+            >
+              Live
+            </button>
+            <button
               className={mode === 'source' ? 'active' : ''}
               aria-pressed={mode === 'source'}
               onClick={() => onMode('source')}
@@ -172,19 +185,22 @@ export function NoteView({
               dangerouslySetInnerHTML={{ __html: html }}
             />
           ) : (
-            <textarea
-              className="source-editor"
-              value={draft}
-              onChange={(event) => onDraft(event.target.value)}
-              spellCheck={false}
-              aria-label="Markdown-исходник заметки"
-            />
+            <Suspense fallback={<div className="editor-loading">Загружаю редактор…</div>}>
+              <MarkdownEditor
+                docKey={note.path}
+                value={draft}
+                mode={mode}
+                onChange={onDraft}
+              />
+            </Suspense>
           )}
 
           <div className="editor-hint">
             {mode === 'reading'
-              ? 'Переключитесь в Source, чтобы править Markdown'
-              : '⌘S — сохранить и закоммитить· Esc — закрыть панели'}
+              ? 'Переключитесь в Live или Source, чтобы править Markdown'
+              : mode === 'live'
+                ? '⌘S — сохранить и закоммитить · разметка видна только в строке с курсором'
+                : '⌘S — сохранить и закоммитить · Esc — закрыть панели'}
           </div>
         </div>
       </div>
