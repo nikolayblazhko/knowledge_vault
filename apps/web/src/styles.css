@@ -3055,6 +3055,12 @@ kbd {
   white-space: nowrap;
 }
 
+.outline-item.active {
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .outline-item:hover {
   border-left-color: var(--accent);
   background: var(--bg-input);

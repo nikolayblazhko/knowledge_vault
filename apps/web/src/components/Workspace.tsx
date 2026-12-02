@@ -141,6 +141,7 @@ export function Workspace({
   const [closeRequest, setCloseRequest] = useState<string | null>(null);
   const [tabMenu, setTabMenu] = useState<{ path: string; x: number; y: number } | null>(null);
   const [revealedPath, setRevealedPath] = useState<string | null>(null);
+  const [jumpLine, setJumpLine] = useState<number | null>(null);
   const revealTimerRef = useRef<number | null>(null);
   const [revertOpen, setRevertOpen] = useState(false);
   const [conflict, setConflict] = useState<Note | null>(null);
@@ -468,11 +469,13 @@ export function Workspace({
   }, [currentId, activePath, note, draft, dirty]);
 
   const openNote = useCallback(
-    (notePath: string) => {
+    (notePath: string, line?: number) => {
       if (!currentId) return;
       if (dirty && note && notePath !== note.path) {
         flushDraft();
       }
+      setJumpLine(line ?? null);
+      if (line) setMode('live');
       void loadNote(currentId, notePath);
     },
     [currentId, dirty, note, flushDraft, loadNote],
@@ -1458,6 +1461,8 @@ export function Workspace({
                 onDiscardDraft={discardRecoveredDraft}
                 onRevert={() => setRevertOpen(true)}
                 onRevealPath={revealInTree}
+                jumpLine={jumpLine}
+                onJumpHandled={() => setJumpLine(null)}
               />
             </div>
 
@@ -1467,6 +1472,7 @@ export function Workspace({
                 notePath={activePath}
                 note={note}
                 content={dirty ? draft : (note?.content ?? '')}
+                mode={mode}
                 onOpenNote={openNote}
                 onClose={() => setPanelOpen(false)}
               />

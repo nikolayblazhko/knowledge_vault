@@ -24,6 +24,8 @@ type Props = {
   spellcheck?: boolean;
   wikiAutocomplete?: boolean;
   onAttachFile?: (file: File) => Promise<string>;
+  jumpLine?: number | null;
+  onJumpHandled?: () => void;
   onChange: (value: string) => void;
 };
 
@@ -31,6 +33,7 @@ export type MarkdownEditorHandle = {
   insertText: (text: string) => void;
   focus: () => void;
   goToHeading: (index: number) => void;
+  goToLine: (lineNumber: number) => void;
 };
 
 function initialAnchor(doc: string): number {
@@ -97,6 +100,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
       spellcheck = true,
       wikiAutocomplete = true,
       onAttachFile,
+      jumpLine,
+      onJumpHandled,
       onChange,
     },
     ref,
@@ -110,6 +115,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
   const spellcheckRef = useRef(spellcheck);
   const wikiRef = useRef(wikiAutocomplete);
   const attachFileRef = useRef(onAttachFile);
+  const onJumpHandledRef = useRef(onJumpHandled);
   const compartment = useRef(new Compartment());
   const behaviorCompartment = useRef(new Compartment());
 
@@ -148,6 +154,18 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
           current += 1;
         }
       },
+      goToLine(lineNumber: number) {
+        const view = viewRef.current;
+        if (!view) return;
+        const doc = view.state.doc;
+        const number = Math.min(Math.max(1, lineNumber), doc.lines);
+        const line = doc.line(number);
+        view.dispatch({
+          selection: { anchor: line.from, head: line.to },
+          effects: EditorView.scrollIntoView(line.from, { y: 'center' }),
+        });
+        view.focus();
+      },
     }),
     [],
   );
@@ -159,6 +177,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
   spellcheckRef.current = spellcheck;
   wikiRef.current = wikiAutocomplete;
   attachFileRef.current = onAttachFile;
+  onJumpHandledRef.current = onJumpHandled;
 
   const wikiSource = useCallback(
     (context: CompletionContext): CompletionResult | null => {
@@ -300,6 +319,20 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
       changes: { from: 0, to: current.length, insert: value },
     });
   }, [value]);
+
+  useEffect(() => {
+    if (jumpLine == null) return;
+    const view = viewRef.current;
+    if (!view) return;
+    const number = Math.min(Math.max(1, jumpLine), view.state.doc.lines);
+    const line = view.state.doc.line(number);
+    view.dispatch({
+      selection: { anchor: line.from, head: line.to },
+      effects: EditorView.scrollIntoView(line.from, { y: 'center' }),
+    });
+    view.focus();
+    onJumpHandledRef.current?.();
+  }, [jumpLine, docKey]);
 
   useEffect(() => {
     const view = viewRef.current;

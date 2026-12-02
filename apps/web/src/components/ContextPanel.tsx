@@ -8,7 +8,8 @@ type Props = {
   notePath: string | null;
   note: Note | null;
   content: string;
-  onOpenNote: (path: string) => void;
+  mode: 'reading' | 'live' | 'source';
+  onOpenNote: (path: string, line?: number) => void;
   onClose: () => void;
 };
 
@@ -66,8 +67,17 @@ function parseHeadings(content: string): Heading[] {
   return headings;
 }
 
-export function ContextPanel({ vaultId, notePath, note, content, onOpenNote, onClose }: Props) {
+export function ContextPanel({
+  vaultId,
+  notePath,
+  note,
+  content,
+  mode,
+  onOpenNote,
+  onClose,
+}: Props) {
   const [tab, setTab] = useState<'links' | 'outline'>('outline');
+  const [activeHeading, setActiveHeading] = useState(0);
   const [links, setLinks] = useState<NoteLinks | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +113,38 @@ export function ContextPanel({ vaultId, notePath, note, content, onOpenNote, onC
   const backlinks = links?.backlinks ?? [];
   const mentions = links?.mentions ?? [];
 
+  useEffect(() => {
+    setActiveHeading(0);
+  }, [notePath]);
+
+  useEffect(() => {
+    if (tab !== 'outline' || mode !== 'reading' || headings.length === 0) return;
+
+    const container = document.querySelector('.note-scroll');
+    if (!(container instanceof HTMLElement)) return;
+
+    const updateActive = () => {
+      if (container.scrollTop + container.clientHeight >= container.scrollHeight - 4) {
+        setActiveHeading(Math.max(0, headings.length - 1));
+        return;
+      }
+
+      const nodes = container.querySelectorAll('h1, h2, h3, h4, h5, h6');
+      const threshold = container.getBoundingClientRect().top + 70;
+      let active = 0;
+      nodes.forEach((node, index) => {
+        if (node.getBoundingClientRect().top <= threshold) active = index;
+      });
+      setActiveHeading(Math.min(active, headings.length - 1));
+    };
+
+    updateActive();
+    container.addEventListener('scroll', updateActive, { passive: true });
+    return () => container.removeEventListener('scroll', updateActive);
+  }, [tab, mode, headings.length, notePath]);
+
   function jumpToHeading(index: number) {
+    setActiveHeading(index);
     window.dispatchEvent(new CustomEvent('vault:outline-jump', { detail: { index } }));
   }
 
@@ -159,7 +200,7 @@ export function ContextPanel({ vaultId, notePath, note, content, onOpenNote, onC
                       <button
                         key={item.path}
                         className="context-item"
-                        onClick={() => onOpenNote(item.path)}
+                        onClick={() => onOpenNote(item.path, item.line)}
                         title={item.path}
                       >
                         <span className="context-item-title">{item.title}</span>
@@ -181,7 +222,7 @@ export function ContextPanel({ vaultId, notePath, note, content, onOpenNote, onC
                       <button
                         key={item.path}
                         className="context-item"
-                        onClick={() => onOpenNote(item.path)}
+                        onClick={() => onOpenNote(item.path, item.line)}
                         title={item.path}
                       >
                         <span className="context-item-title">{item.title}</span>
@@ -203,7 +244,9 @@ export function ContextPanel({ vaultId, notePath, note, content, onOpenNote, onC
                 {headings.map((heading) => (
                   <button
                     key={`${heading.index}-${heading.text}`}
-                    className="outline-item"
+                    className={
+                      heading.index === activeHeading ? 'outline-item active' : 'outline-item'
+                    }
                     style={{ paddingLeft: 10 + (heading.level - 1) * 12 }}
                     onClick={() => jumpToHeading(heading.index)}
                     title={heading.text}

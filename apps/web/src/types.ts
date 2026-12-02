@@ -119,6 +119,7 @@ export type NoteLinkItem = {
   path: string;
   title: string;
   snippet: string;
+  line: number;
 };
 
 export type NoteLinks = {

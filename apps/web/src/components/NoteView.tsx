@@ -49,6 +49,8 @@ type Props = {
   onRestoreDraft: () => void;
   onDiscardDraft: () => void;
   onRevert: () => void;
+  jumpLine: number | null;
+  onJumpHandled: () => void;
 };
 
 export function NoteView({
@@ -79,6 +81,8 @@ export function NoteView({
   onRestoreDraft,
   onDiscardDraft,
   onRevert,
+  jumpLine,
+  onJumpHandled,
 }: Props) {
   // While editing, the preview reflects unsaved changes (frontmatter is not rendered).
   const previewSource = dirty && draft ? stripFrontmatter(draft) : (note?.body ?? '');
@@ -101,6 +105,12 @@ export function NoteView({
     window.addEventListener('vault:outline-jump', handler);
     return () => window.removeEventListener('vault:outline-jump', handler);
   }, [mode]);
+
+  const frontmatterOffset = useMemo(() => {
+    const content = note?.content ?? '';
+    const match = content.match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/);
+    return match ? match[0].split('\n').length - 1 : 0;
+  }, [note]);
 
   const words = useMemo(() => {
     const text = (draft || note?.body || '').trim();
@@ -371,6 +381,8 @@ export function NoteView({
                 spellcheck={spellcheck}
                 wikiAutocomplete={wikiAutocomplete}
                 onAttachFile={uploadAttachment}
+                jumpLine={jumpLine == null ? null : jumpLine + frontmatterOffset}
+                onJumpHandled={onJumpHandled}
                 onChange={onDraft}
               />
             </Suspense>

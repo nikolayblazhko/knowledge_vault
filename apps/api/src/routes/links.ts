@@ -20,6 +20,7 @@ type LinkItem = {
   path: string;
   title: string;
   snippet: string;
+  line: number;
 };
 
 function noteBasename(path: string): string {
@@ -37,7 +38,11 @@ function excerpt(text: string, needle: string): string {
   return `${start > 0 ? '…' : ''}${clean.slice(start, end)}${end < clean.length ? '…' : ''}`;
 }
 
-function linkExcerpt(body: string, targetPath: string): string {
+function lineAt(text: string, index: number): number {
+  return text.slice(0, Math.max(0, index)).split('\n').length;
+}
+
+function linkExcerpt(body: string, targetPath: string): { snippet: string; line: number } {
   const candidates = new Set([
     targetPath,
     targetPath.replace(/\.md$/i, ''),
@@ -48,10 +53,18 @@ function linkExcerpt(body: string, targetPath: string): string {
     const target = (match[1] ?? '').trim();
     if (!target) continue;
     if (candidates.has(target) || candidates.has(target.replace(/\.md$/i, ''))) {
-      return excerpt(body, match[0]);
+      return {
+        snippet: excerpt(body, match[0]),
+        line: lineAt(body, match.index ?? 0),
+      };
     }
   }
-  return excerpt(body, '[[');
+
+  const fallback = body.indexOf('[[');
+  return {
+    snippet: excerpt(body, '[['),
+    line: lineAt(body, fallback >= 0 ? fallback : 0),
+  };
 }
 
 export default async function linksRoutes(app: FastifyInstance) {
@@ -102,10 +115,12 @@ export default async function linksRoutes(app: FastifyInstance) {
     for (const row of links.rows) {
       if (seen.has(row.srcPath)) continue;
       seen.add(row.srcPath);
+      const excerpt = linkExcerpt(row.body, row.targetPath);
       backlinks.push({
         path: row.srcPath,
         title: row.title || noteBasename(row.srcPath),
-        snippet: linkExcerpt(row.body, row.targetPath),
+        snippet: excerpt.snippet,
+        line: excerpt.line,
       });
     }
     backlinks.sort((a, b) => a.title.localeCompare(b.title, 'ru'));
@@ -135,10 +150,12 @@ export default async function linksRoutes(app: FastifyInstance) {
           }
         }
         if (linksByBase) continue;
+        const index = row.body.toLowerCase().indexOf(needle.toLowerCase());
         mentions.push({
           path: row.path,
           title: row.title || noteBasename(row.path),
           snippet: excerpt(row.body, needle),
+          line: lineAt(row.body, index >= 0 ? index : 0),
         });
       }
       mentions.sort((a, b) => a.title.localeCompare(b.title, 'ru'));
