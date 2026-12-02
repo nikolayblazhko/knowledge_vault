@@ -13,6 +13,7 @@ import { renderMarkdown, stripFrontmatter } from '../markdown';
 import type { Note } from '../types';
 import { AlertIcon, BookIcon, HistoryIcon, PaperclipIcon, XIcon } from '../icons';
 import { formatDateTime } from '../utils';
+import { formatDraftTime, type StoredDraft } from '../drafts';
 import type { MarkdownEditorHandle } from '../editor/MarkdownEditor';
 const MarkdownEditor = lazy(() =>
   import('../editor/MarkdownEditor').then((module) => ({ default: module.MarkdownEditor })),
@@ -41,6 +42,12 @@ type Props = {
   wikiTargets: string[];
   spellcheck: boolean;
   wikiAutocomplete: boolean;
+  savedAt: string | null;
+  draftSavedAt: number | null;
+  recoveredDraft: StoredDraft | null;
+  onRestoreDraft: () => void;
+  onDiscardDraft: () => void;
+  onRevert: () => void;
 };
 
 export function NoteView({
@@ -64,6 +71,12 @@ export function NoteView({
   wikiTargets,
   spellcheck,
   wikiAutocomplete,
+  savedAt,
+  draftSavedAt,
+  recoveredDraft,
+  onRestoreDraft,
+  onDiscardDraft,
+  onRevert,
 }: Props) {
   // While editing, the preview reflects unsaved changes (frontmatter is not rendered).
   const previewSource = dirty && draft ? stripFrontmatter(draft) : (note?.body ?? '');
@@ -192,7 +205,22 @@ export function NoteView({
         </div>
 
         <div className="toolbar-actions">
-          {dirty && <span className="dirty-pill">не сохранено</span>}
+          {saving ? (
+            <span className="save-status saving">Сохраняю…</span>
+          ) : dirty ? (
+            <span className="save-status dirty">
+              {draftSavedAt ? `Черновик · ${formatDraftTime(draftSavedAt)}` : 'Есть изменения'}
+            </span>
+          ) : savedAt ? (
+            <span className="save-status ok">
+              Сохранено · {formatDraftTime(new Date(savedAt).getTime())}
+            </span>
+          ) : null}
+          {dirty && (
+            <button className="btn subtle" onClick={onRevert} title="Вернуть версию с сервера">
+              Отменить
+            </button>
+          )}
           <div className="mode-switch" role="group" aria-label="Режим редактора">
             <button
               className={mode === 'reading' ? 'active' : ''}
@@ -251,6 +279,22 @@ export function NoteView({
           </button>
         </div>
       </div>
+
+      {recoveredDraft && (
+        <div className="banner draft">
+          <AlertIcon />
+          <span className="grow">
+            Найдена несохранённая версия от {formatDraftTime(recoveredDraft.savedAt)}. Восстановить
+            её?
+          </span>
+          <button className="btn" onClick={onDiscardDraft}>
+            Удалить
+          </button>
+          <button className="btn primary" onClick={onRestoreDraft}>
+            Восстановить
+          </button>
+        </div>
+      )}
 
       {conflict && (
         <div className="banner conflict">

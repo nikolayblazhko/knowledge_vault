@@ -24,7 +24,9 @@ import {
   resolveNoteTarget,
 } from '../tree';
 import { initials, pluralNotes, relativeFilePath } from '../utils';
+import { clearDraft, readDraft, writeDraft, type StoredDraft } from '../drafts';
 import { ConnectDialog } from './ConnectDialog';
+import { UnsavedCloseDialog } from './UnsavedCloseDialog';
 import { CreateNoteDialog } from './CreateNoteDialog';
 import { RenameDialog } from './RenameDialog';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -104,6 +106,11 @@ export function Workspace({
   const [mode, setMode] = useState<'reading' | 'live' | 'source'>('reading');
   const [draft, setDraft] = useState('');
   const [dirty, setDirty] = useState(false);
+  const [recoveredDraft, setRecoveredDraft] = useState<StoredDraft | null>(null);
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+  const [closeRequest, setCloseRequest] = useState<string | null>(null);
+  const [revertOpen, setRevertOpen] = useState(false);
   const [conflict, setConflict] = useState<Note | null>(null);
   const [status, setStatus] = useState<RepoStatus | null>(null);
 
@@ -168,7 +175,17 @@ export function Workspace({
       setDraft(response.note.content);
       setDirty(false);
       setConflict(null);
+      setLastSavedAt(response.note.updatedAt);
+      setDraftSavedAt(null);
       setActivePath(notePath);
+
+      const storedDraft = readDraft(vaultId, notePath);
+      if (storedDraft && storedDraft.content !== response.note.content) {
+        setRecoveredDraft(storedDraft);
+      } else {
+        setRecoveredDraft(null);
+        if (storedDraft) clearDraft(vaultId, notePath);
+      }
       const tabTitle = baseOf(notePath).replace(/\.md$/i, '');
       setTabs((previous) =>
         previous.some((tab) => tab.path === notePath)
@@ -340,23 +357,58 @@ export function Workspace({
     return text ? text.split(/\s+/).length : 0;
   }, [draft, note]);
 
+  const flushDraft = useCallback(() => {
+    if (!currentId || !activePath || !note || !dirty) return;
+    const savedAt = Date.now();
+    if (writeDraft(currentId, activePath, {
+      content: draft,
+      savedAt,
+      baseSha: note.blobSha,
+    })) {
+      setDraftSavedAt(savedAt);
+    }
+  }, [currentId, activePath, note, draft, dirty]);
+
   const openNote = useCallback(
     (notePath: string) => {
       if (!currentId) return;
       if (dirty && note && notePath !== note.path) {
-        const confirmed = window.confirm(
-          'В текущей заметке есть несохранённые изменения. Перейти и потерять их?',
-        );
-        if (!confirmed) return;
+        flushDraft();
       }
       void loadNote(currentId, notePath);
     },
-    [currentId, dirty, note, loadNote],
+    [currentId, dirty, note, flushDraft, loadNote],
   );
 
+  useEffect(() => {
+    if (!currentId || !activePath || !note || !dirty) return;
+    const timer = window.setTimeout(() => {
+      const savedAt = Date.now();
+      if (writeDraft(currentId, activePath, {
+        content: draft,
+        savedAt,
+        baseSha: note.blobSha,
+      })) {
+        setDraftSavedAt(savedAt);
+      }
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [currentId, activePath, note, draft, dirty]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const handler = (event: BeforeUnloadEvent) => {
+      flushDraft();
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [dirty, flushDraft]);
+
   const save = useCallback(
-    async (force = false) => {
-      if (!currentId || !note || busy === 'save') return;
+    async (force = false): Promise<boolean> => {
+      if (!currentId || !note || busy === 'save') return false;
       setBusy('save');
       try {
         const result = await api.saveNote(
@@ -369,6 +421,10 @@ export function Workspace({
         setDraft(result.note.content);
         setDirty(false);
         setConflict(null);
+        setLastSavedAt(new Date().toISOString());
+        setDraftSavedAt(null);
+        setRecoveredDraft(null);
+        clearDraft(currentId, result.note.path);
         setTabs((previous) =>
           previous.map((tab) =>
             tab.path === result.note.path
@@ -389,6 +445,7 @@ export function Workspace({
             ? `Сохранено локально, push не удался: ${result.push.error ?? 'ошибка'}`
             : `Сохранено · коммит ${result.commit.short}`,
         );
+        return true;
       } catch (err) {
         if (
           err instanceof ApiError &&
@@ -401,12 +458,47 @@ export function Workspace({
         } else {
           setError(describeError(err));
         }
+        return false;
       } finally {
         setBusy(null);
       }
     },
     [currentId, note, draft, busy],
   );
+
+  const revertDraft = useCallback(() => {
+    if (!note) return;
+    setDraft(note.content);
+    setDirty(false);
+    setDraftSavedAt(null);
+    setRecoveredDraft(null);
+    if (currentId) clearDraft(currentId, note.path);
+    setTabs((previous) =>
+      previous.map((tab) => (tab.path === note.path ? { ...tab, dirty: false } : tab)),
+    );
+    setToast('Изменения отменены');
+  }, [note, currentId]);
+
+  const restoreDraft = useCallback(() => {
+    if (!recoveredDraft) return;
+    setDraft(recoveredDraft.content);
+    const isDirty = recoveredDraft.content !== (note?.content ?? '');
+    setDirty(isDirty);
+    setDraftSavedAt(recoveredDraft.savedAt);
+    setRecoveredDraft(null);
+    setTabs((previous) =>
+      previous.map((tab) =>
+        tab.path === note?.path ? { ...tab, dirty: isDirty } : tab,
+      ),
+    );
+    setToast('Черновик восстановлен');
+  }, [recoveredDraft, note]);
+
+  const discardRecoveredDraft = useCallback(() => {
+    if (currentId && note) clearDraft(currentId, note.path);
+    setRecoveredDraft(null);
+    setDraftSavedAt(null);
+  }, [currentId, note]);
 
   const changeDraft = useCallback(
     (value: string) => {
@@ -689,20 +781,19 @@ export function Workspace({
   const switchVault = useCallback(
     (nextId: string) => {
       if (nextId === currentId) return;
-      if (dirty && !window.confirm('Несохранённые изменения будут потеряны. Переключить vault?')) {
-        return;
-      }
+      flushDraft();
       localStorage.setItem(LAST_VAULT, nextId);
       setCurrentId(nextId);
     },
-    [currentId, dirty],
+    [currentId, flushDraft],
   );
 
   const closeTab = useCallback(
-    (path: string) => {
+    (path: string, force = false) => {
       const index = tabs.findIndex((tab) => tab.path === path);
-      if (path === activePath && dirty) {
-        if (!window.confirm('Закрыть заметку без сохранения?')) return;
+      if (!force && path === activePath && dirty) {
+        setCloseRequest(path);
+        return;
       }
       const next = tabs.filter((tab) => tab.path !== path);
       setTabs(next);
@@ -764,6 +855,8 @@ export function Workspace({
         setConnectOpen(false);
         setSettingsOpen(false);
         setVaultSettingsOpen(false);
+        setCloseRequest(null);
+        setRevertOpen(false);
         setCreateDialog(null);
         setRenameTarget(null);
         setDeleteTarget(null);
@@ -1038,31 +1131,37 @@ export function Workspace({
               )}
 
               <NoteView
-            vaultId={activeVault.id}
-            note={note}
-            mode={mode}
-            draft={draft}
-            dirty={dirty}
-            saving={busy === 'save'}
-            conflict={conflict}
-            hasNotes={hasNotes}
-            onMode={setMode}
-            onDraft={changeDraft}
-            onSave={(force) => void save(force)}
-            onReload={() => {
-              if (currentId && note) void loadNote(currentId, note.path);
-            }}
-            onWiki={openWiki}
-            onOpenNote={openNote}
-            onHistory={() => {
-              setHistoryPath(activePath);
-              setHistoryOpen(true);
-            }}
-            onCreate={() => setCreateDialog({ kind: 'note', dir: activeDir })}
-            onAttach={attachFile}
-            wikiTargets={wikiTargets}
-            spellcheck={userSettings?.editor.spellcheck ?? true}
+                vaultId={activeVault.id}
+                note={note}
+                mode={mode}
+                draft={draft}
+                dirty={dirty}
+                saving={busy === 'save'}
+                conflict={conflict}
+                hasNotes={hasNotes}
+                onMode={setMode}
+                onDraft={changeDraft}
+                onSave={(force) => void save(force)}
+                onReload={() => {
+                  if (currentId && note) void loadNote(currentId, note.path);
+                }}
+                onWiki={openWiki}
+                onOpenNote={openNote}
+                onHistory={() => {
+                  setHistoryPath(activePath);
+                  setHistoryOpen(true);
+                }}
+                onCreate={() => setCreateDialog({ kind: 'note', dir: activeDir })}
+                onAttach={attachFile}
+                wikiTargets={wikiTargets}
+                spellcheck={userSettings?.editor.spellcheck ?? true}
                 wikiAutocomplete={userSettings?.editor.wikiAutocomplete ?? true}
+                savedAt={lastSavedAt}
+                draftSavedAt={draftSavedAt}
+                recoveredDraft={recoveredDraft}
+                onRestoreDraft={restoreDraft}
+                onDiscardDraft={discardRecoveredDraft}
+                onRevert={() => setRevertOpen(true)}
               />
             </div>
 
@@ -1166,6 +1265,41 @@ export function Workspace({
           danger
           onClose={() => setDeleteTarget(null)}
           onConfirm={removeEntry}
+        />
+      )}
+      {closeRequest && (
+        <UnsavedCloseDialog
+          path={closeRequest}
+          busy={busy === 'save'}
+          onCancel={() => setCloseRequest(null)}
+          onSave={() => {
+            void (async () => {
+              const ok = await save();
+              if (!ok) return;
+              const path = closeRequest;
+              setCloseRequest(null);
+              closeTab(path, true);
+            })();
+          }}
+          onDiscard={() => {
+            flushDraft();
+            const path = closeRequest;
+            setCloseRequest(null);
+            closeTab(path, true);
+          }}
+        />
+      )}
+      {revertOpen && (
+        <ConfirmDialog
+          title="Отменить изменения?"
+          message="Заметка вернётся к версии с сервера, черновик будет удалён."
+          confirmLabel="Отменить изменения"
+          danger
+          onClose={() => setRevertOpen(false)}
+          onConfirm={async () => {
+            revertDraft();
+            setRevertOpen(false);
+          }}
         />
       )}
       {settingsOpen && (

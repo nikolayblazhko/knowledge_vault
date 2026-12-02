@@ -1076,6 +1076,12 @@ kbd {
   color: #f0b6b6;
 }
 
+.banner.draft {
+  background: rgba(251, 191, 36, 0.06);
+  border-color: rgba(251, 191, 36, 0.28);
+  color: #ead3a0;
+}
+
 .banner.conflict {
   background: rgba(251, 191, 36, 0.06);
   border-color: rgba(251, 191, 36, 0.28);
@@ -1144,6 +1150,45 @@ kbd {
   align-items: center;
   gap: 8px;
   flex: none;
+}
+
+.save-status {
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.save-status.dirty {
+  color: #d3ae6b;
+  border-color: rgba(251, 191, 36, 0.22);
+  background: rgba(251, 191, 36, 0.1);
+}
+
+.save-status.saving {
+  color: var(--muted);
+  background: var(--bg-input);
+}
+
+.save-status.ok {
+  color: var(--ok);
+  border-color: rgba(52, 211, 153, 0.24);
+  background: rgba(52, 211, 153, 0.08);
+}
+
+.btn.subtle {
+  height: 25px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.btn.subtle:hover {
+  background: var(--bg-input);
+  color: var(--text);
 }
 
 .dirty-pill {
@@ -2341,6 +2386,18 @@ kbd {
   outline-offset: -2px;
 }
 
+.unsaved-text {
+  margin: 0 0 16px;
+  padding: 0 18px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.unsaved-actions {
+  flex-wrap: wrap;
+}
+
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
@@ -3071,7 +3128,46 @@ kbd {
     font-size: 15px;
   }
 
-  .dirty-pill {
+  .save-status {
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.save-status.dirty {
+  color: #d3ae6b;
+  border-color: rgba(251, 191, 36, 0.22);
+  background: rgba(251, 191, 36, 0.1);
+}
+
+.save-status.saving {
+  color: var(--muted);
+  background: var(--bg-input);
+}
+
+.save-status.ok {
+  color: var(--ok);
+  border-color: rgba(52, 211, 153, 0.24);
+  background: rgba(52, 211, 153, 0.08);
+}
+
+.btn.subtle {
+  height: 25px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.btn.subtle:hover {
+  background: var(--bg-input);
+  color: var(--text);
+}
+
+.dirty-pill {
     display: none;
   }
 }

@@ -62,7 +62,7 @@ export function ConfirmDialog({
           </button>
           <button className={danger ? 'btn danger' : 'btn primary'} onClick={confirm} disabled={busy}>
             {busy && <IconSpinner className="spin" />}
-            {busy ? 'Удаляю…' : confirmLabel}
+            {busy ? 'Выполняю…' : confirmLabel}
           </button>
         </div>
       </div>
