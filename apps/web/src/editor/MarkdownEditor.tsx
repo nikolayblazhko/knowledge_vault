@@ -12,6 +12,7 @@ import {
 import { livePreview } from './livePreview';
 import { blockWidgets } from './blocks';
 import { formatToolbar } from './formatToolbar';
+import { applyMarkdownAction, type MarkdownAction } from './formatActions';
 import './editor.css';
 
 type Mode = 'live' | 'source';
@@ -34,6 +35,7 @@ export type MarkdownEditorHandle = {
   focus: () => void;
   goToHeading: (index: number) => void;
   goToLine: (lineNumber: number) => void;
+  applyAction: (action: MarkdownAction) => void;
 };
 
 function initialAnchor(doc: string): number {
@@ -165,6 +167,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
           effects: EditorView.scrollIntoView(line.from, { y: 'center' }),
         });
         view.focus();
+      },
+      applyAction(action: MarkdownAction) {
+        const view = viewRef.current;
+        if (!view) return;
+        applyMarkdownAction(view, action);
       },
     }),
     [],

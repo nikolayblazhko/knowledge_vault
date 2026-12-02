@@ -1,63 +1,20 @@
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
+import { applyMarkdownAction, type MarkdownAction } from './formatActions';
 
 type Action = {
   label: string;
   title: string;
-  apply: (view: EditorView) => void;
+  action: MarkdownAction;
 };
 
-function wrapSelection(view: EditorView, before: string, after: string): void {
-  const { from, to } = view.state.selection.main;
-  if (from === to) return;
-  const text = view.state.sliceDoc(from, to);
-  view.dispatch({
-    changes: { from, to, insert: `${before}${text}${after}` },
-    selection: { anchor: from + before.length, head: from + before.length + text.length },
-  });
-  view.focus();
-}
-
-function prefixLines(view: EditorView, prefix: string): void {
-  const { from, to } = view.state.selection.main;
-  if (from === to) return;
-  const first = view.state.doc.lineAt(from).number;
-  const last = view.state.doc.lineAt(to).number;
-  const changes: { from: number; insert: string }[] = [];
-
-  for (let number = first; number <= last; number += 1) {
-    const line = view.state.doc.line(number);
-    changes.push({ from: line.from, insert: prefix });
-  }
-
-  view.dispatch({
-    changes,
-    selection: { anchor: from + prefix.length, head: to + prefix.length * changes.length },
-  });
-  view.focus();
-}
-
 const ACTIONS: Action[] = [
-  { label: 'B', title: 'Жирный', apply: (view) => wrapSelection(view, '**', '**') },
-  { label: 'I', title: 'Курсив', apply: (view) => wrapSelection(view, '*', '*') },
-  { label: 'code', title: 'Инлайн-код', apply: (view) => wrapSelection(view, '`', '`') },
-  { label: 'S', title: 'Зачёркнутый', apply: (view) => wrapSelection(view, '~~', '~~') },
-  { label: 'H2', title: 'Заголовок H2', apply: (view) => prefixLines(view, '## ') },
-  { label: '❝', title: 'Цитата', apply: (view) => prefixLines(view, '> ') },
-  {
-    label: '🔗',
-    title: 'Ссылка',
-    apply: (view) => {
-      const url = window.prompt('Куда ведёт ссылка?', 'https://');
-      if (!url) return;
-      const { from, to } = view.state.selection.main;
-      const text = view.state.sliceDoc(from, to);
-      view.dispatch({
-        changes: { from, to, insert: `[${text}](${url})` },
-        selection: { anchor: from + text.length + url.length + 4 },
-      });
-      view.focus();
-    },
-  },
+  { label: 'B', title: 'Жирный', action: 'bold' },
+  { label: 'I', title: 'Курсив', action: 'italic' },
+  { label: 'code', title: 'Инлайн-код', action: 'code' },
+  { label: 'S', title: 'Зачёркнутый', action: 'strike' },
+  { label: 'H2', title: 'Заголовок H2', action: 'h2' },
+  { label: '❝', title: 'Цитата', action: 'quote' },
+  { label: '🔗', title: 'Ссылка', action: 'link' },
 ];
 
 export const formatToolbar = ViewPlugin.fromClass(
@@ -80,7 +37,9 @@ export const formatToolbar = ViewPlugin.fromClass(
         button.textContent = action.label;
         button.title = action.title;
         button.addEventListener('mousedown', (event) => event.preventDefault());
-        button.addEventListener('click', () => action.apply(this.view));
+        button.addEventListener('click', () => {
+          applyMarkdownAction(this.view, action.action);
+        });
         this.dom.appendChild(button);
       }
 

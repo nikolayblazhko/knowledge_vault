@@ -3544,3 +3544,125 @@ body.resizing * {
 .cm-host {
   font-family: var(--reading-font, inherit);
 }
+
+/* ---------- live markdown toolbar ---------- */
+.md-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 38px;
+  padding: 0 12px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--bg-editor);
+  scrollbar-width: none;
+}
+
+.md-toolbar::-webkit-scrollbar {
+  display: none;
+}
+
+.md-toolbar.collapsed {
+  height: 27px;
+  justify-content: flex-end;
+  padding-right: 6px;
+}
+
+.md-toolbar-group {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+  padding-right: 8px;
+  margin-right: 8px;
+  border-right: 1px solid var(--border-soft);
+}
+
+.md-toolbar-group.last {
+  padding-right: 0;
+  margin-right: 0;
+  border-right: 0;
+}
+
+.md-toolbar-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 27px;
+  height: 25px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font: 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  cursor: pointer;
+}
+
+.md-toolbar-btn:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.md-toolbar-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.md-toolbar-btn.bold {
+  font-family: inherit;
+  font-weight: 700;
+}
+
+.md-toolbar-btn.italic {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+}
+
+.md-toolbar-btn.strike {
+  text-decoration: line-through;
+}
+
+.md-toolbar-spacer {
+  flex: 1;
+  min-width: 12px;
+}
+
+.md-toolbar-label {
+  flex: none;
+  margin-right: 6px;
+  color: var(--faint);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.md-toolbar-collapse {
+  position: sticky;
+  right: 0;
+  background: var(--bg-editor);
+}
+
+.md-toolbar-collapse svg {
+  transform: rotate(180deg);
+}
+
+.md-toolbar.collapsed .md-toolbar-label {
+  margin-right: 4px;
+}
+
+.md-toolbar.collapsed .md-toolbar-collapse svg {
+  transform: none;
+}
+
+@media (max-width: 700px) {
+  .md-toolbar {
+    padding: 0 8px;
+  }
+
+  .md-toolbar-label {
+    display: none;
+  }
+}

@@ -15,6 +15,8 @@ import { AlertIcon, BookIcon, HistoryIcon, PaperclipIcon, XIcon } from '../icons
 import { formatDateTime } from '../utils';
 import { formatDraftTime, type StoredDraft } from '../drafts';
 import type { MarkdownEditorHandle } from '../editor/MarkdownEditor';
+import type { MarkdownAction } from '../editor/formatActions';
+import { MarkdownToolbar } from './MarkdownToolbar';
 const MarkdownEditor = lazy(() =>
   import('../editor/MarkdownEditor').then((module) => ({ default: module.MarkdownEditor })),
 );
@@ -113,6 +115,13 @@ export function NoteView({
   }, [note]);
 
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
+  const [mdToolbarOpen, setMdToolbarOpen] = useState(
+    () => localStorage.getItem('vault.mdToolbar') !== '0',
+  );
+
+  useEffect(() => {
+    localStorage.setItem('vault.mdToolbar', mdToolbarOpen ? '1' : '0');
+  }, [mdToolbarOpen]);
 
   useEffect(() => {
     if (mode !== 'reading') return;
@@ -357,6 +366,15 @@ export function NoteView({
           </button>
         </div>
       </div>
+
+      {mode !== 'reading' && (
+        <MarkdownToolbar
+          open={mdToolbarOpen}
+          onToggle={() => setMdToolbarOpen((value) => !value)}
+          onAction={(action: MarkdownAction) => editorRef.current?.applyAction(action)}
+          onAttach={() => fileInputRef.current?.click()}
+        />
+      )}
 
       {recoveredDraft && (
         <div className="banner draft">
