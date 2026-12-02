@@ -2028,6 +2028,91 @@ kbd {
   pointer-events: none;
 }
 
+/* ---------- structure: menu, drag, dialogs ---------- */
+.context-menu {
+  position: fixed;
+  z-index: 80;
+  min-width: 220px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+}
+
+.context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.context-menu button:hover {
+  background: var(--bg-input);
+}
+
+.context-menu button.danger {
+  color: var(--danger);
+}
+
+.context-menu button svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+.context-menu button.danger svg {
+  color: var(--danger);
+}
+
+.context-menu kbd {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 10px;
+}
+
+.context-sep {
+  height: 1px;
+  margin: 4px;
+  background: var(--border-soft);
+}
+
+.tree-row.drop-target {
+  background: var(--accent-soft);
+  outline: 1px dashed var(--accent-line);
+  outline-offset: -2px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 18px 18px;
+}
+
+.btn.danger {
+  border-color: rgba(248, 113, 113, 0.5);
+  background: var(--danger);
+  color: #1b1f25;
+  font-weight: 600;
+}
+
+.btn.danger:hover {
+  background: #fb8f8f;
+}
+
+.tree-row[draggable='true'] {
+  cursor: grab;
+}
+
 /* ---------- responsive ---------- */
 @media (max-width: 1000px) {
   .onboard-main {

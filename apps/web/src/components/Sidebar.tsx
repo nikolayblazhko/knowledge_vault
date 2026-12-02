@@ -1,31 +1,88 @@
+import { useEffect, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import type { TreeNode } from '../types';
-import { ChevronIcon, FileIcon, FolderIcon, PlusIcon } from '../icons';
+import {
+  ChevronIcon,
+  FileIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  PencilIcon,
+  PlusIcon,
+  TrashIcon,
+} from '../icons';
 
 type Props = {
   tree: TreeNode[];
   openDirs: Set<string>;
   activePath: string | null;
+  activeDir: string;
   loading: boolean;
   notesCount: number;
   notesOnly: boolean;
   onToggleNotesOnly: () => void;
   onToggle: (path: string) => void;
   onOpen: (path: string) => void;
-  onCreate: () => void;
+  onCreateNote: (dir: string) => void;
+  onCreateFolder: (dir: string) => void;
+  onRename: (path: string) => void;
+  onDelete: (path: string) => void;
+  onMove: (from: string, toDir: string) => void;
 };
+
+type MenuState = { node: TreeNode; x: number; y: number } | null;
 
 export function Sidebar({
   tree,
   openDirs,
   activePath,
+  activeDir,
   loading,
   notesCount,
   notesOnly,
   onToggleNotesOnly,
   onToggle,
   onOpen,
-  onCreate,
+  onCreateNote,
+  onCreateFolder,
+  onRename,
+  onDelete,
+  onMove,
 }: Props) {
+  const [menu, setMenu] = useState<MenuState>(null);
+  const [dropDir, setDropDir] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setMenu(null);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menu]);
+
+  function openMenu(event: MouseEvent, node: TreeNode) {
+    event.preventDefault();
+    event.stopPropagation();
+    setMenu({
+      node,
+      x: Math.min(event.clientX, window.innerWidth - 220),
+      y: Math.min(event.clientY, window.innerHeight - 220),
+    });
+  }
+
+  function handleRootDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    const from = event.dataTransfer.getData('text/plain');
+    setDropDir(null);
+    if (!from) return;
+    const dir = from.includes('/') ? from.slice(0, from.lastIndexOf('/')) : '';
+    if (dir !== '') onMove(from, '');
+  }
+
   return (
     <aside className="sidebar">
       <div className="side-head">
@@ -40,12 +97,27 @@ export function Sidebar({
           .md
         </button>
         <span className="grow" />
-        <button className="icon-btn" onClick={onCreate} title="Новая заметка">
+        <button
+          className="icon-btn"
+          onClick={() => onCreateFolder(activeDir)}
+          title={activeDir ? `Новая папка в «${activeDir}»` : 'Новая папка в корне'}
+        >
+          <FolderPlusIcon />
+        </button>
+        <button
+          className="icon-btn"
+          onClick={() => onCreateNote(activeDir)}
+          title={activeDir ? `Новая заметка в «${activeDir}»` : 'Новая заметка в корне'}
+        >
           <PlusIcon />
         </button>
       </div>
 
-      <div className="tree">
+      <div
+        className="tree"
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={handleRootDrop}
+      >
         {loading ? (
           <div className="tree-state">Загрузка дерева…</div>
         ) : tree.length === 0 ? (
@@ -62,6 +134,12 @@ export function Sidebar({
               activePath={activePath}
               onToggle={onToggle}
               onOpen={onOpen}
+              onMenu={openMenu}
+              onRename={onRename}
+              onDelete={onDelete}
+              onMove={onMove}
+              dropDir={dropDir}
+              setDropDir={setDropDir}
             />
           ))
         )}
@@ -71,6 +149,53 @@ export function Sidebar({
         <span className="state-dot ok" />
         <span>git · markdown</span>
       </div>
+
+      {menu && (
+        <div
+          className="context-menu"
+          style={{ left: menu.x, top: menu.y }}
+          onMouseDown={(event) => event.stopPropagation()}
+        >
+          {menu.node.type === 'dir' && (
+            <>
+              <button
+                onClick={() => {
+                  onCreateNote(menu.node.path);
+                  setMenu(null);
+                }}
+              >
+                <PlusIcon /> Новая заметка здесь
+              </button>
+              <button
+                onClick={() => {
+                  onCreateFolder(menu.node.path);
+                  setMenu(null);
+                }}
+              >
+                <FolderPlusIcon /> Новая папка здесь
+              </button>
+              <div className="context-sep" />
+            </>
+          )}
+          <button
+            onClick={() => {
+              onRename(menu.node.path);
+              setMenu(null);
+            }}
+          >
+            <PencilIcon /> Переименовать <kbd>F2</kbd>
+          </button>
+          <button
+            className="danger"
+            onClick={() => {
+              onDelete(menu.node.path);
+              setMenu(null);
+            }}
+          >
+            <TrashIcon /> Удалить
+          </button>
+        </div>
+      )}
     </aside>
   );
 }
@@ -82,18 +207,76 @@ type ItemProps = {
   activePath: string | null;
   onToggle: (path: string) => void;
   onOpen: (path: string) => void;
+  onMenu: (event: MouseEvent, node: TreeNode) => void;
+  onRename: (path: string) => void;
+  onDelete: (path: string) => void;
+  onMove: (from: string, toDir: string) => void;
+  dropDir: string | null;
+  setDropDir: (path: string | null) => void;
 };
 
-function TreeItem({ node, depth, openDirs, activePath, onToggle, onOpen }: ItemProps) {
+function TreeItem({
+  node,
+  depth,
+  openDirs,
+  activePath,
+  onToggle,
+  onOpen,
+  onMenu,
+  onRename,
+  onDelete,
+  onMove,
+  dropDir,
+  setDropDir,
+}: ItemProps) {
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'F2') {
+      event.preventDefault();
+      onRename(node.path);
+    }
+  };
+
+  const dragProps = {
+    draggable: true,
+    onDragStart: (event: DragEvent<HTMLElement>) => {
+      event.dataTransfer.setData('text/plain', node.path);
+      event.dataTransfer.effectAllowed = 'move';
+    },
+    onContextMenu: (event: MouseEvent) => onMenu(event, node),
+  };
+
   if (node.type === 'dir') {
     const open = openDirs.has(node.path);
+    const isDropTarget = dropDir === node.path;
+
     return (
       <div className="tree-group">
         <button
-          className="tree-row dir"
+          className={`tree-row dir${isDropTarget ? ' drop-target' : ''}`}
           style={{ paddingLeft: 6 + depth * 14 }}
           onClick={() => onToggle(node.path)}
           aria-expanded={open}
+          title={node.path}
+          onKeyDown={onKeyDown}
+          {...dragProps}
+          onDragOver={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            event.dataTransfer.dropEffect = 'move';
+            setDropDir(node.path);
+          }}
+          onDragLeave={() => setDropDir(null)}
+          onDrop={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const from = event.dataTransfer.getData('text/plain');
+            setDropDir(null);
+            if (!from || from === node.path) return;
+            if (node.path.startsWith(`${from}/`)) return;
+            const currentDir = from.includes('/') ? from.slice(0, from.lastIndexOf('/')) : '';
+            if (currentDir === node.path) return;
+            onMove(from, node.path);
+          }}
         >
           <span className={open ? 'twisty open' : 'twisty'}>
             <ChevronIcon />
@@ -111,6 +294,12 @@ function TreeItem({ node, depth, openDirs, activePath, onToggle, onOpen }: ItemP
               activePath={activePath}
               onToggle={onToggle}
               onOpen={onOpen}
+              onMenu={onMenu}
+              onRename={onRename}
+              onDelete={onDelete}
+              onMove={onMove}
+              dropDir={dropDir}
+              setDropDir={setDropDir}
             />
           ))}
       </div>
@@ -124,9 +313,11 @@ function TreeItem({ node, depth, openDirs, activePath, onToggle, onOpen }: ItemP
       style={{ paddingLeft: 6 + depth * 14 + 18 }}
       onClick={() => onOpen(node.path)}
       title={node.path}
+      onKeyDown={onKeyDown}
+      {...dragProps}
     >
       <FileIcon className="row-icon" />
-      <span className="row-name">{node.title || node.name}</span>
+      <span className="row-name">{node.name}</span>
       {node.type === 'file' && <span className="row-ext">файл</span>}
     </button>
   );

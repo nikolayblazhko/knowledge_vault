@@ -10,6 +10,7 @@ import { fileAtCommit, logRepo } from '../git.js';
 import { indexNote, noteByPath, writeNote } from '../indexer.js';
 import { readFileInside, resolveInside } from '../files.js';
 import { vaultDir } from '../storage.js';
+import { normalizeStructurePath } from '../structure.js';
 
 const saveSchema = z.object({
   path: z.string().trim().min(1).max(1000),
@@ -20,6 +21,7 @@ const saveSchema = z.object({
 const createSchema = z.object({
   title: z.string().trim().min(1, 'Укажите название').max(120),
   path: z.string().trim().min(1).max(1000).optional(),
+  dir: z.string().trim().max(1000).optional(),
 });
 
 const restoreSchema = z.object({
@@ -157,7 +159,18 @@ export default async function noteRoutes(app: FastifyInstance): Promise<void> {
     const dir = vaultDir(vaultId);
 
     return withVaultLock(vaultId, async () => {
+      const targetDir = body.dir ? normalizeStructurePath(body.dir) : '';
+      if (targetDir) {
+        const absoluteDir = resolveInside(dir, targetDir);
+        const isDir = await fs
+          .stat(absoluteDir)
+          .then((stat) => stat.isDirectory())
+          .catch(() => false);
+        if (!isDir) throw new HttpError(404, 'Папка не найдена', 'parent_missing');
+      }
+
       let notePath = body.path?.trim() || slugToPath(body.title);
+      if (targetDir) notePath = `${targetDir}/${notePath}`;
       if (!/\.md$/i.test(notePath)) notePath = `${notePath}.md`;
 
       let counter = 2;

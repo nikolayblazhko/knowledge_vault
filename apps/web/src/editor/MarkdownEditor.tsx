@@ -69,7 +69,7 @@ const editorTheme = EditorView.theme(
     },
     '.cm-widgetBuffer': { display: 'none' },
     '.cm-tooltip-autocomplete': {
-      background: 'var(--panel)',
+      background: 'var(--bg-elev)',
       border: '1px solid var(--border)',
       borderRadius: '6px',
       overflow: 'hidden',

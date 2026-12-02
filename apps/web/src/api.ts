@@ -159,10 +159,41 @@ export const api = {
       body: JSON.stringify({ path, body, etag }),
     }),
 
-  createNote: (vaultId: string, title: string) =>
+  createNote: (vaultId: string, title: string, dir?: string) =>
     request<CreateNoteResult>(`/vaults/${vaultId}/note`, {
       method: 'POST',
-      body: JSON.stringify({ title }),
+      body: JSON.stringify(dir ? { title, dir } : { title }),
+    }),
+
+  createFolder: (vaultId: string, path: string) =>
+    request<{ path: string; commit: Commit; syncState: string }>(
+      `/vaults/${vaultId}/folder`,
+      { method: 'POST', body: JSON.stringify({ path }) },
+    ),
+
+  movePath: (vaultId: string, from: string, to: string) =>
+    request<{
+      from: string;
+      to: string;
+      type: 'file' | 'dir';
+      moved: number;
+      linksUpdated: number;
+      commit: Commit;
+      syncState: string;
+    }>(`/vaults/${vaultId}/path`, {
+      method: 'PATCH',
+      body: JSON.stringify({ from, to }),
+    }),
+
+  deletePath: (vaultId: string, path: string) =>
+    request<{
+      path: string;
+      type: 'file' | 'dir';
+      files: number;
+      commit: Commit;
+      syncState: string;
+    }>(`/vaults/${vaultId}/path?path=${encodeURIComponent(path)}`, {
+      method: 'DELETE',
     }),
 
   commits: (vaultId: string, limit = 50) =>

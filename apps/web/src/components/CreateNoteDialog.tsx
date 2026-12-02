@@ -5,9 +5,11 @@ import { IconSpinner, XIcon } from '../icons';
 type Props = {
   onClose: () => void;
   onCreate: (title: string) => Promise<void>;
+  kind?: 'note' | 'folder';
+  dir?: string;
 };
 
-export function CreateNoteDialog({ onClose, onCreate }: Props) {
+export function CreateNoteDialog({ onClose, onCreate, kind = 'note', dir }: Props) {
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,11 +37,25 @@ export function CreateNoteDialog({ onClose, onCreate }: Props) {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="modal narrow" role="dialog" aria-modal="true" aria-label="Новая заметка">
+      <div
+        className="modal narrow"
+        role="dialog"
+        aria-modal="true"
+        aria-label={kind === 'folder' ? 'Новая папка' : 'Новая заметка'}
+      >
         <div className="modal-head">
           <div>
-            <h2>Новая заметка</h2>
-            <p>Файл появится в корне репозитория и сразу уйдёт в коммит</p>
+            <h2>{kind === 'folder' ? 'Новая папка' : 'Новая заметка'}</h2>
+            <p>
+              {kind === 'folder'
+                ? dir
+                  ? `Папка появится внутри «${dir}»`
+                  : 'Папка появится в корне репозитория'
+                : dir
+                  ? `Файл появится внутри «${dir}»`
+                  : 'Файл появится в корне репозитория'}{' '}
+              и сразу уйдёт в коммит
+            </p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Закрыть">
             <XIcon />
@@ -52,7 +68,7 @@ export function CreateNoteDialog({ onClose, onCreate }: Props) {
             <input
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder="Например, Заметки со встречи"
+              placeholder={kind === 'folder' ? 'Например, Проекты' : 'Например, Заметки со встречи'}
               maxLength={120}
               autoFocus
               required
@@ -63,7 +79,7 @@ export function CreateNoteDialog({ onClose, onCreate }: Props) {
 
           <button className="btn primary block" disabled={busy || !title.trim()}>
             {busy && <IconSpinner className="spin" />}
-            {busy ? 'Создаю…' : 'Создать заметку'}
+            {busy ? 'Создаю…' : kind === 'folder' ? 'Создать папку' : 'Создать заметку'}
           </button>
         </form>
       </div>

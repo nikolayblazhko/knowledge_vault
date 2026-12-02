@@ -211,7 +211,7 @@
 .cm-props-widget {
   border: 1px solid var(--border-soft);
   border-radius: 8px;
-  background: var(--panel-2);
+  background: var(--bg-panel);
   padding: 10px 12px;
   cursor: text;
 }
@@ -278,7 +278,7 @@
 }
 
 .cm-table-widget th {
-  background: var(--panel-3);
+  background: var(--bg-elev);
   color: var(--muted);
   font-weight: 600;
 }

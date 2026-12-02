@@ -24,6 +24,8 @@ import {
 import { initials, pluralNotes, relativeFilePath } from '../utils';
 import { ConnectDialog } from './ConnectDialog';
 import { CreateNoteDialog } from './CreateNoteDialog';
+import { RenameDialog } from './RenameDialog';
+import { ConfirmDialog } from './ConfirmDialog';
 import { HistoryPanel } from './HistoryPanel';
 import { NoteView } from './NoteView';
 import { Onboarding } from './Onboarding';
@@ -43,6 +45,35 @@ const SYNC_LABELS: Record<string, string> = {
 };
 
 type Busy = 'note' | 'save' | 'sync' | null;
+
+type CreateDialog = { kind: 'note' | 'folder'; dir: string };
+
+function dirOf(path: string): string {
+  const index = path.lastIndexOf('/');
+  return index >= 0 ? path.slice(0, index) : '';
+}
+
+function baseOf(path: string): string {
+  const index = path.lastIndexOf('/');
+  return index >= 0 ? path.slice(index + 1) : path;
+}
+
+function relocatePath(path: string, from: string, to: string): string {
+  if (path === from) return to;
+  if (path.startsWith(`${from}/`)) return `${to}${path.slice(from.length)}`;
+  return path;
+}
+
+function findTreeNode(nodes: TreeNode[], path: string): TreeNode | null {
+  for (const node of nodes) {
+    if (node.path === path) return node;
+    if (node.children) {
+      const found = findTreeNode(node.children, path);
+      if (found) return found;
+    }
+  }
+  return null;
+}
 
 export function Workspace({
   session,
@@ -79,7 +110,9 @@ export function Workspace({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyPath, setHistoryPath] = useState<string | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createDialog, setCreateDialog] = useState<CreateDialog | null>(null);
+  const [renameTarget, setRenameTarget] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -97,12 +130,13 @@ export function Workspace({
       setDirty(false);
       setConflict(null);
       setActivePath(notePath);
+      const tabTitle = baseOf(notePath).replace(/\.md$/i, '');
       setTabs((previous) =>
         previous.some((tab) => tab.path === notePath)
           ? previous.map((tab) =>
-              tab.path === notePath ? { ...tab, title: response.note.title, dirty: false } : tab,
+              tab.path === notePath ? { ...tab, title: tabTitle, dirty: false } : tab,
             )
-          : [...previous, { path: notePath, title: response.note.title }],
+          : [...previous, { path: notePath, title: tabTitle }],
       );
       localStorage.setItem(lastNoteKey(vaultId), notePath);
       setError(null);
@@ -364,16 +398,181 @@ export function Workspace({
     }
   }, [currentId, busy, activePath, refreshTree, loadNote]);
 
-  const createNote = useCallback(
-    async (title: string) => {
-      if (!currentId) throw new Error('Vault не выбран');
-      const result = await api.createNote(currentId, title);
+  const activeDir = activePath ? dirOf(activePath) : '';
+
+  const createEntry = useCallback(
+    async (name: string) => {
+      if (!currentId || !createDialog) throw new Error('Vault не выбран');
+      const { kind, dir } = createDialog;
+
+      if (kind === 'note') {
+        const result = await api.createNote(currentId, name, dir || undefined);
+        setVaults((previous) =>
+          previous.map((vault) =>
+            vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
+          ),
+        );
+        await refreshTree(currentId);
+        await loadNote(currentId, result.note.path);
+        setToast('Заметка создана и закоммичена');
+        return;
+      }
+
+      const path = dir ? `${dir}/${name}` : name;
+      const result = await api.createFolder(currentId, path);
+      setVaults((previous) =>
+        previous.map((vault) =>
+          vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
+        ),
+      );
       await refreshTree(currentId);
-      await loadNote(currentId, result.note.path);
-      setToast('Заметка создана и закоммичена');
+      setToast(`Папка «${path}» создана · коммит ${result.commit.short}`);
     },
-    [currentId, refreshTree, loadNote],
+    [currentId, createDialog, refreshTree, loadNote],
   );
+
+  const relocateOpenNote = useCallback(
+    async (from: string, to: string, isDir: boolean, title?: string) => {
+      if (!currentId) return;
+
+      setTabs((previous) =>
+        previous.map((tab) => {
+          const nextPath = relocatePath(tab.path, from, to);
+          if (nextPath === tab.path) return tab;
+          return {
+            ...tab,
+            path: nextPath,
+            title: isDir ? tab.title : (title ?? baseOf(nextPath).replace(/\.md$/i, '')),
+          };
+        }),
+      );
+      setOpenDirs((previous) => {
+        const next = new Set<string>();
+        for (const dir of previous) next.add(relocatePath(dir, from, to));
+        return next;
+      });
+
+      if (activePath) {
+        const nextActive = relocatePath(activePath, from, to);
+        if (nextActive !== activePath) {
+          await loadNote(currentId, nextActive);
+        }
+      }
+    },
+    [currentId, activePath, loadNote],
+  );
+
+  const renameEntry = useCallback(
+    async (name: string) => {
+      if (!currentId || !renameTarget) return;
+      if (dirty && (activePath === renameTarget || activePath?.startsWith(`${renameTarget}/`))) {
+        throw new Error('Сначала сохраните изменения в открытой заметке');
+      }
+
+      const node = findTreeNode(tree, renameTarget);
+      const isDir = node?.type === 'dir';
+      const dir = dirOf(renameTarget);
+      let nextName = name.trim();
+      if (!isDir && /\.md$/i.test(renameTarget) && !/\.md$/i.test(nextName)) {
+        nextName = `${nextName}.md`;
+      }
+      const to = dir ? `${dir}/${nextName}` : nextName;
+      if (to === renameTarget) return;
+
+      const result = await api.movePath(currentId, renameTarget, to);
+      const nextTree = await refreshTree(currentId);
+      await relocateOpenNote(renameTarget, to, Boolean(isDir), nextName.replace(/\.md$/i, ''));
+      setVaults((previous) =>
+        previous.map((vault) =>
+          vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
+        ),
+      );
+      if (activePath && !findTreeNode(nextTree, relocatePath(activePath, renameTarget, to))) {
+        // The active note moved out of the tree; open the first available note.
+        const nextPath = firstNotePath(nextTree);
+        if (nextPath) await loadNote(currentId, nextPath);
+      }
+      setToast(
+        result.linksUpdated > 0
+          ? `Переименовано · обновлено ссылок: ${result.linksUpdated}`
+          : 'Переименовано и закоммичено',
+      );
+    },
+    [currentId, renameTarget, dirty, activePath, tree, refreshTree, relocateOpenNote, loadNote],
+  );
+
+  const moveEntry = useCallback(
+    async (from: string, toDir: string) => {
+      if (!currentId) return;
+      if (dirty && (activePath === from || activePath?.startsWith(`${from}/`))) {
+        setError('Сначала сохраните изменения в открытой заметке');
+        return;
+      }
+
+      const currentDir = dirOf(from);
+      const to = toDir ? `${toDir}/${baseOf(from)}` : baseOf(from);
+      if (to === from || currentDir === toDir) return;
+
+      const node = findTreeNode(tree, from);
+      const isDir = node?.type === 'dir';
+      try {
+        const result = await api.movePath(currentId, from, to);
+        await refreshTree(currentId);
+        await relocateOpenNote(from, to, Boolean(isDir));
+        setVaults((previous) =>
+          previous.map((vault) =>
+            vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
+          ),
+        );
+        setToast(
+          result.linksUpdated > 0
+            ? `Перемещено · обновлено ссылок: ${result.linksUpdated}`
+            : 'Перемещено и закоммичено',
+        );
+      } catch (err) {
+        setError(describeError(err));
+      }
+    },
+    [currentId, dirty, activePath, tree, refreshTree, relocateOpenNote],
+  );
+
+  const removeEntry = useCallback(async () => {
+    if (!currentId || !deleteTarget) return;
+    if (dirty && (activePath === deleteTarget || activePath?.startsWith(`${deleteTarget}/`))) {
+      throw new Error('Сначала сохраните изменения в открытой заметке');
+    }
+
+    const result = await api.deletePath(currentId, deleteTarget);
+    const nextTree = await refreshTree(currentId);
+
+    setTabs((previous) =>
+      previous.filter(
+        (tab) => tab.path !== deleteTarget && !tab.path.startsWith(`${deleteTarget}/`),
+      ),
+    );
+
+    if (activePath === deleteTarget || activePath?.startsWith(`${deleteTarget}/`)) {
+      const nextPath = firstNotePath(nextTree);
+      if (nextPath) {
+        await loadNote(currentId, nextPath);
+      } else {
+        setNote(null);
+        setDraft('');
+        setActivePath(null);
+      }
+    }
+
+    setVaults((previous) =>
+      previous.map((vault) =>
+        vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
+      ),
+    );
+    setToast(
+      result.type === 'dir'
+        ? `Папка удалена · файлов: ${result.files}`
+        : 'Заметка удалена и закоммичена',
+    );
+  }, [currentId, deleteTarget, dirty, activePath, refreshTree, loadNote]);
 
   const attachFile = useCallback(
     async (file: File) => {
@@ -504,7 +703,9 @@ export function Workspace({
         setSearchOpen(false);
         setHistoryOpen(false);
         setConnectOpen(false);
-        setCreateOpen(false);
+        setCreateDialog(null);
+        setRenameTarget(null);
+        setDeleteTarget(null);
         setMenuOpen(false);
       }
     };
@@ -682,9 +883,14 @@ export function Workspace({
           notesCount={activeVault.notesCount}
           notesOnly={notesOnly}
           onToggleNotesOnly={() => setNotesOnly((value) => !value)}
+          activeDir={activeDir}
           onToggle={toggleDir}
           onOpen={openNote}
-          onCreate={() => setCreateOpen(true)}
+          onCreateNote={(dir) => setCreateDialog({ kind: 'note', dir })}
+          onCreateFolder={(dir) => setCreateDialog({ kind: 'folder', dir })}
+          onRename={(path) => setRenameTarget(path)}
+          onDelete={(path) => setDeleteTarget(path)}
+          onMove={(from, toDir) => void moveEntry(from, toDir)}
         />
 
         <main className="workspace">
@@ -745,7 +951,7 @@ export function Workspace({
               setHistoryPath(activePath);
               setHistoryOpen(true);
             }}
-            onCreate={() => setCreateOpen(true)}
+            onCreate={() => setCreateDialog({ kind: 'note', dir: activeDir })}
             onAttach={attachFile}
             wikiTargets={wikiTargets}
           />
@@ -816,8 +1022,36 @@ export function Workspace({
           onConnected={handleConnected}
         />
       )}
-      {createOpen && (
-        <CreateNoteDialog onClose={() => setCreateOpen(false)} onCreate={createNote} />
+      {createDialog && (
+        <CreateNoteDialog
+          kind={createDialog.kind}
+          dir={createDialog.dir}
+          onClose={() => setCreateDialog(null)}
+          onCreate={createEntry}
+        />
+      )}
+      {renameTarget && (
+        <RenameDialog
+          initial={baseOf(renameTarget).replace(/\.md$/i, '')}
+          dir={dirOf(renameTarget)}
+          isMarkdown={/\.md$/i.test(renameTarget)}
+          onClose={() => setRenameTarget(null)}
+          onRename={renameEntry}
+        />
+      )}
+      {deleteTarget && (
+        <ConfirmDialog
+          title={findTreeNode(tree, deleteTarget)?.type === 'dir' ? 'Удалить папку?' : 'Удалить заметку?'}
+          message={
+            findTreeNode(tree, deleteTarget)?.type === 'dir'
+              ? `Папка «${deleteTarget}» и всё её содержимое будут удалены. Файлы останутся в истории git.`
+              : `Файл «${deleteTarget}» будет удалён. Вернуть его можно через историю git.`
+          }
+          confirmLabel="Удалить"
+          danger
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={removeEntry}
+        />
       )}
       {toast && <div className="toast">{toast}</div>}
     </div>
