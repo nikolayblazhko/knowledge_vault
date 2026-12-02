@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { api, ApiError, describeError } from '../api';
 import {
   AlertIcon,
@@ -7,6 +16,7 @@ import {
   HistoryIcon,
   IconSpinner,
   LogOutIcon,
+  MenuIcon,
   PanelIcon,
   PlusIcon,
   RefreshIcon,
@@ -142,6 +152,13 @@ export function Workspace({
   const [tabMenu, setTabMenu] = useState<{ path: string; x: number; y: number } | null>(null);
   const [revealedPath, setRevealedPath] = useState<string | null>(null);
   const [jumpLine, setJumpLine] = useState<number | null>(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(() =>
+    Math.min(420, Math.max(200, Number(localStorage.getItem('vault.sidebarWidth')) || 264)),
+  );
+  const [panelWidth, setPanelWidth] = useState(() =>
+    Math.min(520, Math.max(240, Number(localStorage.getItem('vault.panelWidth')) || 300)),
+  );
   const revealTimerRef = useRef<number | null>(null);
   const [revertOpen, setRevertOpen] = useState(false);
   const [conflict, setConflict] = useState<Note | null>(null);
@@ -160,9 +177,11 @@ export function Workspace({
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [vaultSettingsOpen, setVaultSettingsOpen] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(
-    () => localStorage.getItem('vault.panelOpen') !== '0',
-  );
+  const [panelOpen, setPanelOpen] = useState(() => {
+    const stored = localStorage.getItem('vault.panelOpen');
+    if (stored === null) return window.innerWidth > 900;
+    return stored === '1';
+  });
   const [userSettings, setUserSettings] = useState<UserSettings | null>(null);
   const [displayName, setDisplayName] = useState(session.user.name);
 
@@ -190,6 +209,16 @@ export function Workspace({
   useEffect(() => {
     localStorage.setItem('vault.panelOpen', panelOpen ? '1' : '0');
   }, [panelOpen]);
+
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 700px)');
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setPanelOpen(false);
+    };
+    if (query.matches) setPanelOpen(false);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     if (!userSettings) return;
@@ -386,6 +415,48 @@ export function Workspace({
   }, [notesOnly]);
 
   useEffect(() => {
+    localStorage.setItem('vault.sidebarWidth', String(sidebarWidth));
+  }, [sidebarWidth]);
+
+  useEffect(() => {
+    localStorage.setItem('vault.panelWidth', String(panelWidth));
+  }, [panelWidth]);
+
+  const startResize = useCallback(
+    (kind: 'sidebar' | 'panel') => (event: ReactPointerEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      const startX = event.clientX;
+      const startWidth = kind === 'sidebar' ? sidebarWidth : panelWidth;
+      const min = kind === 'sidebar' ? 200 : 240;
+      const max = Math.min(
+        kind === 'sidebar' ? 420 : 520,
+        window.innerWidth * (kind === 'sidebar' ? 0.4 : 0.5),
+      );
+
+      const onMove = (moveEvent: PointerEvent) => {
+        const delta = moveEvent.clientX - startX;
+        const next = kind === 'sidebar' ? startWidth + delta : startWidth - delta;
+        const clamped = Math.max(min, Math.min(max, next));
+        if (kind === 'sidebar') setSidebarWidth(clamped);
+        else setPanelWidth(clamped);
+      };
+
+      const onUp = () => {
+        document.body.classList.remove('resizing');
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+      };
+
+      document.body.classList.add('resizing');
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp, { once: true });
+      window.addEventListener('pointercancel', onUp, { once: true });
+    },
+    [sidebarWidth, panelWidth],
+  );
+
+  useEffect(() => {
     if (!currentId || tabsVaultRef.current !== currentId) return;
     writeTabs(currentId, tabs.map((tab) => tab.path), activePath);
   }, [currentId, tabs, activePath]);
@@ -471,6 +542,14 @@ export function Workspace({
   const openNote = useCallback(
     (notePath: string, line?: number) => {
       if (!currentId) return;
+      if (!/\.md$/i.test(notePath)) {
+        window.open(
+          `/api/vaults/${currentId}/raw?path=${encodeURIComponent(notePath)}`,
+          '_blank',
+          'noopener',
+        );
+        return;
+      }
       if (dirty && note && notePath !== note.path) {
         flushDraft();
       }
@@ -1094,12 +1173,29 @@ export function Workspace({
   const syncLabel = SYNC_LABELS[syncState] ?? 'Синхронизировано';
 
   return (
-    <div className="app">
+    <div
+      className={mobileNavOpen ? 'app mobile-nav-open' : 'app'}
+      style={
+        {
+          '--sidebar-width': `${sidebarWidth}px`,
+          '--panel-width': `${panelWidth}px`,
+        } as CSSProperties
+      }
+    >
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark">V</span>
           <span className="brand-name">Vault</span>
         </div>
+
+        <button
+          className="icon-btn mobile-nav-toggle"
+          onClick={() => setMobileNavOpen((value) => !value)}
+          aria-label="Файлы"
+          aria-expanded={mobileNavOpen}
+        >
+          <MenuIcon />
+        </button>
 
         <div className="vault-switcher">
           <select
@@ -1218,6 +1314,10 @@ export function Workspace({
         </div>
       </header>
 
+      {mobileNavOpen && (
+        <div className="mobile-scrim" onClick={() => setMobileNavOpen(false)} />
+      )}
+
       <div className="shell">
         <nav className="ribbon" aria-label="Быстрые действия">
           <button
@@ -1267,7 +1367,6 @@ export function Workspace({
           onToggleNotesOnly={toggleNotesOnly}
           activeDir={activeDir}
           onToggle={toggleDir}
-          onOpen={openNote}
           onCreateNote={(dir) => setCreateDialog({ kind: 'note', dir })}
           onCreateFolder={(dir) => setCreateDialog({ kind: 'folder', dir })}
           onRename={(path) => setRenameTarget(path)}
@@ -1276,6 +1375,14 @@ export function Workspace({
           vaultName={activeVault.name}
           onVaultSettings={() => setVaultSettingsOpen(true)}
           revealedPath={revealedPath}
+          mobileOpen={mobileNavOpen}
+          onCloseMobile={() => setMobileNavOpen(false)}
+          onResizeStart={startResize('sidebar')}
+          onResizeReset={() => setSidebarWidth(264)}
+          onOpen={(path) => {
+            setMobileNavOpen(false);
+            openNote(path);
+          }}
         />
 
         <main className={panelOpen ? 'workspace has-panel' : 'workspace'}>
@@ -1475,6 +1582,8 @@ export function Workspace({
                 mode={mode}
                 onOpenNote={openNote}
                 onClose={() => setPanelOpen(false)}
+                onResizeStart={startResize('panel')}
+                onResizeReset={() => setPanelWidth(300)}
               />
             )}
           </div>

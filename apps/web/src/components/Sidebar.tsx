@@ -1,4 +1,11 @@
-import { useEffect, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import {
+  useEffect,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import type { TreeNode } from '../types';
 import {
   ChevronIcon,
@@ -9,6 +16,7 @@ import {
   PencilIcon,
   PlusIcon,
   TrashIcon,
+  XIcon,
 } from '../icons';
 
 type Props = {
@@ -30,6 +38,10 @@ type Props = {
   vaultName: string;
   onVaultSettings: () => void;
   revealedPath: string | null;
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+  onResizeStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onResizeReset: () => void;
 };
 
 type MenuState = { node: TreeNode; x: number; y: number } | null;
@@ -53,6 +65,10 @@ export function Sidebar({
   vaultName,
   onVaultSettings,
   revealedPath,
+  mobileOpen,
+  onCloseMobile,
+  onResizeStart,
+  onResizeReset,
 }: Props) {
   const [menu, setMenu] = useState<MenuState>(null);
   const [dropDir, setDropDir] = useState<string | null>(null);
@@ -99,7 +115,7 @@ export function Sidebar({
   }
 
   return (
-    <aside className="sidebar">
+    <aside className={mobileOpen ? 'sidebar mobile-open' : 'sidebar'}>
       <div className="side-head">
         <span className="side-title">Файлы</span>
         <span className="side-count">{notesCount}</span>
@@ -112,6 +128,13 @@ export function Sidebar({
           .md
         </button>
         <span className="grow" />
+        <button
+          className="icon-btn mobile-side-close"
+          onClick={onCloseMobile}
+          aria-label="Закрыть файлы"
+        >
+          <XIcon />
+        </button>
         <button
           className="icon-btn"
           onClick={() => onCreateFolder(activeDir)}
@@ -171,6 +194,13 @@ export function Sidebar({
         <span className="state-dot ok" />
         <span>git · markdown</span>
       </div>
+
+      <div
+        className="resize-handle sidebar-resize"
+        onPointerDown={onResizeStart}
+        onDoubleClick={onResizeReset}
+        title="Потяните, чтобы изменить ширину. Двойной клик — сброс"
+      />
 
       {menu && (
         <div

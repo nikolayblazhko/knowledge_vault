@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { api, describeError } from '../api';
 import type { Note, NoteLinks } from '../types';
 import { BookIcon, LinkIcon, XIcon } from '../icons';
@@ -11,6 +11,8 @@ type Props = {
   mode: 'reading' | 'live' | 'source';
   onOpenNote: (path: string, line?: number) => void;
   onClose: () => void;
+  onResizeStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onResizeReset: () => void;
 };
 
 type Heading = { level: number; text: string; index: number };
@@ -75,6 +77,8 @@ export function ContextPanel({
   mode,
   onOpenNote,
   onClose,
+  onResizeStart,
+  onResizeReset,
 }: Props) {
   const [tab, setTab] = useState<'links' | 'outline'>('outline');
   const [activeHeading, setActiveHeading] = useState(0);
@@ -150,6 +154,12 @@ export function ContextPanel({
 
   return (
     <aside className="context-panel" aria-label="Контекст заметки">
+      <div
+        className="resize-handle panel-resize"
+        onPointerDown={onResizeStart}
+        onDoubleClick={onResizeReset}
+        title="Потяните, чтобы изменить ширину. Двойной клик — сброс"
+      />
       <div className="context-head">
         <span>Контекст</span>
         <button className="icon-btn" onClick={onClose} title="Скрыть панель" aria-label="Скрыть панель">
