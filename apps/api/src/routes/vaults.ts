@@ -29,6 +29,7 @@ import {
 import { indexVault, titlesForVault } from '../indexer.js';
 import { mimeFor, readTree, resolveInside } from '../files.js';
 import { tokenUsername, vaultDir } from '../storage.js';
+import { withVaultLock } from '../locks.js';
 import {
   generateSshIdentity,
   keysPageUrl,
@@ -404,39 +405,36 @@ export default async function vaultRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const dir = vaultDir(vaultId);
-    let pull: { ok: boolean; conflict: boolean; message?: string } | null = null;
-
     const privateKey = decryptSecret(access.sshPrivateEnc);
-    const key = privateKey ? await materializeSshKey(vaultId, privateKey) : null;
 
-    try {
-      if (access.repoUrl) {
-        const token = decryptSecret(access.tokenEnc);
-        pull = await pullRepo(
-          dir,
-          token,
-          tokenUsername(access.provider),
-          key?.path,
-        );
+    return withVaultLock(vaultId, async () => {
+      let pull: { ok: boolean; conflict: boolean; message?: string } | null = null;
+      const key = privateKey ? await materializeSshKey(vaultId, privateKey) : null;
+
+      try {
+        if (access.repoUrl) {
+          const token = decryptSecret(access.tokenEnc);
+          pull = await pullRepo(dir, token, tokenUsername(access.provider), key?.path);
+        }
+
+        const counts = await indexVault(vaultId, dir);
+        const syncState = pull && !pull.ok ? (pull.conflict ? 'conflict' : 'error') : 'ok';
+        await query('update vaults set sync_state = $2, last_synced_at = now() where id = $1', [
+          vaultId,
+          syncState,
+        ]);
+        await logAudit(request, user.id, 'vault.sync', 'vault', { syncState }, access.workspaceId);
+
+        return {
+          pull,
+          notes: counts.notes,
+          files: counts.files,
+          vault: await vaultView(vaultId),
+        };
+      } finally {
+        if (key) await key.cleanup();
       }
-
-      const counts = await indexVault(vaultId, dir);
-      const syncState = pull && !pull.ok ? (pull.conflict ? 'conflict' : 'error') : 'ok';
-      await query('update vaults set sync_state = $2, last_synced_at = now() where id = $1', [
-        vaultId,
-        syncState,
-      ]);
-      await logAudit(request, user.id, 'vault.sync', 'vault', { syncState }, access.workspaceId);
-
-      return {
-        pull,
-        notes: counts.notes,
-        files: counts.files,
-        vault: await vaultView(vaultId),
-      };
-    } finally {
-      if (key) await key.cleanup();
-    }
+    });
   });
 
   app.get('/vaults/:vaultId/tree', async (request) => {

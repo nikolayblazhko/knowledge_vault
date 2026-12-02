@@ -5,6 +5,7 @@ import path from 'node:path';
 import { logAudit, requireUser, requireVaultAccess } from '../auth.js';
 import { HttpError } from '../http.js';
 import { publishCommit } from '../publish.js';
+import { withVaultLock } from '../locks.js';
 import { resolveInside } from '../files.js';
 import { vaultDir } from '../storage.js';
 
@@ -56,34 +57,36 @@ export default async function attachmentRoutes(app: FastifyInstance): Promise<vo
     const dir = vaultDir(vaultId);
     const absolute = resolveInside(dir, relativePath);
 
-    await fs.mkdir(path.dirname(absolute), { recursive: true });
-    await fs.writeFile(absolute, buffer);
+    return withVaultLock(vaultId, async () => {
+      await fs.mkdir(path.dirname(absolute), { recursive: true });
+      await fs.writeFile(absolute, buffer);
 
-    const { commit, push, syncState } = await publishCommit({
-      vaultId,
-      dir,
-      access,
-      message: `attach: ${relativePath}`,
-      author: { name: user.name, email: user.email },
-    });
+      const { commit, push, syncState } = await publishCommit({
+        vaultId,
+        dir,
+        access,
+        message: `attach: ${relativePath}`,
+        author: { name: user.name, email: user.email },
+      });
 
-    await logAudit(
-      request,
-      user.id,
-      'attachment.upload',
-      'attachment',
-      { path: relativePath, size: buffer.length, commit: commit.short },
-      access.workspaceId,
-    );
+      await logAudit(
+        request,
+        user.id,
+        'attachment.upload',
+        'attachment',
+        { path: relativePath, size: buffer.length, commit: commit.short },
+        access.workspaceId,
+      );
 
-    return reply.status(201).send({
-      path: relativePath,
-      name: safeName,
-      size: buffer.length,
-      mime: mimetype,
-      commit,
-      push,
-      syncState,
+      return reply.status(201).send({
+        path: relativePath,
+        name: safeName,
+        size: buffer.length,
+        mime: mimetype,
+        commit,
+        push,
+        syncState,
+      });
     });
   });
 }

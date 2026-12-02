@@ -31,4 +31,5 @@ export const env = {
   gitBinary: process.env.GIT_BINARY ?? 'git',
   sessionTtlDays: Number(process.env.SESSION_TTL_DAYS ?? 30),
   maxRepoSizeMb: Number(process.env.MAX_REPO_SIZE_MB ?? 4096),
+  vaultLockTimeoutMs: Number(process.env.VAULT_LOCK_TIMEOUT_MS ?? 15_000),
 };

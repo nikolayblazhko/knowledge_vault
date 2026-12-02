@@ -5,6 +5,7 @@ import { query } from '../db.js';
 import { HttpError, parseInput } from '../http.js';
 import { logAudit, requireUser, requireVaultAccess, type SessionUser, type VaultAccess } from '../auth.js';
 import { publishCommit } from '../publish.js';
+import { withVaultLock } from '../locks.js';
 import { fileAtCommit, logRepo } from '../git.js';
 import { indexNote, noteByPath, writeNote } from '../indexer.js';
 import { readFileInside, resolveInside } from '../files.js';
@@ -25,19 +26,6 @@ const restoreSchema = z.object({
   path: z.string().trim().min(1).max(1000),
   sha: z.string().trim().regex(/^[0-9a-f]{7,40}$/i, 'Некорректный хеш коммита'),
 });
-
-const locks = new Map<string, Promise<unknown>>();
-
-async function withVaultLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
-  const previous = locks.get(key) ?? Promise.resolve();
-  const next = previous.catch(() => undefined).then(fn);
-  locks.set(key, next);
-  try {
-    return await next;
-  } finally {
-    if (locks.get(key) === next) locks.delete(key);
-  }
-}
 
 type NoteRow = {
   id: string;
