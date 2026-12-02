@@ -20,6 +20,7 @@ export type UserSettings = {
     contentWidth: number;
     fontFamily: 'sans' | 'serif' | 'mono';
     lineHeight: 'compact' | 'normal' | 'relaxed';
+    theme: 'dark' | 'light' | 'system';
   };
   editor: {
     defaultMode: 'reading' | 'live' | 'source';
@@ -39,6 +40,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
     contentWidth: 820,
     fontFamily: 'sans',
     lineHeight: 'normal',
+    theme: 'dark',
   },
   editor: {
     defaultMode: 'reading',
@@ -77,6 +79,7 @@ const settingsPatchSchema = z.object({
       contentWidth: z.number().int().min(640).max(1100),
       fontFamily: z.enum(['sans', 'serif', 'mono']),
       lineHeight: z.enum(['compact', 'normal', 'relaxed']),
+      theme: z.enum(['dark', 'light', 'system']),
     })
     .partial()
     .optional(),

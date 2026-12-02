@@ -88,6 +88,7 @@ export type UserSettings = {
     contentWidth: number;
     fontFamily: 'sans' | 'serif' | 'mono';
     lineHeight: 'compact' | 'normal' | 'relaxed';
+    theme: 'dark' | 'light' | 'system';
   };
   editor: {
     defaultMode: 'reading' | 'live' | 'source';

@@ -6,7 +6,7 @@
 
 .cm-host .cm-editor {
   background: transparent;
-  color: #cbd4e0;
+  color: var(--text);
   font-size: var(--editor-font-size, 16px);
 }
 
@@ -34,14 +34,14 @@
 }
 
 .cm-host.is-source .cm-editor {
-  color: #b9c4d2;
+  color: var(--text-2);
 }
 
 /* headings */
 .cm-line.cm-h1 {
   padding-top: 8px;
   padding-bottom: 4px;
-  color: #e6ecf4;
+  color: var(--text);
   font-size: 30px;
   font-weight: 650;
   line-height: 1.25;
@@ -51,7 +51,7 @@
 .cm-line.cm-h2 {
   padding-top: 20px;
   padding-bottom: 2px;
-  color: #e1e8f1;
+  color: var(--text);
   font-size: 20px;
   font-weight: 600;
   line-height: 1.35;
@@ -61,7 +61,7 @@
 .cm-line.cm-h3 {
   padding-top: 14px;
   padding-bottom: 2px;
-  color: #dfe7f0;
+  color: var(--text);
   font-size: 16.5px;
   font-weight: 600;
 }
@@ -70,7 +70,7 @@
 .cm-line.cm-h5,
 .cm-line.cm-h6 {
   padding-top: 10px;
-  color: #d8e1ec;
+  color: var(--text-2);
   font-weight: 600;
   font-size: 15px;
 }
@@ -78,54 +78,54 @@
 /* blocks */
 .cm-line.cm-quote {
   padding-left: 14px;
-  border-left: 2px solid #333d49;
-  color: #b9c4d2;
+  border-left: 2px solid var(--border);
+  color: var(--text-2);
 }
 
 .cm-line.cm-code-line {
   padding: 0 14px;
-  background: #12151a;
-  color: #b9c4d2;
+  background: var(--code-bg);
+  color: var(--text-2);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12.75px;
   line-height: 1.7;
 }
 
 .cm-line.cm-fence {
-  color: #4f5a67;
+  color: var(--faint);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11.5px;
 }
 
 .cm-line.cm-table-line {
-  color: #aeb8c6;
+  color: var(--text-2);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12.5px;
 }
 
 /* inline marks */
 .cm-strong {
-  color: #eaf0f7;
+  color: var(--text);
   font-weight: 650;
 }
 
 .cm-em {
-  color: #d5deea;
+  color: var(--text-2);
   font-style: italic;
 }
 
 .cm-inline-code {
   padding: 1px 4px;
-  border: 1px solid #2b323c;
+  border: 1px solid var(--border);
   border-radius: 4px;
-  background: #20262e;
-  color: #d4c5a0;
+  background: var(--bg-elev);
+  color: var(--warn);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;
 }
 
 .cm-strike {
-  color: #7d8894;
+  color: var(--muted);
   text-decoration: line-through;
 }
 
@@ -167,7 +167,7 @@
 }
 
 .cm-callout-note {
-  border-left-color: #2dd4bf;
+  border-left-color: var(--accent);
   background: rgba(45, 212, 191, 0.06);
 }
 

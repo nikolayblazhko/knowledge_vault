@@ -221,6 +221,22 @@ export function Workspace({
     return () => query.removeEventListener('change', onChange);
   }, []);
 
+  const themeSetting = userSettings?.appearance.theme;
+
+  useEffect(() => {
+    if (!themeSetting) return;
+    const media = window.matchMedia('(prefers-color-scheme: light)');
+    const apply = () => {
+      document.documentElement.dataset.theme =
+        themeSetting === 'system' ? (media.matches ? 'light' : 'dark') : themeSetting;
+    };
+
+    apply();
+    if (themeSetting !== 'system') return;
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
+  }, [themeSetting]);
+
   useEffect(() => {
     if (!userSettings) return;
     const root = document.documentElement;

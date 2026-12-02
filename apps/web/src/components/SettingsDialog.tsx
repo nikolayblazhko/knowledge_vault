@@ -224,6 +224,33 @@ export function SettingsDialog({ userName, userEmail, onClose, onPreview, onSave
 
                   <div className="settings-row">
                     <div>
+                      <strong>Тема</strong>
+                      <p className="settings-hint">Тёмная, светлая или как в системе</p>
+                    </div>
+                    <div className="segmented">
+                      <button
+                        className={settings.appearance.theme === 'dark' ? 'active' : ''}
+                        onClick={() => patchAppearance('theme', 'dark')}
+                      >
+                        Тёмная
+                      </button>
+                      <button
+                        className={settings.appearance.theme === 'light' ? 'active' : ''}
+                        onClick={() => patchAppearance('theme', 'light')}
+                      >
+                        Светлая
+                      </button>
+                      <button
+                        className={settings.appearance.theme === 'system' ? 'active' : ''}
+                        onClick={() => patchAppearance('theme', 'system')}
+                      >
+                        Система
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="settings-row">
+                    <div>
                       <strong>Акцентный цвет</strong>
                       <p className="settings-hint">Кнопки, ссылки, выделение</p>
                     </div>
