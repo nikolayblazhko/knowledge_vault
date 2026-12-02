@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, describeError } from '../api';
 import {
   AlertIcon,
@@ -104,7 +104,12 @@ export function Workspace({
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
   const [dragTab, setDragTab] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ path: string; side: 'before' | 'after' } | null>(
+    null,
+  );
   const tabsVaultRef = useRef<string | null>(null);
+  const tabElementsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const flipSnapshotRef = useRef<Map<string, DOMRect> | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   const [mode, setMode] = useState<'reading' | 'live' | 'source'>('reading');
   const [draft, setDraft] = useState('');
@@ -826,17 +831,50 @@ export function Workspace({
     [currentId, flushDraft],
   );
 
-  const reorderTabs = useCallback((from: string, to: string) => {
-    setTabs((previous) => {
-      const fromIndex = previous.findIndex((tab) => tab.path === from);
-      const toIndex = previous.findIndex((tab) => tab.path === to);
-      if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return previous;
-      const next = [...previous];
-      const [moved] = next.splice(fromIndex, 1);
-      next.splice(toIndex, 0, moved);
-      return next;
-    });
-  }, []);
+  const reorderTabs = useCallback(
+    (from: string, to: string, side: 'before' | 'after' = 'before') => {
+      setTabs((previous) => {
+        const fromIndex = previous.findIndex((tab) => tab.path === from);
+        if (fromIndex < 0) return previous;
+        const next = [...previous];
+        const [moved] = next.splice(fromIndex, 1);
+        const targetIndex = next.findIndex((tab) => tab.path === to);
+        if (targetIndex < 0) return previous;
+        next.splice(targetIndex + (side === 'after' ? 1 : 0), 0, moved);
+        return next;
+      });
+    },
+    [],
+  );
+
+  useLayoutEffect(() => {
+    const snapshot = flipSnapshotRef.current;
+    flipSnapshotRef.current = null;
+    if (!snapshot) return;
+
+    for (const [path, element] of tabElementsRef.current) {
+      const before = snapshot.get(path);
+      if (!before) continue;
+      const after = element.getBoundingClientRect();
+      const delta = before.left - after.left;
+      if (Math.abs(delta) < 1) continue;
+
+      element.style.transition = 'none';
+      element.style.transform = `translateX(${delta}px)`;
+      void element.offsetWidth;
+
+      requestAnimationFrame(() => {
+        element.style.transition = 'transform 190ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+        element.style.transform = '';
+        const cleanup = () => {
+          element.style.transition = '';
+          element.style.transform = '';
+          element.removeEventListener('transitionend', cleanup);
+        };
+        element.addEventListener('transitionend', cleanup);
+      });
+    }
+  }, [tabs]);
 
   const closeTab = useCallback(
     (path: string, force = false) => {
@@ -1142,7 +1180,20 @@ export function Workspace({
             {tabs.map((tab) => (
               <div
                 key={tab.path}
-                className={tab.path === activePath ? 'tab active' : 'tab'}
+                ref={(element) => {
+                  if (element) tabElementsRef.current.set(tab.path, element);
+                  else tabElementsRef.current.delete(tab.path);
+                }}
+                className={[
+                  'tab',
+                  tab.path === activePath ? 'active' : '',
+                  dragTab === tab.path ? 'dragging' : '',
+                  dropTarget?.path === tab.path && dragTab !== tab.path
+                    ? `drop-${dropTarget.side}`
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 role="tab"
                 aria-selected={tab.path === activePath}
                 onClick={() => openNote(tab.path)}
@@ -1155,18 +1206,51 @@ export function Workspace({
                 onContextMenu={(event) => event.preventDefault()}
                 draggable
                 onDragStart={(event) => {
+                  const snapshot = new Map<string, DOMRect>();
+                  for (const [path, element] of tabElementsRef.current) {
+                    snapshot.set(path, element.getBoundingClientRect());
+                  }
+                  flipSnapshotRef.current = snapshot;
                   setDragTab(tab.path);
+                  event.dataTransfer.setData('text/plain', tab.path);
                   event.dataTransfer.effectAllowed = 'move';
                 }}
                 onDragOver={(event) => {
-                  if (dragTab) event.preventDefault();
+                  if (!dragTab || dragTab === tab.path) return;
+                  event.preventDefault();
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  const side =
+                    event.clientX < rect.left + rect.width / 2 ? 'before' : 'after';
+                  setDropTarget({ path: tab.path, side });
+                }}
+                onDragLeave={(event) => {
+                  if (event.currentTarget.contains(event.relatedTarget as Node)) return;
+                  setDropTarget((current) =>
+                    current?.path === tab.path ? null : current,
+                  );
                 }}
                 onDrop={(event) => {
                   event.preventDefault();
-                  if (dragTab) reorderTabs(dragTab, tab.path);
+                  if (!dragTab || dragTab === tab.path) {
+                    flipSnapshotRef.current = null;
+                    setDragTab(null);
+                    setDropTarget(null);
+                    return;
+                  }
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  const side =
+                    event.clientX < rect.left + rect.width / 2 ? 'before' : 'after';
+                  reorderTabs(dragTab, tab.path, side);
                   setDragTab(null);
+                  setDropTarget(null);
                 }}
-                onDragEnd={() => setDragTab(null)}
+                onDragEnd={() => {
+                  setDragTab(null);
+                  setDropTarget(null);
+                  window.setTimeout(() => {
+                    flipSnapshotRef.current = null;
+                  }, 0);
+                }}
                 title={tab.path}
               >
                 <span className="tab-name">{tab.title}</span>
