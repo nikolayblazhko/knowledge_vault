@@ -3661,8 +3661,4 @@ body.resizing * {
   .md-toolbar {
     padding: 0 8px;
   }
-
-  .md-toolbar-label {
-    display: none;
-  }
 }
