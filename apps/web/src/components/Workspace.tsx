@@ -16,6 +16,7 @@ import {
   collectDirs,
   filterTree,
   firstNotePath,
+  flattenNotes,
   hasAnyNote,
   pathExists,
   resolveNoteTarget,
@@ -209,6 +210,14 @@ export function Workspace({
 
   const hasNotes = useMemo(() => hasAnyNote(tree), [tree]);
   const visibleTree = useMemo(() => filterTree(tree, notesOnly), [tree, notesOnly]);
+  const wikiTargets = useMemo(() => {
+    const targets = new Set<string>();
+    for (const node of flattenNotes(tree)) {
+      targets.add(node.title || node.name);
+      targets.add(node.path.replace(/\.md$/i, ''));
+    }
+    return [...targets].sort((a, b) => a.localeCompare(b, 'ru'));
+  }, [tree]);
 
   useEffect(() => {
     localStorage.setItem('vault.notesOnly', notesOnly ? '1' : '0');
@@ -738,6 +747,7 @@ export function Workspace({
             }}
             onCreate={() => setCreateOpen(true)}
             onAttach={attachFile}
+            wikiTargets={wikiTargets}
           />
         </main>
       </div>

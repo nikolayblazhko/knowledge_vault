@@ -37,6 +37,7 @@ type Props = {
   onHistory: () => void;
   onCreate: () => void;
   onAttach: (file: File) => Promise<string>;
+  wikiTargets: string[];
 };
 
 export function NoteView({
@@ -57,6 +58,7 @@ export function NoteView({
   onHistory,
   onCreate,
   onAttach,
+  wikiTargets,
 }: Props) {
   // While editing, the preview reflects unsaved changes (frontmatter is not rendered).
   const previewSource = dirty && draft ? stripFrontmatter(draft) : (note?.body ?? '');
@@ -284,6 +286,7 @@ export function NoteView({
                 docKey={note.path}
                 value={draft}
                 mode={mode}
+                wikiTargets={wikiTargets}
                 onChange={onDraft}
               />
             </Suspense>

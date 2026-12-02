@@ -11,6 +11,8 @@
 - HTTPS через Caddy по домену (`VAULT_SITE_ADDRESS`), автоматический сертификат.
 - Версия и коммит сборки в `/api/version`.
 - Healthcheck для web-контейнера.
+- Live preview: frontmatter и таблицы как блоки с переходом в raw по клику, подсветка callouts,
+  автодополнение `[[ссылок]]`, folding по `Ctrl+Shift+[`.
 
 ### Ранее в 0.1–0.4
 

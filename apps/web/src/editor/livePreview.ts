@@ -10,12 +10,26 @@ import {
 
 const HEADING_RE = /^(#{1,6})\s+/;
 const QUOTE_RE = /^>\s?/;
+const CALLOUT_RE = /^>\s*\[!([A-Za-z0-9-]+)\][+-]?\s*/;
 const TASK_RE = /^(\s*[-*+]\s+)\[([ xX])\]\s/;
 const FENCE_RE = /^```/;
 const INLINE_RE =
   /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`|~~[^~\n]+~~|\[\[[^\]\n]+\]\]|\[[^\]\n]+\]\([^)\n]+\))/g;
 
 const HIDE = Decoration.replace({});
+
+const calloutLines = new Map<string, Decoration>();
+function calloutLine(type: string): Decoration {
+  const safe = /^[a-z0-9-]+$/.test(type) ? type : 'note';
+  let decoration = calloutLines.get(safe);
+  if (!decoration) {
+    decoration = Decoration.line({ class: `cm-callout cm-callout-${safe}` });
+    calloutLines.set(safe, decoration);
+  }
+  return decoration;
+}
+
+const CALLOUT_TITLE = Decoration.mark({ class: 'cm-callout-title' });
 
 const LINE = {
   h1: Decoration.line({ class: 'cm-h1' }),
@@ -84,8 +98,20 @@ function buildDecorations(view: EditorView): DecorationSet {
   const lastLine = doc.lineAt(view.viewport.to).number;
 
   let inCode = false;
+  let calloutType: string | null = null;
   for (let n = 1; n < firstLine; n += 1) {
-    if (FENCE_RE.test(doc.line(n).text)) inCode = !inCode;
+    const text = doc.line(n).text;
+    if (FENCE_RE.test(text)) {
+      inCode = !inCode;
+      continue;
+    }
+    if (inCode) continue;
+    if (!QUOTE_RE.test(text)) {
+      calloutType = null;
+      continue;
+    }
+    const marker = text.match(CALLOUT_RE);
+    if (marker) calloutType = marker[1].toLowerCase();
   }
 
   for (let n = firstLine; n <= lastLine; n += 1) {
@@ -100,6 +126,21 @@ function buildDecorations(view: EditorView): DecorationSet {
     if (inCode) {
       builder.add(line.from, line.from, LINE.code);
       continue;
+    }
+
+    const isQuote = QUOTE_RE.test(text);
+    if (!isQuote) calloutType = null;
+
+    let calloutPrefix = '';
+    if (isQuote) {
+      const marker = text.match(CALLOUT_RE);
+      if (marker) {
+        calloutType = marker[1].toLowerCase();
+        calloutPrefix = marker[0];
+      }
+    }
+    if (calloutType) {
+      builder.add(line.from, line.from, calloutLine(calloutType));
     }
 
     const active = selection.ranges.some(
@@ -124,7 +165,13 @@ function buildDecorations(view: EditorView): DecorationSet {
       builder.add(line.from, line.from + heading[0].length, HIDE);
     }
     const quote = text.match(QUOTE_RE);
-    if (quote) {
+    if (calloutPrefix) {
+      const prefixEnd = line.from + calloutPrefix.length;
+      builder.add(line.from, prefixEnd, HIDE);
+      if (prefixEnd < line.to) {
+        builder.add(prefixEnd, line.to, CALLOUT_TITLE);
+      }
+    } else if (quote) {
       builder.add(line.from, line.from + quote[0].length, HIDE);
     }
 

@@ -3,8 +3,14 @@ import { Compartment, EditorState } from '@codemirror/state';
 import { drawSelection, EditorView, keymap } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { defaultHighlightStyle, foldKeymap, syntaxHighlighting } from '@codemirror/language';
+import {
+  autocompletion,
+  type CompletionContext,
+  type CompletionResult,
+} from '@codemirror/autocomplete';
 import { livePreview } from './livePreview';
+import { blockWidgets } from './blocks';
 import './editor.css';
 
 type Mode = 'live' | 'source';
@@ -13,6 +19,7 @@ type Props = {
   value: string;
   docKey: string;
   mode: Mode;
+  wikiTargets?: string[];
   onChange: (value: string) => void;
 };
 
@@ -20,6 +27,18 @@ export type MarkdownEditorHandle = {
   insertText: (text: string) => void;
   focus: () => void;
 };
+
+function initialAnchor(doc: string): number {
+  if (!doc.startsWith('---\n')) return 0;
+  const lines = doc.split('\n');
+  if (lines[0].trim() !== '---') return 0;
+  for (let index = 1; index < lines.length; index += 1) {
+    if (lines[index].trim() === '---') {
+      return Math.min(lines.slice(0, index + 1).join('\n').length + 1, doc.length);
+    }
+  }
+  return 0;
+}
 
 const editorTheme = EditorView.theme(
   {
@@ -49,17 +68,28 @@ const editorTheme = EditorView.theme(
       backgroundColor: 'rgba(45, 212, 191, 0.18)',
     },
     '.cm-widgetBuffer': { display: 'none' },
+    '.cm-tooltip-autocomplete': {
+      background: 'var(--panel)',
+      border: '1px solid var(--border)',
+      borderRadius: '6px',
+      overflow: 'hidden',
+    },
+    '.cm-tooltip-autocomplete > ul > li[aria-selected]': {
+      background: 'var(--accent-soft)',
+      color: 'var(--text)',
+    },
   },
   { dark: true },
 );
 
 export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
-  function MarkdownEditor({ value, docKey, mode, onChange }, ref) {
+  function MarkdownEditor({ value, docKey, mode, wikiTargets, onChange }, ref) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   const valueRef = useRef(value);
   const modeRef = useRef(mode);
+  const targetsRef = useRef<string[]>(wikiTargets ?? []);
   const compartment = useRef(new Compartment());
 
   useImperativeHandle(
@@ -85,19 +115,60 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
   onChangeRef.current = onChange;
   valueRef.current = value;
   modeRef.current = mode;
+  targetsRef.current = wikiTargets ?? [];
+
+  const wikiSource = useCallback(
+    (context: CompletionContext): CompletionResult | null => {
+      const before = context.matchBefore(/\[\[[^\[\]\n]*$/);
+      if (!before) return null;
+
+      const query = before.text.slice(2).toLowerCase();
+      const options = targetsRef.current
+        .filter((target) => !query || target.toLowerCase().includes(query))
+        .slice(0, 40)
+        .map((target) => ({
+          label: target,
+          type: 'text',
+          apply: (
+            view: EditorView,
+            completion: { label: string },
+            from: number,
+            to: number,
+          ) => {
+            const insert = `${completion.label}]]`;
+            view.dispatch({
+              changes: { from, to, insert },
+              selection: { anchor: from + insert.length },
+            });
+          },
+        }));
+
+      if (options.length === 0) return null;
+      return {
+        from: before.from + 2,
+        options,
+        validFor: /^[^\[\]\n]*$/,
+      };
+    },
+    [],
+  );
 
   const makeState = useCallback((doc: string, currentMode: Mode) => {
     return EditorState.create({
       doc,
+      selection: { anchor: initialAnchor(doc) },
       extensions: [
         history(),
         drawSelection(),
-        keymap.of([...defaultKeymap, ...historyKeymap]),
+        keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap]),
         markdown({ base: markdownLanguage }),
         syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+        autocompletion({ override: [wikiSource], activateOnTyping: true }),
         EditorView.lineWrapping,
         editorTheme,
-        compartment.current.of(currentMode === 'live' ? livePreview() : []),
+        compartment.current.of(
+          currentMode === 'live' ? [livePreview(), blockWidgets] : [],
+        ),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
             onChangeRef.current(update.state.doc.toString());
@@ -105,7 +176,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
         }),
       ],
     });
-  }, []);
+  }, [wikiSource]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -144,7 +215,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
     const view = viewRef.current;
     if (!view) return;
     view.dispatch({
-      effects: compartment.current.reconfigure(mode === 'live' ? livePreview() : []),
+      effects: compartment.current.reconfigure(
+        mode === 'live' ? [livePreview(), blockWidgets] : [],
+      ),
     });
   }, [mode]);
 

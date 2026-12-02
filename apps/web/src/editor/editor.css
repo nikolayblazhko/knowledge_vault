@@ -158,3 +158,127 @@
 .cm-host .cm-selectionBackground {
   background: rgba(45, 212, 191, 0.18) !important;
 }
+
+/* ---------- callouts ---------- */
+.cm-callout {
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+  background: rgba(45, 212, 191, 0.06);
+}
+
+.cm-callout-note {
+  border-left-color: #2dd4bf;
+  background: rgba(45, 212, 191, 0.06);
+}
+
+.cm-callout-tip,
+.cm-callout-success {
+  border-left-color: #4ade80;
+  background: rgba(74, 222, 128, 0.06);
+}
+
+.cm-callout-warning {
+  border-left-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.07);
+}
+
+.cm-callout-danger,
+.cm-callout-error {
+  border-left-color: #f87171;
+  background: rgba(248, 113, 113, 0.07);
+}
+
+.cm-callout-info {
+  border-left-color: #60a5fa;
+  background: rgba(96, 165, 250, 0.06);
+}
+
+.cm-callout-quote {
+  border-left-color: #94a3b8;
+  background: rgba(148, 163, 184, 0.06);
+}
+
+.cm-callout-title {
+  font-weight: 600;
+}
+
+/* ---------- frontmatter and tables ---------- */
+.cm-props-widget,
+.cm-table-widget {
+  margin: 10px 0;
+}
+
+.cm-props-widget {
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--panel-2);
+  padding: 10px 12px;
+  cursor: text;
+}
+
+.cm-props-head {
+  margin-bottom: 6px;
+  color: var(--faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cm-props-row {
+  display: flex;
+  gap: 12px;
+  padding: 4px 0;
+  border-top: 1px dashed var(--border-soft);
+  font-size: 13px;
+}
+
+.cm-props-key {
+  flex: 0 0 110px;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  padding-top: 1px;
+}
+
+.cm-props-value {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.cm-table-widget {
+  overflow-x: auto;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  cursor: text;
+}
+
+.cm-table-widget table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.cm-table-widget th,
+.cm-table-widget td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-soft);
+  border-right: 1px solid var(--border-soft);
+  text-align: left;
+  vertical-align: top;
+}
+
+.cm-table-widget th:last-child,
+.cm-table-widget td:last-child {
+  border-right: 0;
+}
+
+.cm-table-widget tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.cm-table-widget th {
+  background: var(--panel-3);
+  color: var(--muted);
+  font-weight: 600;
+}
