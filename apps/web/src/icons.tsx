@@ -186,3 +186,10 @@ export const PanelIcon = (p: Props) => (
     <path d="M15 4v16" />
   </Svg>
 );
+
+export const ColumnsIcon = (p: Props) => (
+  <Svg {...p}>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M12 4v16" />
+  </Svg>
+);

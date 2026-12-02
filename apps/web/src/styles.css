@@ -3755,3 +3755,46 @@ body.resizing * {
   background: var(--accent-soft);
   color: var(--accent);
 }
+
+/* ---------- split view ---------- */
+.workspace-body.split-open {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.split-pane {
+  min-width: 0;
+}
+
+.split-secondary {
+  border-left: 1px solid var(--border);
+}
+
+.split-pane .note-toolbar {
+  height: auto;
+  min-height: 40px;
+  flex-wrap: wrap;
+  row-gap: 4px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+.split-pane .note-toolbar .note-path {
+  min-width: 0;
+}
+
+.icon-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+@media (max-width: 900px) {
+  .workspace-body.split-open {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .split-secondary {
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+}

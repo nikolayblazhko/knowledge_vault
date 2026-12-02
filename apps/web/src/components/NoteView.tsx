@@ -11,7 +11,7 @@ import {
 import { describeError } from '../api';
 import { renderMarkdown, stripFrontmatter } from '../markdown';
 import type { Note } from '../types';
-import { AlertIcon, BookIcon, HistoryIcon, PaperclipIcon, XIcon } from '../icons';
+import { AlertIcon, BookIcon, ColumnsIcon, HistoryIcon, PaperclipIcon, XIcon } from '../icons';
 import { formatDateTime } from '../utils';
 import { formatDraftTime, type StoredDraft } from '../drafts';
 import type { MarkdownEditorHandle } from '../editor/MarkdownEditor';
@@ -21,7 +21,7 @@ const MarkdownEditor = lazy(() =>
   import('../editor/MarkdownEditor').then((module) => ({ default: module.MarkdownEditor })),
 );
 
-type ViewMode = 'reading' | 'live' | 'source';
+export type ViewMode = 'reading' | 'live' | 'source';
 
 type Props = {
   vaultId: string;
@@ -53,6 +53,8 @@ type Props = {
   onRevert: () => void;
   jumpLine: number | null;
   onJumpHandled: () => void;
+  onSplit?: () => void;
+  splitActive?: boolean;
 };
 
 export function NoteView({
@@ -85,6 +87,8 @@ export function NoteView({
   onRevert,
   jumpLine,
   onJumpHandled,
+  onSplit,
+  splitActive,
 }: Props) {
   // While editing, the preview reflects unsaved changes (frontmatter is not rendered).
   const previewSource = dirty && draft ? stripFrontmatter(draft) : (note?.body ?? '');
@@ -332,6 +336,15 @@ export function NoteView({
               Source
             </button>
           </div>
+          {onSplit && (
+            <button
+              className={splitActive ? 'icon-btn active' : 'icon-btn'}
+              onClick={onSplit}
+              title={splitActive ? 'Закрыть вторую панель' : 'Открыть в соседней панели'}
+            >
+              <ColumnsIcon />
+            </button>
+          )}
           <button className="icon-btn" onClick={onHistory} title="История версий">
             <HistoryIcon />
           </button>

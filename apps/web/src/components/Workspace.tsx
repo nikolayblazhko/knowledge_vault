@@ -43,7 +43,7 @@ import { RenameDialog } from './RenameDialog';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ContextPanel } from './ContextPanel';
 import { HistoryPanel } from './HistoryPanel';
-import { NoteView } from './NoteView';
+import { NoteView, type ViewMode } from './NoteView';
 import { Onboarding } from './Onboarding';
 import { SearchBox } from './SearchBox';
 import { SettingsDialog } from './SettingsDialog';
@@ -163,6 +163,18 @@ export function Workspace({
   const revealTimerRef = useRef<number | null>(null);
   const [revertOpen, setRevertOpen] = useState(false);
   const [conflict, setConflict] = useState<Note | null>(null);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [splitPath, setSplitPath] = useState<string | null>(null);
+  const [splitNote, setSplitNote] = useState<Note | null>(null);
+  const [splitDraft, setSplitDraft] = useState('');
+  const [splitDirty, setSplitDirty] = useState(false);
+  const [splitSaving, setSplitSaving] = useState(false);
+  const [splitConflict, setSplitConflict] = useState<Note | null>(null);
+  const [splitMode, setSplitMode] = useState<ViewMode>('reading');
+  const [splitLastSavedAt, setSplitLastSavedAt] = useState<string | null>(null);
+  const [splitDraftSavedAt, setSplitDraftSavedAt] = useState<number | null>(null);
+  const [splitRecoveredDraft, setSplitRecoveredDraft] = useState<StoredDraft | null>(null);
+  const [splitCloseOpen, setSplitCloseOpen] = useState(false);
   const [status, setStatus] = useState<RepoStatus | null>(null);
 
   const [busy, setBusy] = useState<Busy>(null);
@@ -281,6 +293,29 @@ export function Workspace({
       setError(describeError(err));
     } finally {
       setBusy(null);
+    }
+  }, []);
+
+  const loadSplit = useCallback(async (vaultId: string, notePath: string) => {
+    try {
+      const response = await api.note(vaultId, notePath);
+      setSplitNote(response.note);
+      setSplitDraft(response.note.content);
+      setSplitDirty(false);
+      setSplitConflict(null);
+      setSplitLastSavedAt(response.note.updatedAt);
+      setSplitDraftSavedAt(null);
+      setSplitPath(notePath);
+
+      const storedDraft = readDraft(vaultId, notePath);
+      if (storedDraft && storedDraft.content !== response.note.content) {
+        setSplitRecoveredDraft(storedDraft);
+      } else {
+        setSplitRecoveredDraft(null);
+        if (storedDraft) clearDraft(vaultId, notePath);
+      }
+    } catch (err) {
+      setError(describeError(err));
     }
   }, []);
 
@@ -579,6 +614,33 @@ export function Workspace({
     [currentId, dirty, note, flushDraft, loadNote],
   );
 
+  const openInSplit = useCallback(
+    (notePath: string) => {
+      if (!currentId) return;
+      if (!/\.md$/i.test(notePath)) return;
+      if (notePath === activePath) {
+        setToast('Эта заметка уже открыта в основной панели');
+        return;
+      }
+      setSplitOpen(true);
+      setPanelOpen(false);
+      setSplitMode(userSettings?.editor.defaultMode ?? 'reading');
+      void loadSplit(currentId, notePath);
+    },
+    [currentId, loadSplit, userSettings, activePath],
+  );
+
+  useEffect(() => {
+    if (!currentId) return;
+    setSplitOpen(false);
+    setSplitPath(null);
+    setSplitNote(null);
+    setSplitDraft('');
+    setSplitDirty(false);
+    setSplitConflict(null);
+    setSplitRecoveredDraft(null);
+  }, [currentId]);
+
   useEffect(() => {
     if (!currentId || !activePath || !note || !dirty) return;
     const timer = window.setTimeout(() => {
@@ -595,15 +657,37 @@ export function Workspace({
   }, [currentId, activePath, note, draft, dirty]);
 
   useEffect(() => {
-    if (!dirty) return;
+    if (!currentId || !splitPath || !splitNote || !splitDirty) return;
+    const timer = window.setTimeout(() => {
+      const savedAt = Date.now();
+      if (writeDraft(currentId, splitPath, {
+        content: splitDraft,
+        savedAt,
+        baseSha: splitNote.blobSha,
+      })) {
+        setSplitDraftSavedAt(savedAt);
+      }
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [currentId, splitPath, splitNote, splitDraft, splitDirty]);
+
+  useEffect(() => {
+    if (!dirty && !splitDirty) return;
     const handler = (event: BeforeUnloadEvent) => {
-      flushDraft();
+      if (dirty) flushDraft();
+      if (currentId && splitPath && splitNote && splitDirty) {
+        writeDraft(currentId, splitPath, {
+          content: splitDraft,
+          savedAt: Date.now(),
+          baseSha: splitNote.blobSha,
+        });
+      }
       event.preventDefault();
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [dirty, flushDraft]);
+  }, [dirty, splitDirty, flushDraft, currentId, splitPath, splitNote, splitDraft]);
 
   const save = useCallback(
     async (force = false): Promise<boolean> => {
@@ -664,6 +748,124 @@ export function Workspace({
     },
     [currentId, note, draft, busy],
   );
+
+  const saveSplit = useCallback(
+    async (force = false): Promise<boolean> => {
+      if (!currentId || !splitNote || splitSaving) return false;
+      setSplitSaving(true);
+      try {
+        const result = await api.saveNote(
+          currentId,
+          splitNote.path,
+          splitDraft,
+          force ? undefined : splitNote.blobSha,
+        );
+        setSplitNote(result.note);
+        setSplitDraft(result.note.content);
+        setSplitDirty(false);
+        setSplitConflict(null);
+        setSplitLastSavedAt(new Date().toISOString());
+        setSplitDraftSavedAt(null);
+        setSplitRecoveredDraft(null);
+        clearDraft(currentId, result.note.path);
+        setTabs((previous) =>
+          previous.map((tab) =>
+            tab.path === result.note.path
+              ? { ...tab, title: result.note.title, dirty: false }
+              : tab,
+          ),
+        );
+        setStatus((previous) =>
+          previous ? { ...previous, ahead: previous.ahead + 1 } : previous,
+        );
+        setVaults((previous) =>
+          previous.map((vault) =>
+            vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
+          ),
+        );
+        setToast(
+          result.push && !result.push.ok
+            ? `Сохранено локально, push не удался: ${result.push.error ?? 'ошибка'}`
+            : `Сохранено · коммит ${result.commit.short}`,
+        );
+        return true;
+      } catch (err) {
+        if (
+          err instanceof ApiError &&
+          err.status === 409 &&
+          err.details &&
+          typeof err.details === 'object' &&
+          'current' in err.details
+        ) {
+          setSplitConflict((err.details as { current: Note }).current);
+        } else {
+          setError(describeError(err));
+        }
+        return false;
+      } finally {
+        setSplitSaving(false);
+      }
+    },
+    [currentId, splitNote, splitDraft, splitSaving],
+  );
+
+  const closeSplit = useCallback((force = false) => {
+    if (!force && splitDirty && splitPath && splitNote && currentId) {
+      setSplitCloseOpen(true);
+      return;
+    }
+    if (splitDirty && splitPath && splitNote && currentId) {
+      writeDraft(currentId, splitPath, {
+        content: splitDraft,
+        savedAt: Date.now(),
+        baseSha: splitNote.blobSha,
+      });
+    }
+    setSplitOpen(false);
+    setSplitPath(null);
+    setSplitNote(null);
+    setSplitDraft('');
+    setSplitDirty(false);
+    setSplitConflict(null);
+    setSplitRecoveredDraft(null);
+    setSplitDraftSavedAt(null);
+    setSplitCloseOpen(false);
+  }, [splitDirty, splitPath, splitNote, currentId, splitDraft]);
+
+  const toggleSplit = useCallback(() => {
+    if (splitOpen) {
+      closeSplit();
+      return;
+    }
+    const candidate = tabs.find((tab) => tab.path !== activePath) ?? tabs[0];
+    if (candidate) openInSplit(candidate.path);
+    else setToast('Откройте вторую заметку, чтобы разделить экран');
+  }, [splitOpen, closeSplit, tabs, activePath, openInSplit]);
+
+  const revertSplit = useCallback(() => {
+    if (!splitNote) return;
+    setSplitDraft(splitNote.content);
+    setSplitDirty(false);
+    setSplitRecoveredDraft(null);
+    setSplitDraftSavedAt(null);
+    if (currentId) clearDraft(currentId, splitNote.path);
+    setToast('Изменения во второй панели отменены');
+  }, [splitNote, currentId]);
+
+  const restoreSplitDraft = useCallback(() => {
+    if (!splitRecoveredDraft) return;
+    setSplitDraft(splitRecoveredDraft.content);
+    setSplitDirty(splitRecoveredDraft.content !== (splitNote?.content ?? ''));
+    setSplitDraftSavedAt(splitRecoveredDraft.savedAt);
+    setSplitRecoveredDraft(null);
+    setToast('Черновик второй панели восстановлен');
+  }, [splitRecoveredDraft, splitNote]);
+
+  const discardSplitDraft = useCallback(() => {
+    if (currentId && splitNote) clearDraft(currentId, splitNote.path);
+    setSplitRecoveredDraft(null);
+    setSplitDraftSavedAt(null);
+  }, [currentId, splitNote]);
 
   const revertDraft = useCallback(() => {
     if (!note) return;
@@ -925,23 +1127,39 @@ export function Workspace({
     );
   }, [currentId, deleteTarget, dirty, activePath, refreshTree, loadNote]);
 
-  const attachFile = useCallback(
-    async (file: File) => {
-      if (!currentId || !note) throw new Error('Сначала откройте заметку');
+  const uploadAttachmentFor = useCallback(
+    async (notePath: string, file: File) => {
+      if (!currentId) throw new Error('Сначала откройте заметку');
       const result = await api.uploadAttachment(currentId, file);
       setVaults((previous) =>
         previous.map((vault) =>
           vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
         ),
       );
-      const relative = relativeFilePath(note.path, result.path);
+      const relative = relativeFilePath(notePath, result.path);
       const alt = file.name.replace(/\.[^.]+$/, '').replace(/[[\]]/g, '').trim() || 'файл';
       setToast(`Вложение загружено · коммит ${result.commit.short}`);
       return file.type.startsWith('image/')
         ? `![${alt}](${relative})`
         : `[${alt}](${relative})`;
     },
-    [currentId, note],
+    [currentId],
+  );
+
+  const attachFile = useCallback(
+    async (file: File) => {
+      if (!note) throw new Error('Сначала откройте заметку');
+      return uploadAttachmentFor(note.path, file);
+    },
+    [note, uploadAttachmentFor],
+  );
+
+  const attachSplitFile = useCallback(
+    async (file: File) => {
+      if (!splitNote) throw new Error('Сначала откройте заметку');
+      return uploadAttachmentFor(splitNote.path, file);
+    },
+    [splitNote, uploadAttachmentFor],
   );
 
   const handleRestored = useCallback(
@@ -1110,6 +1328,18 @@ export function Workspace({
       }
     },
     [tree, openNote],
+  );
+
+  const openWikiInSplit = useCallback(
+    (target: string) => {
+      const resolved = resolveNoteTarget(tree, target);
+      if (resolved) {
+        openInSplit(resolved);
+      } else {
+        setToast(`Заметка «${target}» не найдена в этом vault`);
+      }
+    },
+    [tree, openInSplit],
   );
 
   const toggleDir = useCallback((path: string) => {
@@ -1546,7 +1776,10 @@ export function Workspace({
             ))}
             <button
               className={panelOpen ? 'panel-toggle active' : 'panel-toggle'}
-              onClick={() => setPanelOpen((value) => !value)}
+              onClick={() => {
+                if (splitOpen) setSplitOpen(false);
+                setPanelOpen((value) => !value);
+              }}
               aria-pressed={panelOpen}
               title={panelOpen ? 'Скрыть панель контекста' : 'Показать связи и структуру'}
             >
@@ -1554,8 +1787,8 @@ export function Workspace({
             </button>
           </div>
 
-          <div className="workspace-body">
-            <div className="editor-pane">
+          <div className={splitOpen ? 'workspace-body split-open' : 'workspace-body'}>
+            <div className={splitOpen ? 'editor-pane split-pane' : 'editor-pane'}>
               {error && (
                 <div className="banner error">
                   <AlertIcon />
@@ -1601,10 +1834,68 @@ export function Workspace({
                 onRevealPath={revealInTree}
                 jumpLine={jumpLine}
                 onJumpHandled={() => setJumpLine(null)}
+                onSplit={toggleSplit}
+                splitActive={splitOpen}
               />
             </div>
 
-            {panelOpen && (
+            {splitOpen && (
+              <div
+                className="editor-pane split-pane split-secondary"
+                onKeyDownCapture={(event) => {
+                  const mod = event.metaKey || event.ctrlKey;
+                  if (mod && event.key.toLowerCase() === 's') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    void saveSplit();
+                  }
+                }}
+              >
+                <NoteView
+                  vaultId={activeVault.id}
+                  note={splitNote}
+                  mode={splitMode}
+                  draft={splitDraft}
+                  dirty={splitDirty}
+                  saving={splitSaving}
+                  conflict={splitConflict}
+                  hasNotes={hasNotes}
+                  onMode={setSplitMode}
+                  onDraft={(value) => {
+                    setSplitDraft(value);
+                    setSplitDirty(value !== (splitNote?.content ?? ''));
+                  }}
+                  onSave={(force) => void saveSplit(force)}
+                  onReload={() => {
+                    if (currentId && splitPath) void loadSplit(currentId, splitPath);
+                  }}
+                  onWiki={openWikiInSplit}
+                  onOpenNote={openInSplit}
+                  onHistory={() => {
+                    setHistoryPath(splitPath);
+                    setHistoryOpen(true);
+                  }}
+                  onCreate={() => setCreateDialog({ kind: 'note', dir: activeDir })}
+                  onAttach={attachSplitFile}
+                  wikiTargets={wikiTargets}
+                  spellcheck={userSettings?.editor.spellcheck ?? true}
+                  wikiAutocomplete={userSettings?.editor.wikiAutocomplete ?? true}
+                  savedAt={splitLastSavedAt}
+                  draftSavedAt={splitDraftSavedAt}
+                  recoveredDraft={splitRecoveredDraft}
+                  onRestoreDraft={restoreSplitDraft}
+                  onDiscardDraft={discardSplitDraft}
+                  onRevert={revertSplit}
+                  onRevealPath={revealInTree}
+                  jumpLine={null}
+                  onJumpHandled={() => undefined}
+                  onSplit={() => closeSplit()}
+                  splitActive
+                />
+              </div>
+            )}
+
+            {panelOpen && !splitOpen && (
               <ContextPanel
                 vaultId={activeVault.id}
                 notePath={activePath}
@@ -1716,6 +2007,16 @@ export function Workspace({
           onMouseDown={(event) => event.stopPropagation()}
         >
           <button
+            disabled={tabMenu.path === activePath}
+            onClick={() => {
+              const path = tabMenu.path;
+              setTabMenu(null);
+              openInSplit(path);
+            }}
+          >
+            В соседней панели
+          </button>
+          <button
             onClick={() => {
               const path = tabMenu.path;
               setTabMenu(null);
@@ -1758,6 +2059,17 @@ export function Workspace({
             const path = closeRequest;
             setCloseRequest(null);
             closeTab(path, true);
+          }}
+        />
+      )}
+      {splitCloseOpen && (
+        <ConfirmDialog
+          title="Закрыть вторую панель?"
+          message="Есть несохранённые изменения. Они сохранятся в черновик и останутся доступны при следующем открытии."
+          confirmLabel="Закрыть панель"
+          onClose={() => setSplitCloseOpen(false)}
+          onConfirm={async () => {
+            closeSplit(true);
           }}
         />
       )}
