@@ -224,6 +224,7 @@ kbd {
 }
 
 .state-dot.unpushed,
+.state-dot.pending,
 .state-dot.cloning {
   background: var(--warn);
 }
@@ -1868,6 +1869,28 @@ kbd {
 
 .ssh-hint {
   margin-top: -4px;
+}
+
+.md-filter {
+  height: 21px;
+  padding: 0 6px;
+  border: 1px solid var(--border-soft);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--faint);
+  font: 10px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.02em;
+}
+
+.md-filter:hover {
+  color: var(--muted);
+  border-color: var(--border);
+}
+
+.md-filter.active {
+  color: var(--accent);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
 }
 
 /* ---------- history diff ---------- */

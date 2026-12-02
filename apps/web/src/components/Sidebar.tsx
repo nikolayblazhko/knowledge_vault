@@ -7,6 +7,8 @@ type Props = {
   activePath: string | null;
   loading: boolean;
   notesCount: number;
+  notesOnly: boolean;
+  onToggleNotesOnly: () => void;
   onToggle: (path: string) => void;
   onOpen: (path: string) => void;
   onCreate: () => void;
@@ -18,6 +20,8 @@ export function Sidebar({
   activePath,
   loading,
   notesCount,
+  notesOnly,
+  onToggleNotesOnly,
   onToggle,
   onOpen,
   onCreate,
@@ -27,6 +31,14 @@ export function Sidebar({
       <div className="side-head">
         <span className="side-title">Файлы</span>
         <span className="side-count">{notesCount}</span>
+        <button
+          className={notesOnly ? 'md-filter active' : 'md-filter'}
+          aria-pressed={notesOnly}
+          onClick={onToggleNotesOnly}
+          title={notesOnly ? 'Показать все файлы' : 'Показывать только .md-заметки'}
+        >
+          .md
+        </button>
         <span className="grow" />
         <button className="icon-btn" onClick={onCreate} title="Новая заметка">
           <PlusIcon />
@@ -37,7 +49,9 @@ export function Sidebar({
         {loading ? (
           <div className="tree-state">Загрузка дерева…</div>
         ) : tree.length === 0 ? (
-          <div className="tree-state">В репозитории пока нет файлов</div>
+          <div className="tree-state">
+            {notesOnly ? 'В репозитории нет .md-заметок' : 'В репозитории пока нет файлов'}
+          </div>
         ) : (
           tree.map((node) => (
             <TreeItem

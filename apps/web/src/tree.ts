@@ -73,3 +73,20 @@ export function resolveNoteTarget(nodes: TreeNode[], target: string): string | n
   }
   return null;
 }
+
+export function filterTree(nodes: TreeNode[], notesOnly: boolean): TreeNode[] {
+  if (!notesOnly) return nodes;
+
+  const result: TreeNode[] = [];
+  for (const node of nodes) {
+    if (node.type === 'md') {
+      result.push(node);
+      continue;
+    }
+    if (node.type === 'dir') {
+      const children = filterTree(node.children ?? [], true);
+      if (children.length > 0) result.push({ ...node, children });
+    }
+  }
+  return result;
+}

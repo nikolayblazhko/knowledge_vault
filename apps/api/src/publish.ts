@@ -1,9 +1,7 @@
 import type { VaultAccess } from './auth.js';
-import { decryptSecret } from './crypto.js';
 import { query } from './db.js';
-import { commitAll, pushRepo } from './git.js';
-import { materializeSshKey } from './ssh.js';
-import { tokenUsername } from './storage.js';
+import { commitAll } from './git.js';
+import { enqueuePush } from './jobs.js';
 
 export type PushSummary = { ok: boolean; error?: string } | null;
 
@@ -27,24 +25,13 @@ export async function publishCommit(options: PublishOptions): Promise<{
     trailers: options.trailers,
   });
 
-  let push: PushSummary = null;
+  const push: PushSummary = null;
+  const syncState = options.access.repoUrl ? 'pending' : 'ok';
+
   if (options.access.repoUrl) {
-    const token = decryptSecret(options.access.tokenEnc);
-    const privateKey = decryptSecret(options.access.sshPrivateEnc);
-    const key = privateKey ? await materializeSshKey(options.vaultId, privateKey) : null;
-    try {
-      push = await pushRepo(
-        options.dir,
-        token,
-        tokenUsername(options.access.provider),
-        key?.path,
-      );
-    } finally {
-      if (key) await key.cleanup();
-    }
+    await enqueuePush(options.vaultId);
   }
 
-  const syncState = push && !push.ok ? 'unpushed' : 'ok';
   await query('update vaults set sync_state = $2, last_synced_at = now() where id = $1', [
     options.vaultId,
     syncState,

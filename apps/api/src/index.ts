@@ -10,6 +10,7 @@ import vaultRoutes from './routes/vaults.js';
 import noteRoutes from './routes/notes.js';
 import searchRoutes from './routes/search.js';
 import attachmentRoutes from './routes/attachments.js';
+import { startJobRunner, stopJobRunner } from './worker.js';
 
 const app = Fastify({
   logger: { level: process.env.LOG_LEVEL ?? 'info' },
@@ -92,9 +93,17 @@ async function start(): Promise<void> {
   await query(
     "delete from vaults where sync_state = 'awaiting_key' and created_at < now() - interval '1 day'",
   ).catch(() => undefined);
+
+  if (process.env.RUN_JOBS !== 'false') {
+    startJobRunner();
+  }
   await app.listen({ port: env.port, host: env.host });
   app.log.info(`vault api listening on ${env.host}:${env.port}`);
 }
+
+app.addHook('onClose', async () => {
+  stopJobRunner();
+});
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {

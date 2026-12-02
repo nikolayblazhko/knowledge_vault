@@ -30,6 +30,7 @@ import { indexVault, titlesForVault } from '../indexer.js';
 import { mimeFor, readTree, resolveInside } from '../files.js';
 import { tokenUsername, vaultDir } from '../storage.js';
 import { withVaultLock } from '../locks.js';
+import { enqueuePush } from '../jobs.js';
 import {
   generateSshIdentity,
   keysPageUrl,
@@ -418,7 +419,11 @@ export default async function vaultRoutes(app: FastifyInstance): Promise<void> {
         }
 
         const counts = await indexVault(vaultId, dir);
-        const syncState = pull && !pull.ok ? (pull.conflict ? 'conflict' : 'error') : 'ok';
+        let syncState = pull && !pull.ok ? (pull.conflict ? 'conflict' : 'error') : 'ok';
+        if (syncState === 'ok' && access.repoUrl) {
+          await enqueuePush(vaultId);
+          syncState = 'pending';
+        }
         await query('update vaults set sync_state = $2, last_synced_at = now() where id = $1', [
           vaultId,
           syncState,

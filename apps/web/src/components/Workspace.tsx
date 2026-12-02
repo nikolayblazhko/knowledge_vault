@@ -12,7 +12,14 @@ import {
   XIcon,
 } from '../icons';
 import type { AuthSession, Note, RepoStatus, Tab, TreeNode, Vault } from '../types';
-import { collectDirs, firstNotePath, hasAnyNote, pathExists, resolveNoteTarget } from '../tree';
+import {
+  collectDirs,
+  filterTree,
+  firstNotePath,
+  hasAnyNote,
+  pathExists,
+  resolveNoteTarget,
+} from '../tree';
 import { initials, pluralNotes, relativeFilePath } from '../utils';
 import { ConnectDialog } from './ConnectDialog';
 import { CreateNoteDialog } from './CreateNoteDialog';
@@ -30,6 +37,7 @@ const SYNC_LABELS: Record<string, string> = {
   unpushed: 'Есть локальные коммиты',
   conflict: 'Конфликт слияния',
   error: 'Ошибка синхронизации',
+  pending: 'Отправляю изменения…',
   cloning: 'Клонирование',
 };
 
@@ -49,6 +57,9 @@ export function Workspace({
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [treeLoading, setTreeLoading] = useState(false);
   const [openDirs, setOpenDirs] = useState<Set<string>>(new Set());
+  const [notesOnly, setNotesOnly] = useState(
+    () => localStorage.getItem('vault.notesOnly') === '1',
+  );
 
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
@@ -197,6 +208,41 @@ export function Workspace({
   );
 
   const hasNotes = useMemo(() => hasAnyNote(tree), [tree]);
+  const visibleTree = useMemo(() => filterTree(tree, notesOnly), [tree, notesOnly]);
+
+  useEffect(() => {
+    localStorage.setItem('vault.notesOnly', notesOnly ? '1' : '0');
+  }, [notesOnly]);
+
+  const pendingSync = currentVault?.syncState === 'pending';
+
+  useEffect(() => {
+    if (!currentId || !pendingSync) return;
+    let cancelled = false;
+    let attempts = 0;
+
+    const timer = window.setInterval(async () => {
+      attempts += 1;
+      try {
+        const info = await api.vault(currentId);
+        if (cancelled) return;
+        setVaults((previous) =>
+          previous.map((vault) => (vault.id === currentId ? info.vault : vault)),
+        );
+        setStatus(info.status);
+        if (info.vault.syncState !== 'pending' || attempts > 20) {
+          window.clearInterval(timer);
+        }
+      } catch {
+        window.clearInterval(timer);
+      }
+    }, 1500);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [currentId, pendingSync]);
 
   const words = useMemo(() => {
     const text = (draft || note?.body || '').trim();
@@ -241,6 +287,11 @@ export function Workspace({
         );
         setStatus((previous) =>
           previous ? { ...previous, ahead: previous.ahead + 1 } : previous,
+        );
+        setVaults((previous) =>
+          previous.map((vault) =>
+            vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
+          ),
         );
         setToast(
           result.push && !result.push.ok
@@ -319,6 +370,11 @@ export function Workspace({
     async (file: File) => {
       if (!currentId || !note) throw new Error('Сначала откройте заметку');
       const result = await api.uploadAttachment(currentId, file);
+      setVaults((previous) =>
+        previous.map((vault) =>
+          vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
+        ),
+      );
       const relative = relativeFilePath(note.path, result.path);
       const alt = file.name.replace(/\.[^.]+$/, '').replace(/[[\]]/g, '').trim() || 'файл';
       setToast(`Вложение загружено · коммит ${result.commit.short}`);
@@ -333,6 +389,13 @@ export function Workspace({
     async (path: string) => {
       if (!currentId) return;
       await loadNote(currentId, path);
+      const info = await api.vault(currentId).catch(() => null);
+      if (info) {
+        setVaults((previous) =>
+          previous.map((vault) => (vault.id === currentId ? info.vault : vault)),
+        );
+        setStatus(info.status);
+      }
       setHistoryOpen(false);
       setHistoryPath(null);
       setToast('Версия восстановлена — создан новый коммит');
@@ -603,11 +666,13 @@ export function Workspace({
         </nav>
 
         <Sidebar
-          tree={tree}
+          tree={visibleTree}
           openDirs={openDirs}
           activePath={activePath}
           loading={treeLoading}
           notesCount={activeVault.notesCount}
+          notesOnly={notesOnly}
+          onToggleNotesOnly={() => setNotesOnly((value) => !value)}
           onToggle={toggleDir}
           onOpen={openNote}
           onCreate={() => setCreateOpen(true)}
