@@ -1,6 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { describeError } from '../api';
 import { IconSpinner, XIcon } from '../icons';
+import type { PathPreview } from '../types';
+import { PathPreviewSummary } from './PathPreviewDialog';
 
 type Props = {
   initial: string;
@@ -8,12 +10,55 @@ type Props = {
   isMarkdown: boolean;
   onClose: () => void;
   onRename: (name: string) => Promise<void>;
+  onPreview?: (name: string) => Promise<PathPreview | null>;
 };
 
-export function RenameDialog({ initial, dir, isMarkdown, onClose, onRename }: Props) {
+export function RenameDialog({
+  initial,
+  dir,
+  isMarkdown,
+  onClose,
+  onRename,
+  onPreview,
+}: Props) {
   const [name, setName] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PathPreview | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const previewSeqRef = useRef(0);
+  const onPreviewRef = useRef(onPreview);
+  onPreviewRef.current = onPreview;
+
+  useEffect(() => {
+    if (!onPreviewRef.current) return;
+    const clean = name.trim();
+    if (!clean || clean === initial) {
+      setPreview(null);
+      setPreviewLoading(false);
+      return;
+    }
+
+    const seq = ++previewSeqRef.current;
+    setPreviewLoading(true);
+    const timer = window.setTimeout(() => {
+      void onPreviewRef
+        .current?.(clean)
+        .then((result) => {
+          if (seq === previewSeqRef.current) setPreview(result);
+        })
+        .catch(() => {
+          if (seq === previewSeqRef.current) setPreview(null);
+        })
+        .finally(() => {
+          if (seq === previewSeqRef.current) setPreviewLoading(false);
+        });
+    }, 450);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [name, initial]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -64,9 +109,20 @@ export function RenameDialog({ initial, dir, isMarkdown, onClose, onRename }: Pr
             />
           </label>
 
+          {previewLoading ? (
+            <div className="settings-loading path-preview-loading">
+              <IconSpinner className="spin" /> Проверяю ссылки…
+            </div>
+          ) : (
+            <PathPreviewSummary preview={preview} />
+          )}
+
           {error && <div className="form-error">{error}</div>}
 
-          <button className="btn primary block" disabled={busy || !name.trim() || name.trim() === initial}>
+          <button
+            className="btn primary block"
+            disabled={busy || previewLoading || !name.trim() || name.trim() === initial}
+          >
             {busy && <IconSpinner className="spin" />}
             {busy ? 'Переименовываю…' : 'Переименовать'}
           </button>

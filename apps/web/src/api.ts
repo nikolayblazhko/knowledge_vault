@@ -12,6 +12,7 @@ import type {
   Vault,
   VaultSettings,
   VaultSettingsInfo,
+  PathPreview,
 } from './types';
 
 export class ApiError extends Error {
@@ -186,6 +187,12 @@ export const api = {
       syncState: string;
     }>(`/vaults/${vaultId}/path`, {
       method: 'PATCH',
+      body: JSON.stringify({ from, to }),
+    }),
+
+  previewMovePath: (vaultId: string, from: string, to: string) =>
+    request<PathPreview>(`/vaults/${vaultId}/path/preview`, {
+      method: 'POST',
       body: JSON.stringify({ from, to }),
     }),
 

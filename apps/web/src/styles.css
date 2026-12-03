@@ -4101,3 +4101,55 @@ body.resizing * {
   background: var(--bg-elev);
   color: var(--text);
 }
+
+/* ---------- path move preview ---------- */
+.path-preview-summary {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-input);
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.path-preview-summary p {
+  margin: 0;
+}
+
+.path-preview-summary strong {
+  color: var(--text);
+}
+
+.path-preview-list {
+  max-height: 210px;
+  margin: 10px 0 0;
+  padding: 8px 0 0;
+  overflow: auto;
+  border-top: 1px solid var(--border-soft);
+  list-style: none;
+}
+
+.path-preview-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.path-preview-list .settings-mono {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.path-preview-loading {
+  justify-content: flex-start;
+  padding: 8px 0;
+  font-size: 11px;
+}

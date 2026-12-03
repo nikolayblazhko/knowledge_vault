@@ -11,6 +11,7 @@ import {
   deleteEntry,
   moveEntry,
   normalizeStructurePath,
+  previewMove,
 } from '../structure.js';
 
 const folderSchema = z.object({
@@ -55,6 +56,18 @@ export default async function structureRoutes(app: FastifyInstance) {
 
       return reply.status(201).send({ path: relativePath, commit, syncState });
     });
+  });
+
+  app.post('/vaults/:vaultId/path/preview', async (request) => {
+    const user = await requireUser(request);
+    const { vaultId } = request.params as { vaultId: string };
+    await requireVaultAccess(user.id, vaultId, 'editor');
+    const body = parseInput(moveSchema, request.body);
+    const from = normalizeStructurePath(body.from);
+    const to = normalizeStructurePath(body.to);
+    const dir = vaultDir(vaultId);
+
+    return withVaultLock(vaultId, async () => previewMove(dir, from, to));
   });
 
   app.patch('/vaults/:vaultId/path', async (request) => {

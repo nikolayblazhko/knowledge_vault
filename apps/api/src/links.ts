@@ -168,6 +168,53 @@ export async function rewriteLinksAfterMove(
   return changedFiles;
 }
 
+function countLinkTokens(line: string): number {
+  const wiki = line.match(/\[\[[^\]]+\]\]/g)?.length ?? 0;
+  const markdown = line.match(/!?\[[^\]]*\]\([^)]+\)/g)?.length ?? 0;
+  return wiki + markdown;
+}
+
+/**
+ * Read-only counterpart of rewriteLinksAfterMove. Returns the files whose
+ * Markdown would change and the approximate number of link tokens on changed
+ * lines, without touching the working tree.
+ */
+export async function previewLinksAfterMove(
+  root: string,
+  renames: RenameMap,
+  oldFiles: string[],
+): Promise<{ files: { path: string; links: number }[]; totalLinks: number }> {
+  if (renames.size === 0) return { files: [], totalLinks: 0 };
+
+  const inverse = new Map<string, string>();
+  for (const [from, to] of renames) inverse.set(to, from);
+
+  const uniqueBasenames = buildUniqueBasenames(oldFiles);
+  const files = await walkFiles(root);
+  const affected: { path: string; links: number }[] = [];
+  let totalLinks = 0;
+
+  for (const currentPath of files) {
+    if (!/\.md$/i.test(currentPath)) continue;
+    const oldPath = inverse.get(currentPath) ?? currentPath;
+    const absolute = path.join(root, currentPath);
+    const text = await fs.readFile(absolute, 'utf8');
+    const updated = rewriteText(text, oldPath, currentPath, renames, uniqueBasenames);
+    if (updated === text) continue;
+
+    const oldLines = text.split('\n');
+    const newLines = updated.split('\n');
+    let links = 0;
+    for (let index = 0; index < oldLines.length; index += 1) {
+      if (oldLines[index] !== newLines[index]) links += countLinkTokens(oldLines[index]);
+    }
+    affected.push({ path: currentPath, links: Math.max(1, links) });
+    totalLinks += Math.max(1, links);
+  }
+
+  return { files: affected, totalLinks };
+}
+
 export async function collectFolderRenames(
   root: string,
   from: string,

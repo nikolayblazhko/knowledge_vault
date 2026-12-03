@@ -1,7 +1,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { HttpError } from './http.js';
-import { collectFolderRenames, normalizeRelative, rewriteLinksAfterMove, type RenameMap } from './links.js';
+import {
+  collectFolderRenames,
+  normalizeRelative,
+  previewLinksAfterMove,
+  rewriteLinksAfterMove,
+  type RenameMap,
+} from './links.js';
 import { walkFiles } from './files.js';
 
 const INVALID_NAME = /[<>:"|?*\u0000-\u001f]/;
@@ -113,6 +119,57 @@ export async function moveEntry(
   await pruneEmptyParents(root, from);
 
   return { type, moved: renames.size, linksUpdated };
+}
+
+export async function previewMove(
+  root: string,
+  from: string,
+  to: string,
+): Promise<{
+  type: 'file' | 'dir';
+  moved: number;
+  linksUpdated: number;
+  files: { path: string; links: number }[];
+}> {
+  if (from === to) throw new HttpError(400, 'Пути совпадают', 'same_path');
+  if (/\.md$/i.test(from) !== /\.md$/i.test(to)) {
+    throw new HttpError(400, 'Заметка должна остаться markdown-файлом', 'invalid_extension');
+  }
+
+  const absoluteFrom = path.join(root, from);
+  const absoluteTo = path.join(root, to);
+  const stat = await fs.stat(absoluteFrom).catch(() => null);
+  if (!stat) throw new HttpError(404, 'Файл или папка не найдены', 'not_found');
+  if (await exists(absoluteTo)) throw new HttpError(409, 'Цель уже существует', 'path_exists');
+
+  const parent = path.dirname(absoluteTo);
+  if (!(await exists(parent))) {
+    throw new HttpError(404, 'Папка назначения не найдена', 'parent_missing');
+  }
+
+  const type = stat.isDirectory() ? 'dir' : 'file';
+  if (type === 'dir' && (to === from || to.startsWith(`${from}/`))) {
+    throw new HttpError(400, 'Нельзя переместить папку внутрь себя', 'invalid_move');
+  }
+
+  let renames: RenameMap = new Map();
+  let files: string[] = [];
+  if (type === 'dir') {
+    const collected = await collectFolderRenames(root, from, to);
+    renames = collected.renames;
+    files = collected.files;
+  } else {
+    renames.set(from, to);
+    files = [from];
+  }
+
+  const preview = await previewLinksAfterMove(root, renames, files);
+  return {
+    type,
+    moved: renames.size,
+    linksUpdated: preview.totalLinks,
+    files: preview.files,
+  };
 }
 
 export async function deleteEntry(

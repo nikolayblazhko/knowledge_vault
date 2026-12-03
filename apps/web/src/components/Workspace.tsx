@@ -39,6 +39,7 @@ import { ConnectDialog } from './ConnectDialog';
 import { UnsavedCloseDialog } from './UnsavedCloseDialog';
 import { CreateNoteDialog } from './CreateNoteDialog';
 import { RenameDialog } from './RenameDialog';
+import { PathPreviewDialog } from './PathPreviewDialog';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ContextPanel } from './ContextPanel';
 import { HistoryPanel } from './HistoryPanel';
@@ -205,6 +206,7 @@ export function Workspace({
   const [connectOpen, setConnectOpen] = useState(false);
   const [createDialog, setCreateDialog] = useState<CreateDialog | null>(null);
   const [renameTarget, setRenameTarget] = useState<string | null>(null);
+  const [moveRequest, setMoveRequest] = useState<{ from: string; to: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -1112,8 +1114,25 @@ export function Workspace({
     [currentId, renameTarget, dirty, activePath, tree, refreshTree, relocateOpenNote, loadNote],
   );
 
+  const previewRename = useCallback(
+    async (name: string) => {
+      if (!currentId || !renameTarget) return null;
+      const node = findTreeNode(tree, renameTarget);
+      const isDir = node?.type === 'dir';
+      const dir = dirOf(renameTarget);
+      let nextName = name.trim();
+      if (!isDir && /\.md$/i.test(renameTarget) && !/\.md$/i.test(nextName)) {
+        nextName = `${nextName}.md`;
+      }
+      const to = dir ? `${dir}/${nextName}` : nextName;
+      if (to === renameTarget) return null;
+      return api.previewMovePath(currentId, renameTarget, to);
+    },
+    [currentId, renameTarget, tree],
+  );
+
   const moveEntry = useCallback(
-    async (from: string, toDir: string) => {
+    (from: string, toDir: string) => {
       if (!currentId) return;
       if (dirty && (activePath === from || activePath?.startsWith(`${from}/`))) {
         setError('Сначала сохраните изменения в открытой заметке');
@@ -1123,29 +1142,35 @@ export function Workspace({
       const currentDir = dirOf(from);
       const to = toDir ? `${toDir}/${baseOf(from)}` : baseOf(from);
       if (to === from || currentDir === toDir) return;
-
-      const node = findTreeNode(tree, from);
-      const isDir = node?.type === 'dir';
-      try {
-        const result = await api.movePath(currentId, from, to);
-        await refreshTree(currentId);
-        await relocateOpenNote(from, to, Boolean(isDir));
-        setVaults((previous) =>
-          previous.map((vault) =>
-            vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
-          ),
-        );
-        setToast(
-          result.linksUpdated > 0
-            ? `Перемещено · обновлено ссылок: ${result.linksUpdated}`
-            : 'Перемещено и закоммичено',
-        );
-      } catch (err) {
-        setError(describeError(err));
-      }
+      setMoveRequest({ from, to });
     },
-    [currentId, dirty, activePath, tree, refreshTree, relocateOpenNote],
+    [currentId, dirty, activePath],
   );
+
+  const performMove = useCallback(async () => {
+    if (!currentId || !moveRequest) return;
+    const { from, to } = moveRequest;
+    if (dirty && (activePath === from || activePath?.startsWith(`${from}/`))) {
+      throw new Error('Сначала сохраните изменения в открытой заметке');
+    }
+    const node = findTreeNode(tree, from);
+    const isDir = node?.type === 'dir';
+
+    const result = await api.movePath(currentId, from, to);
+    await refreshTree(currentId);
+    await relocateOpenNote(from, to, Boolean(isDir));
+    setVaults((previous) =>
+      previous.map((vault) =>
+        vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
+      ),
+    );
+    setToast(
+      result.linksUpdated > 0
+        ? `Перемещено · обновлено ссылок: ${result.linksUpdated}`
+        : 'Перемещено и закоммичено',
+    );
+    setMoveRequest(null);
+  }, [currentId, moveRequest, tree, refreshTree, relocateOpenNote, dirty, activePath]);
 
   const removeEntry = useCallback(async () => {
     if (!currentId || !deleteTarget) return;
@@ -2048,6 +2073,16 @@ export function Workspace({
           isMarkdown={/\.md$/i.test(renameTarget)}
           onClose={() => setRenameTarget(null)}
           onRename={renameEntry}
+          onPreview={previewRename}
+        />
+      )}
+      {moveRequest && currentId && (
+        <PathPreviewDialog
+          vaultId={currentId}
+          from={moveRequest.from}
+          to={moveRequest.to}
+          onClose={() => setMoveRequest(null)}
+          onConfirm={performMove}
         />
       )}
       {deleteTarget && (

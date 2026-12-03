@@ -130,3 +130,11 @@ export type NoteLinks = {
   backlinks: NoteLinkItem[];
   mentions: NoteLinkItem[];
 };
+
+
+export type PathPreview = {
+  type: 'file' | 'dir';
+  moved: number;
+  linksUpdated: number;
+  files: { path: string; links: number }[];
+};
