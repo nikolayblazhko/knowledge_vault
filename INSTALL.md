@@ -8,8 +8,8 @@
 в [BETA-RELEASE.md](BETA-RELEASE.md).
 
 > **Доступ к исходникам.** Репозиторий `nikolayblazhko/knowledge_vault` сейчас приватный.
-> Для установки нужен SSH-ключ с доступом на чтение к нему или архив релиза. Если репозиторий
-> станет публичным, команды клонирования можно заменить на HTTPS.
+> Для установки нужен HTTPS-токен с доступом на чтение или SSH-ключ. Если репозиторий станет
+> публичным, токен и ключ не понадобятся.
 
 ## Короткая версия
 
@@ -17,11 +17,13 @@
 # Ubuntu, Docker и доступ к репозиторию уже есть
 sudo mkdir -p /opt/vault && sudo chown "$USER":"$USER" /opt/vault
 git clone --branch v0.6.0-beta.1 --depth 1 \
-  git@github.com:nikolayblazhko/knowledge_vault.git /opt/vault
+  https://github.com/nikolayblazhko/knowledge_vault.git /opt/vault
+# приватный репозиторий: username + personal access token с правом repo read
 cd /opt/vault
 ./scripts/init.sh
 nano .env                    # APP_PORT и ALLOWED_ORIGINS
 docker compose up -d --build
+# первый запуск: дождитесь healthy у api/web, затем
 ./scripts/smoke.sh
 ```
 
@@ -38,7 +40,8 @@ docker compose up -d --build
 | CPU / RAM | 2 vCPU / 4 ГБ | Для небольших vault достаточно |
 | Диск | 20 ГБ | Зависит от размера репозитория и вложений |
 | Docker | Engine + Compose v2 | Ставится на шаге 2 |
-| Доступ к исходникам | SSH-ключ или архив | Для первого клонирования приватного репозитория |
+| Python 3 + venv | 3.10+ | Только для Ansible: `python3-venv` / `python3.10-venv` |
+| Доступ к исходникам | HTTPS-токен или SSH-ключ | Для первого клонирования приватного репозитория |
 | Для HTTPS | Домен + порты 80/443 | A-запись домена указывает на сервер |
 
 Пользователь должен иметь `sudo` и доступ по SSH. Все команды ниже выполняются на сервере,
@@ -60,16 +63,38 @@ docker run --rm hello-world
 
 ## 3. Код нужной версии
 
-Для первого клонирования приватного репозитория создайте отдельный ключ и добавьте его
-в GitHub: **Settings → Deploy keys → Add deploy key**, доступ только на чтение. Если
-`/opt/vault` уже содержит клон, этот шаг и ключ для Ansible не нужны.
+### Вариант 1: HTTPS (проще)
+
+Для приватного репозитория GitHub попросит username и **personal access token** вместо пароля.
+Токену достаточно scope `repo` (read). Токен не сохраняйте в URL и не коммитьте.
+
+```bash
+sudo mkdir -p /opt/vault
+sudo chown "$USER":"$USER" /opt/vault
+
+git clone --branch v0.6.0-beta.1 --depth 1 \
+  https://github.com/nikolayblazhko/knowledge_vault.git /opt/vault
+
+cd /opt/vault
+git describe --tags --always
+```
+
+Если репозиторий станет публичным, токен не понадобится. Для `git pull` в будущем
+настройте credential helper или используйте SSH-вариант ниже.
+
+### Вариант 2: SSH-ключ
+
+SSH-ключ нужен, если вы клонируете приватный репозиторий по SSH или если Ansible ставит
+Vault на **чистый** сервер и сам делает первый `git clone`. Если `/opt/vault` уже содержит
+клон, этот ключ для Ansible не требуется.
 
 ```bash
 ssh-keygen -t ed25519 -C "vault-source" -f ~/.ssh/vault_source -N ""
 cat ~/.ssh/vault_source.pub
 ```
 
-Клонируйте тег релиза:
+Добавьте публичную часть в GitHub: **Settings → Deploy keys → Add deploy key**, доступ
+только на чтение. Затем:
 
 ```bash
 sudo mkdir -p /opt/vault
@@ -83,9 +108,6 @@ cd /opt/vault
 git describe --tags --always
 ```
 
-Ожидаемо: `v0.6.0-beta.1`. Если репозиторий публичный, используйте
-`git clone --branch v0.6.0-beta.1 --depth 1 https://github.com/nikolayblazhko/knowledge_vault.git /opt/vault`.
-
 Чтобы `git fetch/pull` работал без длинных переменных, добавьте в `~/.ssh/config`:
 
 ```sshconfig
@@ -94,6 +116,9 @@ Host github.com
   IdentitiesOnly yes
   StrictHostKeyChecking accept-new
 ```
+
+> Это ключ **к исходникам Vault**, а не к репозиторию заметок. Для заметок приложение
+> создаёт отдельный deploy-ключ само и показывает его в настройках vault.
 
 ## 4. Конфигурация `.env`
 
@@ -139,6 +164,10 @@ docker compose ps
 curl -fsS http://127.0.0.1:8080/api/health
 ./scripts/smoke.sh
 ```
+
+Первый запуск может занять 10–30 секунд: Postgres применяет миграции, API и web проходят
+healthcheck, Caddy выпускает сертификат. Если страница открылась, но ещё «крутится» —
+подождите и проверьте `docker compose ps`; не перезапускайте стек сразу.
 
 `smoke.sh` проверяет health, `/api/version` и отдачу интерфейса. Ожидаемо: версия
 `0.6.0-beta.1` и `Smoke OK`.
@@ -268,6 +297,9 @@ cd /opt/vault
 На машине, откуда ставите:
 
 ```bash
+sudo apt install -y python3-venv
+# Ubuntu 22.04: sudo apt install -y python3.10-venv
+
 python3 -m venv .venv
 . .venv/bin/activate
 pip install ansible-core
@@ -319,6 +351,8 @@ docker compose logs -f web --tail=50
 | Caddy не получает сертификат | DNS ещё не обновился, порт 80 закрыт, домен не совпадает |
 | API перезапускается | `docker compose logs api`; чаще всего `DATABASE_URL` или миграции |
 | Пустой интерфейс после обновления | `docker compose up -d --build web`; проверьте `GIT_SHA` в `/api/version` |
+| Долго не открывается после старта | подождите 10–30 с; `docker compose ps`, `docker compose logs web` |
+| Страница висит, а `curl` работает | очистите HTTP/3-кэш браузера или откройте приватное окно; в текущей версии h3 отключён |
 
 ## 13. Удаление
 

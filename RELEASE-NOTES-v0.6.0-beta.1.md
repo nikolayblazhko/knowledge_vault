@@ -25,8 +25,10 @@ Postgres хранит только поисковый индекс и его м�
 приватный). Пошаговая инструкция — в [INSTALL.md](INSTALL.md).
 
 ```bash
+sudo mkdir -p /opt/vault && sudo chown "$USER":"$USER" /opt/vault
 git clone --branch v0.6.0-beta.1 --depth 1 \
-  git@github.com:nikolayblazhko/knowledge_vault.git /opt/vault
+  https://github.com/nikolayblazhko/knowledge_vault.git /opt/vault
+# приватный репозиторий: username + personal access token с правом repo read
 cd /opt/vault
 ./scripts/init.sh
 nano .env

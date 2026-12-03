@@ -61,15 +61,16 @@ Postgres хранит только поисковый индекс, его мо�
 Нужны Linux-сервер с Docker (Ubuntu 22.04/24.04 подходит), 2 vCPU, 4 ГБ RAM и доступ к
 репозиторию исходников. Для HTTPS — домен, указывающий на сервер.
 
-> Репозиторий `nikolayblazhko/knowledge_vault` сейчас приватный. Для установки нужен доступ
-> к нему: SSH-ключ с доступом на чтение или архив релиза. Если репозиторий станет публичным,
-> команды ниже не меняются.
+> Репозиторий `nikolayblazhko/knowledge_vault` сейчас приватный. Для установки нужен доступ:
+> HTTPS-токен с правом чтения или SSH-ключ. Если репозиторий станет публичным, команды ниже
+> не меняются.
 
 ```bash
 # 1. Код нужной версии
 sudo mkdir -p /opt/vault && sudo chown "$USER":"$USER" /opt/vault
 git clone --branch v0.6.0-beta.1 --depth 1 \
-  git@github.com:nikolayblazhko/knowledge_vault.git /opt/vault
+  https://github.com/nikolayblazhko/knowledge_vault.git /opt/vault
+# приватный репозиторий: username + personal access token с правом repo read
 cd /opt/vault
 
 # 2. Секреты и настройки
@@ -86,6 +87,10 @@ docker compose up -d --build
 
 Зарегистрируйте аккаунт и подключите репозиторий с заметками: HTTPS-ссылку с токеном,
 SSH-ссылку с deploy-ключом или уже существующий репозиторий на сервере.
+
+Первый запуск может занять 10–30 секунд: миграции, healthchecks и сертификат Caddy.
+Для установки через Ansible на машине-контроллере нужен Python venv:
+`sudo apt install python3-venv` (на Ubuntu 22.04 — `python3.10-venv`).
 
 Подробная установка с нуля, HTTPS, файрвол, бэкапы, восстановление, обновление и Ansible —
 в **[INSTALL.md](INSTALL.md)**.

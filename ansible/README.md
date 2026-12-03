@@ -13,6 +13,9 @@
 - Для HTTPS — домен, указывающий на сервер, и открытые порты 80/443.
 
 ```bash
+sudo apt install -y python3-venv
+# Ubuntu 22.04: sudo apt install -y python3.10-venv
+
 python3 -m venv .venv
 . .venv/bin/activate
 pip install ansible-core

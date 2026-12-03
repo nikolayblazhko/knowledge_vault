@@ -48,8 +48,10 @@ sudo apt update && sudo apt install -y ca-certificates curl git openssl
 curl -fsSL https://get.docker.com | sudo sh
 sudo usermod -aG docker "$USER" && newgrp docker
 
+sudo mkdir -p /opt/vault && sudo chown "$USER":"$USER" /opt/vault
 git clone --branch v0.6.0-beta.1 --depth 1 \
-  git@github.com:nikolayblazhko/knowledge_vault.git /opt/vault
+  https://github.com/nikolayblazhko/knowledge_vault.git /opt/vault
+# приватный репозиторий: username + personal access token с правом repo read
 cd /opt/vault
 ./scripts/init.sh
 nano .env
@@ -59,6 +61,7 @@ docker compose up -d --build
 
 Ожидаемо:
 
+- первый запуск занимает 10–30 секунд: миграции, healthchecks и сертификат Caddy;
 - `docker compose ps` — сервисы запущены, health проходит;
 - `smoke.sh` печатает версию `0.6.0-beta.1` и `Smoke OK`;
 - после регистрации открывается пустое пространство и подключается репозиторий.
