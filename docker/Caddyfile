@@ -1,3 +1,11 @@
+{
+	servers {
+		# Docker publishes only TCP 443; advertising HTTP/3 makes browsers try
+		# unreachable UDP and stall before falling back to HTTP/2.
+		protocols h1 h2
+	}
+}
+
 {$VAULT_SITE_ADDRESS} {
 	encode gzip zstd
 
