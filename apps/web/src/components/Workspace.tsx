@@ -51,6 +51,22 @@ import { Sidebar } from './Sidebar';
 
 const LAST_VAULT = 'vault.lastVault';
 const lastNoteKey = (vaultId: string) => `vault.lastNote.${vaultId}`;
+const openDirsKey = (vaultId: string) => `vault.openDirs.${vaultId}`;
+
+function readOpenDirs(vaultId: string, tree: TreeNode[]): Set<string> | null {
+  const raw = localStorage.getItem(openDirsKey(vaultId));
+  if (raw === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    const existing = new Set(collectDirs(tree));
+    return new Set(
+      parsed.filter((value): value is string => typeof value === 'string' && existing.has(value)),
+    );
+  } catch {
+    return null;
+  }
+}
 
 const SYNC_LABELS: Record<string, string> = {
   ok: 'Синхронизировано',
@@ -127,6 +143,7 @@ export function Workspace({
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [treeLoading, setTreeLoading] = useState(false);
   const [openDirs, setOpenDirs] = useState<Set<string>>(new Set());
+  const treeLoadedRef = useRef<string | null>(null);
   const [notesOnly, setNotesOnly] = useState(
     () => localStorage.getItem('vault.notesOnly') === '1',
   );
@@ -374,6 +391,7 @@ export function Workspace({
     }
 
     let cancelled = false;
+    treeLoadedRef.current = null;
     setTreeLoading(true);
     setTabs([]);
     setNote(null);
@@ -392,7 +410,11 @@ export function Workspace({
         if (cancelled) return;
 
         setTree(treeResponse.tree);
-        setOpenDirs(new Set(collectDirs(treeResponse.tree)));
+        setOpenDirs(
+          readOpenDirs(currentId, treeResponse.tree) ??
+            new Set(collectDirs(treeResponse.tree)),
+        );
+        treeLoadedRef.current = currentId;
         setStatus(info.status);
         if (vaultSettings) {
           setNotesOnly(vaultSettings.settings.notesOnlyDefault);
@@ -475,6 +497,15 @@ export function Workspace({
   useEffect(() => {
     localStorage.setItem('vault.notesOnly', notesOnly ? '1' : '0');
   }, [notesOnly]);
+
+  useEffect(() => {
+    if (!currentId || treeLoadedRef.current !== currentId) return;
+    try {
+      localStorage.setItem(openDirsKey(currentId), JSON.stringify([...openDirs]));
+    } catch {
+      // Storage can be full or disabled; the tree still works for this session.
+    }
+  }, [currentId, openDirs]);
 
   useEffect(() => {
     localStorage.setItem('vault.sidebarWidth', String(sidebarWidth));

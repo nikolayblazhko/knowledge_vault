@@ -3,7 +3,7 @@ FROM node:22-alpine
 RUN apk add --no-cache git openssh-client
 
 ARG GIT_SHA=dev
-ARG APP_VERSION=0.6.0-beta.1
+ARG APP_VERSION=0.6.1-beta.1
 ENV GIT_SHA=$GIT_SHA
 ENV APP_VERSION=$APP_VERSION
 
