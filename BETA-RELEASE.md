@@ -80,6 +80,8 @@ cd /opt/vault
 ./scripts/backup.sh /var/backups/vault
 git fetch --tags --force
 git checkout -f v0.6.1-beta.1
+sed -i 's/^APP_VERSION=.*/APP_VERSION=0.6.1-beta.1/' .env
+sed -i "s/^GIT_SHA=.*/GIT_SHA=$(git rev-parse --short HEAD)/" .env
 docker compose up -d --build
 ./scripts/smoke.sh
 ```
