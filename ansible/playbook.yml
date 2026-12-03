@@ -15,6 +15,12 @@
     allowed_origins: "http://{{ ansible_host }}:{{ app_port }}"
     configure_firewall: true
     server_name: "{{ inventory_hostname }}"
+    vault_public_url: >-
+      {{ 'https://' ~ vault_site_address if vault_site_address != ':80'
+         else 'http://' ~ ansible_host ~ ':' ~ app_port }}
+    vault_health_url: >-
+      {{ 'https://' ~ vault_site_address ~ '/api/health' if vault_site_address != ':80'
+         else 'http://127.0.0.1:' ~ app_port ~ '/api/health' }}
 
   tasks:
     - name: Install base packages
@@ -134,22 +140,22 @@
           GIT_SHA=dev
       when: not env_file.stat.exists
 
-    - name: Build and start the stack
-      ansible.builtin.command: docker compose up -d --build
-      args:
-        chdir: "{{ vault_dir }}"
-      register: compose_up
-      changed_when: true
-
-    - name: Wait for API health
-      ansible.builtin.uri:
-        url: "http://127.0.0.1:{{ app_port }}/api/health"
-        status_code: 200
-      register: health
-      until: health.status == 200
-      retries: 30
-      delay: 5
-      changed_when: false
+    - name: Keep managed .env values in sync
+      ansible.builtin.lineinfile:
+        path: "{{ vault_dir }}/.env"
+        regexp: "^{{ item.key }}="
+        line: "{{ item.key }}={{ item.value }}"
+        owner: "{{ vault_user }}"
+        group: "{{ vault_user }}"
+        mode: "0600"
+      loop:
+        - { key: COOKIE_SECURE, value: "{{ cookie_secure | lower }}" }
+        - { key: ALLOWED_ORIGINS, value: "{{ allowed_origins }}" }
+        - { key: APP_PORT, value: "{{ app_port }}" }
+        - { key: HTTPS_PORT, value: "{{ https_port }}" }
+        - { key: VAULT_SITE_ADDRESS, value: "{{ vault_site_address }}" }
+      loop_control:
+        label: "{{ item.key }}"
 
     - name: Configure firewall
       when: configure_firewall | bool
@@ -168,9 +174,26 @@
           ansible.builtin.command: ufw --force enable
           changed_when: false
 
+    - name: Build and start the stack
+      ansible.builtin.command: docker compose up -d --build
+      args:
+        chdir: "{{ vault_dir }}"
+      register: compose_up
+      changed_when: true
+
+    - name: Wait for API health
+      ansible.builtin.uri:
+        url: "{{ vault_health_url }}"
+        status_code: 200
+      register: health
+      until: health.status == 200
+      retries: 30
+      delay: 5
+      changed_when: false
+
     - name: Show result
       ansible.builtin.debug:
         msg:
           - "Vault установлен в {{ vault_dir }}"
-          - "Откройте http://{{ ansible_host }}:{{ app_port }}"
+          - "Откройте {{ vault_public_url }}"
           - "Версия: {{ health.json.version | default('unknown') }}"

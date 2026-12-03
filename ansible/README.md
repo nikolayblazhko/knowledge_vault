@@ -77,8 +77,20 @@ cookie_secure=true
 allowed_origins=https://vault.example.com
 ```
 
-Запустите плейбук ещё раз. Caddy получит сертификат Let's Encrypt, если DNS уже указывает
-на сервер, а порт 80 доступен из интернета.
+Запустите плейбук ещё раз. Он обновит управляемые значения в существующем `.env`, откроет
+80/443 в ufw до запуска Caddy и перезапустит стек. Caddy получит сертификат Let's Encrypt,
+если DNS уже указывает на сервер, а порт 80 доступен из интернета.
+
+Проверка:
+
+```bash
+curl -I https://vault.example.com
+curl -fsS https://vault.example.com/api/health
+docker compose logs -f web
+```
+
+Сертификаты Caddy хранятся в томах `caddy-data` и `caddy-config`, поэтому переживают
+пересборку и обновление контейнера.
 
 ## Проверка
 

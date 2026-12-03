@@ -157,14 +157,21 @@ curl -fsS http://127.0.0.1:8080/api/health
 2. Порты 80 и 443 открыты (см. шаг 7).
 3. В `.env` выставлены `APP_PORT=80`, `HTTPS_PORT=443`, `VAULT_SITE_ADDRESS=vault.example.com`,
    `COOKIE_SECURE=true`, `ALLOWED_ORIGINS=https://vault.example.com`.
-4. Перезапуск:
+4. Открой порты до запуска Caddy (если ещё не открыты):
+
+```bash
+sudo ufw allow 80,443/tcp
+```
+
+5. Перезапуск:
 
 ```bash
 docker compose up -d
 docker compose logs -f web
 ```
 
-Caddy сам получит сертификат Let's Encrypt и будет продлевать его. Проверка:
+Caddy сам получит сертификат Let's Encrypt и будет продлевать его. Сертификаты лежат в томах
+`caddy-data` и `caddy-config` и переживают пересборку. Проверка:
 
 ```bash
 curl -I https://vault.example.com
