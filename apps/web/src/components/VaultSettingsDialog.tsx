@@ -121,11 +121,11 @@ export function VaultSettingsDialog({
         className="modal vault-settings"
         role="dialog"
         aria-modal="true"
-        aria-label="Настройки vault"
+        aria-label="Настройки репозитория"
       >
         <div className="modal-head">
           <div>
-            <h2>Настройки vault</h2>
+            <h2>Настройки репозитория</h2>
             <p>{name || vault.name}</p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Закрыть">

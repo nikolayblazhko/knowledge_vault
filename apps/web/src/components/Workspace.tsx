@@ -1668,6 +1668,7 @@ export function Workspace({
           onCloseMobile={() => setMobileNavOpen(false)}
           onResizeStart={startResize('sidebar')}
           onResizeReset={() => setSidebarWidth(264)}
+          onCollapseAll={() => setOpenDirs(new Set())}
           onOpen={(path) => {
             setMobileNavOpen(false);
             openNote(path);
@@ -2143,7 +2144,7 @@ export function Workspace({
           onVaultSettingsSaved={(value) => {
             setNotesOnly(value.notesOnlyDefault);
             localStorage.setItem('vault.notesOnly', value.notesOnlyDefault ? '1' : '0');
-            setToast('Настройки vault сохранены');
+            setToast('Настройки репозитория сохранены');
           }}
           onVaultDeleted={() => {
             const remaining = vaults.filter((vault) => vault.id !== activeVault.id);

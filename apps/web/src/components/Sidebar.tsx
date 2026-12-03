@@ -43,6 +43,7 @@ type Props = {
   onCloseMobile: () => void;
   onResizeStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onResizeReset: () => void;
+  onCollapseAll: () => void;
 };
 
 type MenuState = { node: TreeNode | null; x: number; y: number } | null;
@@ -71,6 +72,7 @@ export function Sidebar({
   onCloseMobile,
   onResizeStart,
   onResizeReset,
+  onCollapseAll,
 }: Props) {
   const [menu, setMenu] = useState<MenuState>(null);
   const [dropDir, setDropDir] = useState<string | null>(null);
@@ -223,7 +225,7 @@ export function Sidebar({
         )}
       </div>
 
-      <button className="side-vault" onClick={onVaultSettings} title="Настройки vault">
+      <button className="side-vault" onClick={onVaultSettings} title="Настройки репозитория">
         <FolderIcon />
         <span className="side-vault-name">{vaultName}</span>
         <GearIcon className="side-vault-gear" />
@@ -270,6 +272,14 @@ export function Sidebar({
                   <div className="context-sep" />
                 </>
               )}
+              <button
+                onClick={() => {
+                  onCollapseAll();
+                  setMenu(null);
+                }}
+              >
+                <ChevronIcon /> Свернуть все папки
+              </button>
               <button
                 onClick={() => {
                   onRename(menu.node!.path);
@@ -319,11 +329,19 @@ export function Sidebar({
               <div className="context-sep" />
               <button
                 onClick={() => {
+                  onCollapseAll();
+                  setMenu(null);
+                }}
+              >
+                <ChevronIcon /> Свернуть все папки
+              </button>
+              <button
+                onClick={() => {
                   onVaultSettings();
                   setMenu(null);
                 }}
               >
-                <GearIcon /> Настройки vault
+                <GearIcon /> Настройки репозитория
               </button>
             </>
           )}

@@ -160,7 +160,7 @@ export function SearchBox({
       },
       {
         key: 'vault-settings',
-        title: 'Настройки vault',
+        title: 'Настройки репозитория',
         hint: 'репозиторий',
         keywords: 'vault repo remote ssh настройки репозиторий',
         run: onVaultSettings,

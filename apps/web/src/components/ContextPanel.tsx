@@ -149,7 +149,7 @@ export function ContextPanel({
       ) {
         nodes.shift();
       }
-      const threshold = container.getBoundingClientRect().top + 70;
+      const threshold = container.getBoundingClientRect().top + 90;
       let active = 0;
       nodes.forEach((node, index) => {
         if (node.getBoundingClientRect().top <= threshold) active = index;
