@@ -55,7 +55,9 @@ import { AllPagesPage } from './AllPagesPage';
 import { HealthPage } from './HealthPage';
 import { ActivityPage } from './ActivityPage';
 import { SearchPage } from './SearchPage';
+import { FavoritesPage } from './FavoritesPage';
 import { latestReadingPosition } from '../readingPosition';
+import { readFavorites, writeFavorites } from '../favorites';
 import { PathPreviewDialog } from './PathPreviewDialog';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ContextPanel } from './ContextPanel';
@@ -223,7 +225,7 @@ export function Workspace({
   const [connectOpen, setConnectOpen] = useState(false);
   const [createDialog, setCreateDialog] = useState<CreateDialog | null>(null);
   const [mainView, setMainView] = useState<
-    'home' | 'all' | 'search' | 'health' | 'activity' | 'note'
+    'home' | 'all' | 'favorites' | 'search' | 'health' | 'activity' | 'note'
   >('home');
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [pagesLoading, setPagesLoading] = useState(false);
@@ -232,6 +234,7 @@ export function Workspace({
   const [healthLoading, setHealthLoading] = useState(false);
   const [activity, setActivity] = useState<ActivityCommit[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
+  const [favorites, setFavorites] = useState<string[]>([]);
   const [renameTarget, setRenameTarget] = useState<string | null>(null);
   const [moveRequest, setMoveRequest] = useState<{ from: string; to: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -559,6 +562,24 @@ export function Workspace({
   }, [currentId, mainView, loadPages]);
 
   useEffect(() => {
+    setFavorites(currentId ? readFavorites(currentId) : []);
+  }, [currentId]);
+
+  const toggleFavorite = useCallback(
+    (path: string) => {
+      if (!currentId) return;
+      setFavorites((previous) => {
+        const next = previous.includes(path)
+          ? previous.filter((item) => item !== path)
+          : [...previous, path];
+        writeFavorites(currentId, next);
+        return next;
+      });
+    },
+    [currentId],
+  );
+
+  useEffect(() => {
     if (!currentId) return;
     if (mainView === 'health') void loadHealth(currentId);
     if (mainView === 'activity') void loadActivity(currentId);
@@ -598,6 +619,11 @@ export function Workspace({
     if (!position) return null;
     return pages.some((page) => page.path === position.path) ? position : null;
   }, [currentId, pages, mainView]);
+
+  const favoritePages = useMemo(
+    () => pages.filter((page) => favorites.includes(page.path)),
+    [pages, favorites],
+  );
 
   const hasNotes = useMemo(() => hasAnyNote(tree), [tree]);
   const visibleTree = useMemo(() => filterTree(tree, notesOnly), [tree, notesOnly]);
@@ -1886,6 +1912,8 @@ export function Workspace({
             setMainView('all');
             setPageFolder('');
           }}
+          onOpenFavorites={() => setMainView('favorites')}
+          favoritesCount={favorites.length}
           onOpenSearch={() => setMainView('search')}
           onOpenHealth={() => setMainView('health')}
           onOpenActivity={() => setMainView('activity')}
@@ -2093,6 +2121,10 @@ export function Workspace({
                 }}
                 previousPage={previousPage}
                 nextPage={nextPage}
+                favorite={note ? favorites.includes(note.path) : false}
+                onToggleFavorite={() => {
+                  if (note) toggleFavorite(note.path);
+                }}
               />
             </div>
 
@@ -2184,6 +2216,8 @@ export function Workspace({
               latest={latestPosition}
               loading={pagesLoading}
               onOpen={openNote}
+              favorites={favoritePages}
+              onFavorites={() => setMainView('favorites')}
               onAllPages={() => {
                 setPageFolder('');
                 setMainView('all');
@@ -2205,6 +2239,15 @@ export function Workspace({
               onFolder={setPageFolder}
               onOpen={openNote}
               onCreate={() => setCreateDialog({ kind: 'note', dir: activeDir })}
+            />
+          )}
+
+          {mainView === 'favorites' && (
+            <FavoritesPage
+              pages={pages}
+              favorites={favorites}
+              onOpen={openNote}
+              onRemove={toggleFavorite}
             />
           )}
 

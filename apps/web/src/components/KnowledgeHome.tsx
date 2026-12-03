@@ -16,6 +16,8 @@ type Props = {
   latest: ReadingPosition | null;
   loading: boolean;
   onOpen: (path: string) => void;
+  favorites: PageSummary[];
+  onFavorites: () => void;
   onAllPages: () => void;
   onCreate: () => void;
   onCollection: (folder: string) => void;
@@ -36,6 +38,8 @@ export function KnowledgeHome({
   latest,
   loading,
   onOpen,
+  favorites,
+  onFavorites,
   onAllPages,
   onCreate,
   onCollection,
@@ -144,6 +148,20 @@ export function KnowledgeHome({
         </section>
 
         <aside className="knowledge-aside">
+          {favorites.length > 0 && (
+            <div className="knowledge-card">
+              <div className="knowledge-card-title">Избранное</div>
+              {favorites.slice(0, 4).map((page) => (
+                <button className="knowledge-fav" key={page.path} onClick={() => onOpen(page.path)}>
+                  <span>{page.title || pageName(page.path)}</span>
+                  <em>→</em>
+                </button>
+              ))}
+              <button className="knowledge-link" onClick={onFavorites}>
+                Все избранные →
+              </button>
+            </div>
+          )}
           <div className="knowledge-card">
             <div className="knowledge-card-title">База в цифрах</div>
             <div className="knowledge-stat">

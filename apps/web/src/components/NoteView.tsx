@@ -20,6 +20,7 @@ import {
   MoreIcon,
   PanelIcon,
   PaperclipIcon,
+  StarIcon,
   XIcon,
 } from '../icons';
 import { formatDateTime } from '../utils';
@@ -83,6 +84,8 @@ type Props = {
   onClose?: () => void;
   previousPage?: PageLink | null;
   nextPage?: PageLink | null;
+  favorite?: boolean;
+  onToggleFavorite?: () => void;
 };
 
 export function NoteView({
@@ -127,6 +130,8 @@ export function NoteView({
   onClose,
   previousPage,
   nextPage,
+  favorite,
+  onToggleFavorite,
 }: Props) {
   // Render Markdown only when it is actually visible. In Live/Source the
   // editor is the only view, so re-parsing the whole note on every keystroke
@@ -484,6 +489,17 @@ export function NoteView({
           {dirty && (
             <button className="btn subtle" onClick={onRevert} title="Вернуть версию с сервера">
               Отменить
+            </button>
+          )}
+          {onToggleFavorite && (
+            <button
+              className={favorite ? 'icon-btn favorite-btn active' : 'icon-btn favorite-btn'}
+              onClick={onToggleFavorite}
+              title={favorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+              aria-label={favorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+              aria-pressed={favorite}
+            >
+              <StarIcon />
             </button>
           )}
           <div className="mode-switch" role="group" aria-label="Режим редактора">

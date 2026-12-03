@@ -58,6 +58,12 @@ export const HealthIcon = (p: Props) => (
   </Svg>
 );
 
+export const StarIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.2 5.9-.9z" />
+  </Svg>
+);
+
 export const FolderIcon = (p: Props) => (
   <Svg {...p}>
     <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
