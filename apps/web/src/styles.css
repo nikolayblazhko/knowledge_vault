@@ -4047,3 +4047,57 @@ body.resizing * {
 .btn.primary.save-dirty {
   box-shadow: 0 0 0 3px var(--accent-soft), 0 0 18px rgba(45, 212, 191, 0.12);
 }
+
+/* ---------- continue reading ---------- */
+.resume-reading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: -2px 0 18px;
+  padding: 3px 4px 3px 3px;
+  border: 1px solid var(--accent-line);
+  border-radius: 7px;
+  background: var(--accent-soft);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.resume-reading-main {
+  min-width: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resume-reading-main:hover {
+  background: var(--accent-soft);
+}
+
+.resume-reading-main span {
+  color: var(--text-2);
+}
+
+.resume-reading-close {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.resume-reading-close:hover {
+  background: var(--bg-elev);
+  color: var(--text);
+}
