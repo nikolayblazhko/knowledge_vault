@@ -12,12 +12,13 @@
     https_port: 443
     vault_site_address: ":80"
     cookie_secure: false
-    allowed_origins: "http://{{ ansible_host }}:{{ app_port }}"
+    vault_host: "{{ ansible_host | default(inventory_hostname) }}"
+    allowed_origins: "http://{{ vault_host }}:{{ app_port }}"
     configure_firewall: true
     server_name: "{{ inventory_hostname }}"
     vault_public_url: >-
       {{ 'https://' ~ vault_site_address if vault_site_address != ':80'
-         else 'http://' ~ ansible_host ~ ':' ~ app_port }}
+         else 'http://' ~ vault_host ~ ':' ~ app_port }}
     vault_health_url: >-
       {{ 'https://' ~ vault_site_address ~ '/api/health' if vault_site_address != ':80'
          else 'http://127.0.0.1:' ~ app_port ~ '/api/health' }}
