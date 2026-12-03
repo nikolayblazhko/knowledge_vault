@@ -10,7 +10,7 @@ type Props = {
   onVaultSettingsSaved: (settings: VaultSettingsInfo['settings']) => void;
   onVaultDeleted: () => void;
   onRemoteDisconnected: () => void;
-  onSync: () => void;
+  onSync: () => Promise<void>;
 };
 
 export function VaultSettingsDialog({
@@ -28,6 +28,7 @@ export function VaultSettingsDialog({
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -73,6 +74,19 @@ export function VaultSettingsDialog({
       setError(describeError(err));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function syncNow() {
+    if (syncing) return;
+    setSyncing(true);
+    setError(null);
+    try {
+      await onSync();
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setSyncing(false);
     }
   }
 
@@ -167,12 +181,11 @@ export function VaultSettingsDialog({
                 </div>
                 <button
                   className="btn"
-                  onClick={() => {
-                    onSync();
-                    onClose();
-                  }}
+                  onClick={() => void syncNow()}
+                  disabled={syncing}
                 >
-                  Синхронизировать
+                  {syncing && <IconSpinner className="spin" />}
+                  {syncing ? 'Синхронизирую…' : 'Синхронизировать'}
                 </button>
               </div>
 
@@ -251,7 +264,7 @@ export function VaultSettingsDialog({
           <button className="btn" onClick={onClose} disabled={saving}>
             Закрыть
           </button>
-          <button className="btn primary" onClick={() => void save()} disabled={saving || loading}>
+          <button className="btn primary" onClick={() => void save()} disabled={saving || loading || syncing}>
             {saving && <IconSpinner className="spin" />}
             Сохранить
           </button>

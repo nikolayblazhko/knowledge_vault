@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { api, describeError } from '../api';
 import type { Note, NoteLinks } from '../types';
 import { BookIcon, LinkIcon, XIcon } from '../icons';
@@ -85,6 +92,7 @@ export function ContextPanel({
   const [links, setLinks] = useState<NoteLinks | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const scrollLockRef = useRef(0);
 
   useEffect(() => {
     if (!notePath) {
@@ -124,17 +132,21 @@ export function ContextPanel({
   const backlinks = links?.backlinks ?? [];
   const mentions = links?.mentions ?? [];
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    scrollLockRef.current = 0;
     setActiveHeading(0);
   }, [notePath]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (tab !== 'outline' || mode !== 'reading' || headings.length === 0) return;
 
     const container = document.querySelector('.note-scroll');
     if (!(container instanceof HTMLElement)) return;
 
     const updateActive = () => {
+      // Clicking an outline item starts a smooth scroll. During that animation
+      // do not let intermediate sections steal the active state.
+      if (Date.now() < scrollLockRef.current) return;
       if (container.scrollTop + container.clientHeight >= container.scrollHeight - 4) {
         setActiveHeading(Math.max(0, headings.length - 1));
         return;
@@ -163,6 +175,7 @@ export function ContextPanel({
   }, [tab, mode, headings.length, notePath, note?.title]);
 
   function jumpToHeading(index: number) {
+    scrollLockRef.current = Date.now() + 700;
     setActiveHeading(index);
     window.dispatchEvent(new CustomEvent('vault:outline-jump', { detail: { index } }));
   }

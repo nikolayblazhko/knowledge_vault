@@ -2162,7 +2162,7 @@ export function Workspace({
               setToast('Remote отключён, коммиты остались локально');
             });
           }}
-          onSync={() => void sync()}
+          onSync={() => sync()}
         />
       )}
       {focusMode && (
