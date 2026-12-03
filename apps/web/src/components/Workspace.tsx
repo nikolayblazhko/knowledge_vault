@@ -324,8 +324,13 @@ export function Workspace({
     const response = await api.tree(vaultId);
     setTree(response.tree);
     setOpenDirs((previous) => {
+      const existing = new Set(collectDirs(response.tree));
       const next = new Set(previous);
-      for (const dir of collectDirs(response.tree)) next.add(dir);
+      // Preserve the user's expand/collapse choices; only drop folders that
+      // disappeared after a move or delete.
+      for (const dir of next) {
+        if (!existing.has(dir)) next.delete(dir);
+      }
       return next;
     });
     return response.tree;

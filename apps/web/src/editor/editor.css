@@ -130,14 +130,15 @@
 }
 
 .cm-link {
-  color: var(--accent);
+  color: var(--link, #7dd3fc);
   text-decoration: underline;
+  text-decoration-thickness: 1px;
   text-underline-offset: 2px;
 }
 
 .cm-wikilink {
-  color: var(--accent);
-  border-bottom: 1px solid var(--accent-line);
+  color: var(--wiki-link, #5eead4);
+  border-bottom: 1px solid currentColor;
   padding-bottom: 0.5px;
 }
 

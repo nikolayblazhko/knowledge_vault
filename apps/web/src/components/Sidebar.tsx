@@ -45,7 +45,7 @@ type Props = {
   onResizeReset: () => void;
 };
 
-type MenuState = { node: TreeNode; x: number; y: number } | null;
+type MenuState = { node: TreeNode | null; x: number; y: number } | null;
 
 export function Sidebar({
   tree,
@@ -107,6 +107,18 @@ export function Sidebar({
     });
   }
 
+  function openPanelMenu(event: MouseEvent) {
+    event.preventDefault();
+    const target = event.target as HTMLElement;
+    if (target.closest('.tree-row, .context-menu')) return;
+    if (target.closest('.tree-root')) onSelectDir('');
+    setMenu({
+      node: null,
+      x: Math.min(event.clientX, window.innerWidth - 240),
+      y: Math.min(event.clientY, window.innerHeight - 180),
+    });
+  }
+
   function handleRootDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
     event.stopPropagation();
@@ -118,7 +130,10 @@ export function Sidebar({
   }
 
   return (
-    <aside className={mobileOpen ? 'sidebar mobile-open' : 'sidebar'}>
+    <aside
+      className={mobileOpen ? 'sidebar mobile-open' : 'sidebar'}
+      onContextMenu={openPanelMenu}
+    >
       <div className="side-head">
         <span className="side-title">Файлы</span>
         <span className="side-count">{notesCount}</span>
@@ -172,11 +187,10 @@ export function Sidebar({
           }}
           onDragLeave={() => setDropDir(null)}
           onDrop={handleRootDrop}
-          title="Корень vault: создавать заметки и папки здесь"
+          title={`${vaultName}: корень репозитория — создавать заметки и папки здесь`}
         >
           <FolderIcon className="row-icon" />
-          <span className="row-name">Корень vault</span>
-          <span className="tree-root-label">root</span>
+          <span className="row-name">{vaultName}</span>
         </button>
 
         {loading ? (
@@ -233,54 +247,86 @@ export function Sidebar({
           style={{ left: menu.x, top: menu.y }}
           onMouseDown={(event) => event.stopPropagation()}
         >
-          {menu.node.type === 'dir' && (
+          {menu.node ? (
+            <>
+              {menu.node.type === 'dir' && (
+                <>
+                  <button
+                    onClick={() => {
+                      onCreateNote(menu.node!.path);
+                      setMenu(null);
+                    }}
+                  >
+                    <PlusIcon /> Новая заметка здесь
+                  </button>
+                  <button
+                    onClick={() => {
+                      onCreateFolder(menu.node!.path);
+                      setMenu(null);
+                    }}
+                  >
+                    <FolderPlusIcon /> Новая папка здесь
+                  </button>
+                  <div className="context-sep" />
+                </>
+              )}
+              <button
+                onClick={() => {
+                  onRename(menu.node!.path);
+                  setMenu(null);
+                }}
+              >
+                <PencilIcon /> Переименовать <kbd>F2</kbd>
+              </button>
+              {menu.node.path.includes('/') && (
+                <button
+                  onClick={() => {
+                    onMove(menu.node!.path, '');
+                    setMenu(null);
+                  }}
+                >
+                  <FolderIcon /> Переместить в корень
+                </button>
+              )}
+              <button
+                className="danger"
+                onClick={() => {
+                  onDelete(menu.node!.path);
+                  setMenu(null);
+                }}
+              >
+                <TrashIcon /> Удалить
+              </button>
+            </>
+          ) : (
             <>
               <button
                 onClick={() => {
-                  onCreateNote(menu.node.path);
+                  onCreateNote(activeDir);
                   setMenu(null);
                 }}
               >
-                <PlusIcon /> Новая заметка здесь
+                <PlusIcon /> Новая заметка {activeDir ? `в «${activeDir}»` : 'в корне'}
               </button>
               <button
                 onClick={() => {
-                  onCreateFolder(menu.node.path);
+                  onCreateFolder(activeDir);
                   setMenu(null);
                 }}
               >
-                <FolderPlusIcon /> Новая папка здесь
+                <FolderPlusIcon /> Новая папка {activeDir ? `в «${activeDir}»` : 'в корне'}
               </button>
               <div className="context-sep" />
+              <button
+                onClick={() => {
+                  onVaultSettings();
+                  setMenu(null);
+                }}
+              >
+                <GearIcon /> Настройки vault
+              </button>
             </>
           )}
-          <button
-            onClick={() => {
-              onRename(menu.node.path);
-              setMenu(null);
-            }}
-          >
-            <PencilIcon /> Переименовать <kbd>F2</kbd>
-          </button>
-          {menu.node.path.includes('/') && (
-            <button
-              onClick={() => {
-                onMove(menu.node.path, '');
-                setMenu(null);
-              }}
-            >
-              <FolderIcon /> Переместить в корень
-            </button>
-          )}
-          <button
-            className="danger"
-            onClick={() => {
-              onDelete(menu.node.path);
-              setMenu(null);
-            }}
-          >
-            <TrashIcon /> Удалить
-          </button>
         </div>
       )}
     </aside>

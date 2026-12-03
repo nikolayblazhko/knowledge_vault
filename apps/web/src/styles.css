@@ -13,6 +13,8 @@
   --muted: #8b96a5;
   --faint: #69737f;
   --accent: #2dd4bf;
+  --link: #7dd3fc;
+  --wiki-link: #5eead4;
   --accent-soft: rgba(45, 212, 191, 0.13);
   --accent-line: rgba(45, 212, 191, 0.45);
   --danger: #f87171;
@@ -3683,6 +3685,8 @@ body.resizing * {
   --muted: #667085;
   --faint: #98a2b3;
   --code-bg: #f4f6f8;
+  --link: #1d4ed8;
+  --wiki-link: #0f766e;
   --accent-strong: #0f766e;
   --on-accent: #ffffff;
   --danger: #b42318;
