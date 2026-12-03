@@ -1397,7 +1397,22 @@ kbd {
 .markdown ul,
 .markdown ol {
   margin: 0 0 16px;
-  padding-left: 22px;
+  padding-left: 26px;
+  list-style: none;
+  counter-reset: md-order;
+}
+
+.markdown ol > li {
+  counter-increment: md-order;
+  position: relative;
+}
+
+.markdown ol > li::before {
+  content: counters(md-order, ".") ". ";
+  position: absolute;
+  left: -26px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
 }
 
 .markdown li {
@@ -1406,10 +1421,6 @@ kbd {
 
 .markdown li::marker {
   color: var(--faint);
-}
-
-.markdown ol li::marker {
-  color: var(--accent);
 }
 
 .markdown blockquote {

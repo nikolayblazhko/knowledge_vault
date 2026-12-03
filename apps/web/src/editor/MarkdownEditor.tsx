@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
 import { Compartment, EditorState } from '@codemirror/state';
 import { drawSelection, EditorView, keymap } from '@codemirror/view';
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { defaultHighlightStyle, foldKeymap, syntaxHighlighting } from '@codemirror/language';
 import {
@@ -276,7 +276,33 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
       extensions: [
         history(),
         drawSelection(),
-        keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap]),
+        keymap.of([
+          {
+            key: 'Ctrl-b',
+            run: (view) => {
+              applyMarkdownAction(view, 'bold');
+              return true;
+            },
+          },
+          {
+            key: 'Ctrl-i',
+            run: (view) => {
+              applyMarkdownAction(view, 'italic');
+              return true;
+            },
+          },
+          {
+            key: 'Ctrl-k',
+            run: (view) => {
+              applyMarkdownAction(view, 'link');
+              return true;
+            },
+          },
+          ...defaultKeymap,
+          indentWithTab,
+          ...historyKeymap,
+          ...foldKeymap,
+        ]),
         markdown({ base: markdownLanguage }),
         syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
         EditorView.lineWrapping,

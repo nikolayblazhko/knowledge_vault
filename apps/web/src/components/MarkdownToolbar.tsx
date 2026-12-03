@@ -32,6 +32,8 @@ const GROUPS: Button[][] = [
     { label: '1.', title: 'Нумерованный список', action: 'ordered' },
     { label: '☑', title: 'Чек-лист', action: 'task' },
     { label: '❝', title: 'Цитата', action: 'quote' },
+    { label: '⇥', title: 'Увеличить отступ (Tab)', action: 'indent' },
+    { label: '⇤', title: 'Уменьшить отступ (Shift+Tab)', action: 'outdent' },
   ],
   [
     { label: '{ }', title: 'Блок кода', action: 'codeblock' },

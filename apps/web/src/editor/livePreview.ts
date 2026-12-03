@@ -12,6 +12,7 @@ const HEADING_RE = /^(#{1,6})\s+/;
 const QUOTE_RE = /^>\s?/;
 const CALLOUT_RE = /^>\s*\[!([A-Za-z0-9-]+)\][+-]?\s*/;
 const TASK_RE = /^(\s*[-*+]\s+)\[([ xX])\]\s/;
+const ORDERED_RE = /^(\s*)\d+\.\s+/;
 const FENCE_RE = /^```/;
 const INLINE_RE =
   /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`|~~[^~\n]+~~|\[\[[^\]\n]+\]\]|\[[^\]\n]+\]\([^)\n]+\))/g;
@@ -52,6 +53,36 @@ const MARK = {
   link: Decoration.mark({ class: 'cm-link' }),
   wiki: Decoration.mark({ class: 'cm-wikilink' }),
 } as const;
+
+type OrderLevel = { indent: number; count: number };
+
+function nextOrderedNumber(indent: string, stack: OrderLevel[]): string {
+  const width = indent.replace(/\t/g, '    ').length;
+  while (stack.length > 0 && width < stack[stack.length - 1].indent) stack.pop();
+  if (stack.length === 0 || width > stack[stack.length - 1].indent) {
+    stack.push({ indent: width, count: 1 });
+  } else {
+    stack[stack.length - 1].count += 1;
+  }
+  return stack.map((level) => level.count).join('.');
+}
+
+class OrderedWidget extends WidgetType {
+  constructor(readonly label: string) {
+    super();
+  }
+
+  override eq(other: OrderedWidget): boolean {
+    return other.label === this.label;
+  }
+
+  override toDOM(): HTMLElement {
+    const number = document.createElement('span');
+    number.className = 'cm-ordered-number';
+    number.textContent = `${this.label}. `;
+    return number;
+  }
+}
 
 class CheckboxWidget extends WidgetType {
   constructor(
@@ -99,6 +130,7 @@ function buildDecorations(view: EditorView): DecorationSet {
 
   let inCode = false;
   let calloutType: string | null = null;
+  const orderedStack: OrderLevel[] = [];
   for (let n = 1; n < firstLine; n += 1) {
     const text = doc.line(n).text;
     if (FENCE_RE.test(text)) {
@@ -106,6 +138,11 @@ function buildDecorations(view: EditorView): DecorationSet {
       continue;
     }
     if (inCode) continue;
+
+    const ordered = text.match(ORDERED_RE);
+    if (ordered) nextOrderedNumber(ordered[1], orderedStack);
+    else if (text.trim() !== '') orderedStack.length = 0;
+
     if (!QUOTE_RE.test(text)) {
       calloutType = null;
       continue;
@@ -143,6 +180,10 @@ function buildDecorations(view: EditorView): DecorationSet {
       builder.add(line.from, line.from, calloutLine(calloutType));
     }
 
+    const ordered = text.match(ORDERED_RE);
+    const orderedLabel = ordered ? nextOrderedNumber(ordered[1], orderedStack) : '';
+    if (!ordered && text.trim() !== '') orderedStack.length = 0;
+
     const active = selection.ranges.some(
       (range) => range.from <= line.to && range.to >= line.from,
     );
@@ -163,6 +204,13 @@ function buildDecorations(view: EditorView): DecorationSet {
 
     if (heading) {
       builder.add(line.from, line.from + heading[0].length, HIDE);
+    }
+    if (ordered && orderedLabel) {
+      builder.add(
+        line.from,
+        line.from + ordered[0].length,
+        Decoration.replace({ widget: new OrderedWidget(orderedLabel) }),
+      );
     }
     const quote = text.match(QUOTE_RE);
     if (calloutPrefix) {

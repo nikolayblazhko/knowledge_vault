@@ -133,7 +133,7 @@ export function SearchBox({
       {
         key: 'mode',
         title: 'Переключить режим редактора',
-        hint: '⌘E',
+        hint: 'Ctrl+E',
         keywords: 'reading live source режим',
         run: onToggleMode,
       },
@@ -147,14 +147,14 @@ export function SearchBox({
       {
         key: 'settings',
         title: 'Настройки',
-        hint: '⌘,',
+        hint: 'Ctrl+,',
         keywords: 'settings настройки профиль',
         run: onSettings,
       },
       {
         key: 'focus-mode',
         title: 'Режим фокуса',
-        hint: '⌘⇧F',
+        hint: 'Ctrl+Shift+F',
         keywords: 'focus фокус zen',
         run: onFocusMode,
       },
@@ -400,7 +400,7 @@ export function SearchBox({
           }}
           onKeyDown={handleKeyDown}
         />
-        <kbd>{mode === 'commands' ? '⌘P' : mode === 'quick' ? '⌘O' : '⌘K'}</kbd>
+        <kbd>{mode === 'commands' ? 'Ctrl+P' : mode === 'quick' ? 'Ctrl+O' : 'Ctrl+K'}</kbd>
       </div>
 
       {open && (
@@ -416,7 +416,7 @@ export function SearchBox({
 
           {mode === 'search' && value.trim().length < 2 && (
             <div className="search-state">
-              Введите минимум два символа. <kbd>⌘O</kbd> — переход, <kbd>⌘P</kbd> — команды.
+              Введите минимум два символа. <kbd>Ctrl+O</kbd> — переход, <kbd>Ctrl+P</kbd> — команды.
             </div>
           )}
 

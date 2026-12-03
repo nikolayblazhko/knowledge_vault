@@ -1,4 +1,5 @@
 import type { EditorView } from '@codemirror/view';
+import { indentLess, indentMore } from '@codemirror/commands';
 
 export type MarkdownAction =
   | 'h1'
@@ -15,7 +16,9 @@ export type MarkdownAction =
   | 'codeblock'
   | 'table'
   | 'divider'
-  | 'link';
+  | 'link'
+  | 'indent'
+  | 'outdent';
 
 function selectedLines(view: EditorView): { first: number; last: number } {
   const { from, to } = view.state.selection.main;
@@ -27,7 +30,47 @@ function selectedLines(view: EditorView): { first: number; last: number } {
 
 function wrapSelection(view: EditorView, before: string, after: string): void {
   const { from, to } = view.state.selection.main;
+  const doc = view.state.doc;
   const text = view.state.sliceDoc(from, to);
+  const beforeOutside = from >= before.length
+    ? view.state.sliceDoc(from - before.length, from)
+    : '';
+  const afterOutside = to + after.length <= doc.length
+    ? view.state.sliceDoc(to, to + after.length)
+    : '';
+
+  // A second press on an already formatted selection removes the markers.
+  const italicInsideBold =
+    before === '*' &&
+    ((from >= 2 && view.state.sliceDoc(from - 2, from) === '**') ||
+      (to + 2 <= doc.length && view.state.sliceDoc(to, to + 2) === '**') ||
+      (text.startsWith('**') && text.endsWith('**')));
+  if (!italicInsideBold && beforeOutside === before && afterOutside === after) {
+    view.dispatch({
+      changes: [
+        { from: from - before.length, to: from, insert: '' },
+        { from: to, to: to + after.length, insert: '' },
+      ],
+      selection: { anchor: from - before.length, head: to - before.length },
+    });
+    view.focus();
+    return;
+  }
+
+  if (
+    text.length >= before.length + after.length &&
+    text.startsWith(before) &&
+    text.endsWith(after)
+  ) {
+    const inner = text.slice(before.length, text.length - after.length);
+    view.dispatch({
+      changes: { from, to, insert: inner },
+      selection: { anchor: from, head: from + inner.length },
+    });
+    view.focus();
+    return;
+  }
+
   view.dispatch({
     changes: { from, to, insert: `${before}${text}${after}` },
     selection: { anchor: from + before.length, head: from + before.length + text.length },
@@ -261,6 +304,14 @@ export function applyMarkdownAction(view: EditorView, action: MarkdownAction): v
       break;
     case 'link':
       insertLink(view);
+      break;
+    case 'indent':
+      indentMore(view);
+      view.focus();
+      break;
+    case 'outdent':
+      indentLess(view);
+      view.focus();
       break;
   }
 }

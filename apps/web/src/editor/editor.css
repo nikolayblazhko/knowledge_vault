@@ -314,3 +314,8 @@
   background: var(--accent-soft);
   color: var(--accent);
 }
+
+.cm-ordered-number {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}

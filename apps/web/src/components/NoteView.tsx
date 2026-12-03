@@ -376,10 +376,10 @@ export function NoteView({
             className="btn primary"
             onClick={() => onSave()}
             disabled={!dirty || saving}
-            title="Сохранить и закоммитить (⌘S)"
+            title="Сохранить и закоммитить (Ctrl+S)"
           >
             {saving ? 'Сохраняю…' : 'Сохранить'}
-            <kbd>⌘S</kbd>
+            <kbd>Ctrl+S</kbd>
           </button>
         </div>
       </div>
@@ -480,8 +480,8 @@ export function NoteView({
             {mode === 'reading'
               ? 'Переключитесь в Live или Source, чтобы править Markdown'
               : mode === 'live'
-                ? '⌘S — сохранить · вставьте изображение из буфера · выделите текст для форматирования'
-                : '⌘S — сохранить · Ctrl+V — вставить изображение · Esc — закрыть панели'}
+                ? 'Ctrl+S — сохранить · вставьте изображение из буфера · выделите текст для форматирования'
+                : 'Ctrl+S — сохранить · Ctrl+V — вставить изображение · Esc — закрыть панели'}
           </div>
         </div>
       </div>
