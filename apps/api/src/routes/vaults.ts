@@ -442,6 +442,30 @@ export default async function vaultRoutes(app: FastifyInstance): Promise<void> {
     });
   });
 
+
+function resolveHealthTarget(
+  target: string,
+  byPath: Map<string, string>,
+  byBasename: Map<string, string>,
+): string | null {
+  const clean = target.replace(/\\/g, '/').replace(/^\.\//, '').trim();
+  if (!clean) return null;
+  const candidates = [clean, /\.md$/i.test(clean) ? clean : `${clean}.md`];
+  for (const candidate of candidates) {
+    const exact = byPath.get(candidate) ?? byPath.get(candidate.toLowerCase());
+    if (exact) return exact;
+  }
+  if (!clean.includes('/')) {
+    const base = clean.replace(/\.md$/i, '').toLowerCase();
+    return byBasename.get(base) ?? null;
+  }
+  const lower = `/${clean.replace(/\.md$/i, '').toLowerCase()}`;
+  for (const [key, value] of byPath) {
+    if (key.replace(/\.md$/i, '').toLowerCase().endsWith(lower)) return value;
+  }
+  return null;
+}
+
   app.get('/vaults/:vaultId/pages', async (request) => {
     const user = await requireUser(request);
     const { vaultId } = request.params as { vaultId: string };
@@ -461,6 +485,81 @@ export default async function vaultRoutes(app: FastifyInstance): Promise<void> {
       [vaultId],
     );
     return { pages: result.rows };
+  });
+
+  app.get('/vaults/:vaultId/health', async (request) => {
+    const user = await requireUser(request);
+    const { vaultId } = request.params as { vaultId: string };
+    await requireVaultAccess(user.id, vaultId, 'viewer');
+
+    const [notesResult, linksResult] = await Promise.all([
+      query<{ path: string; title: string }>(
+        'select path, title from notes where vault_id = $1 order by path asc',
+        [vaultId],
+      ),
+      query<{ srcPath: string; targetPath: string }>(
+        'select src_path as "srcPath", target_path as "targetPath" from links where vault_id = $1',
+        [vaultId],
+      ),
+    ]);
+
+    const byPath = new Map<string, string>();
+    const basenameOwners = new Map<string, string[]>();
+    for (const note of notesResult.rows) {
+      byPath.set(note.path, note.path);
+      byPath.set(note.path.toLowerCase(), note.path);
+      const base = path.posix.basename(note.path).replace(/\.md$/i, '').toLowerCase();
+      const owners = basenameOwners.get(base) ?? [];
+      owners.push(note.path);
+      basenameOwners.set(base, owners);
+    }
+    const byBasename = new Map<string, string>();
+    for (const [base, owners] of basenameOwners) {
+      if (owners.length === 1) byBasename.set(base, owners[0]);
+    }
+
+    const incoming = new Map<string, Set<string>>();
+    const broken = new Map<string, Set<string>>();
+    for (const link of linksResult.rows) {
+      const resolved = resolveHealthTarget(link.targetPath, byPath, byBasename);
+      if (!resolved) {
+        const sources = broken.get(link.targetPath) ?? new Set<string>();
+        sources.add(link.srcPath);
+        broken.set(link.targetPath, sources);
+        continue;
+      }
+      if (resolved === link.srcPath) continue;
+      const sources = incoming.get(resolved) ?? new Set<string>();
+      sources.add(link.srcPath);
+      incoming.set(resolved, sources);
+    }
+
+    const orphans = notesResult.rows
+      .filter((note) => (incoming.get(note.path)?.size ?? 0) === 0)
+      .map((note) => ({ path: note.path, title: note.title }));
+
+    const brokenLinks = [...broken.entries()]
+      .map(([target, sources]) => ({ target, sources: [...sources].sort() }))
+      .sort((left, right) => right.sources.length - left.sources.length || left.target.localeCompare(right.target, 'ru'));
+
+    return {
+      notes: notesResult.rows.length,
+      brokenLinks,
+      orphans,
+      counts: {
+        broken: brokenLinks.length,
+        orphans: orphans.length,
+        notes: notesResult.rows.length,
+      },
+    };
+  });
+
+  app.get('/vaults/:vaultId/activity', async (request) => {
+    const user = await requireUser(request);
+    const { vaultId } = request.params as { vaultId: string };
+    await requireVaultAccess(user.id, vaultId, 'viewer');
+    const limit = Math.min(Number((request.query as { limit?: string }).limit ?? 30), 100);
+    return { commits: await logRepo(vaultDir(vaultId), Number.isFinite(limit) ? limit : 30) };
   });
 
   app.get('/vaults/:vaultId/tree', async (request) => {

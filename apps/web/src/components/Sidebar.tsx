@@ -13,6 +13,8 @@ import {
   FolderIcon,
   FolderPlusIcon,
   GearIcon,
+  HealthIcon,
+  HistoryIcon,
   HomeIcon,
   PagesIcon,
   PencilIcon,
@@ -46,9 +48,11 @@ type Props = {
   onResizeStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onResizeReset: () => void;
   onCollapseAll: () => void;
-  view: 'home' | 'all' | 'note';
+  view: 'home' | 'all' | 'health' | 'activity' | 'note';
   onOpenHome: () => void;
   onOpenAll: () => void;
+  onOpenHealth: () => void;
+  onOpenActivity: () => void;
 };
 
 type MenuState = { node: TreeNode | null; x: number; y: number } | null;
@@ -81,6 +85,8 @@ export function Sidebar({
   view,
   onOpenHome,
   onOpenAll,
+  onOpenHealth,
+  onOpenActivity,
 }: Props) {
   const [menu, setMenu] = useState<MenuState>(null);
   const [dropDir, setDropDir] = useState<string | null>(null);
@@ -151,6 +157,18 @@ export function Sidebar({
         <button className={view === 'all' ? 'side-nav-item active' : 'side-nav-item'} onClick={onOpenAll}>
           <PagesIcon /> Все страницы
           <span>{notesCount}</span>
+        </button>
+        <button
+          className={view === 'activity' ? 'side-nav-item active' : 'side-nav-item'}
+          onClick={onOpenActivity}
+        >
+          <HistoryIcon /> Недавние изменения
+        </button>
+        <button
+          className={view === 'health' ? 'side-nav-item active' : 'side-nav-item'}
+          onClick={onOpenHealth}
+        >
+          <HealthIcon /> Здоровье
         </button>
       </div>
 

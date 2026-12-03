@@ -147,3 +147,20 @@ export type PageSummary = {
   updatedAt: string;
   words: number;
 };
+
+
+export type HealthReport = {
+  notes: number;
+  brokenLinks: { target: string; sources: string[] }[];
+  orphans: { path: string; title: string }[];
+  counts: { broken: number; orphans: number; notes: number };
+};
+
+export type ActivityCommit = {
+  sha: string;
+  short: string;
+  author: string;
+  email: string;
+  date: string;
+  subject: string;
+};

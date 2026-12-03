@@ -3,6 +3,8 @@ import type {
   CreateVaultResult,
   Note,
   NoteLinks,
+  ActivityCommit,
+  HealthReport,
   PageSummary,
   RepoStatus,
   SearchResult,
@@ -173,6 +175,12 @@ export const api = {
 
   pages: (vaultId: string) =>
     request<{ pages: PageSummary[] }>(`/vaults/${vaultId}/pages`),
+
+  health: (vaultId: string) =>
+    request<HealthReport>(`/vaults/${vaultId}/health`),
+
+  activity: (vaultId: string, limit = 30) =>
+    request<{ commits: ActivityCommit[] }>(`/vaults/${vaultId}/activity?limit=${limit}`),
 
   createFolder: (vaultId: string, path: string) =>
     request<{ path: string; commit: Commit; syncState: string }>(

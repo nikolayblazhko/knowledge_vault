@@ -23,7 +23,9 @@ import {
   XIcon,
 } from '../icons';
 import type {
+  ActivityCommit,
   AuthSession,
+  HealthReport,
   Note,
   PageSummary,
   RepoStatus,
@@ -50,6 +52,8 @@ import { CreateNoteDialog } from './CreateNoteDialog';
 import { RenameDialog } from './RenameDialog';
 import { KnowledgeHome, type CollectionSummary } from './KnowledgeHome';
 import { AllPagesPage } from './AllPagesPage';
+import { HealthPage } from './HealthPage';
+import { ActivityPage } from './ActivityPage';
 import { latestReadingPosition } from '../readingPosition';
 import { PathPreviewDialog } from './PathPreviewDialog';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -217,10 +221,14 @@ export function Workspace({
   const [historyPath, setHistoryPath] = useState<string | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
   const [createDialog, setCreateDialog] = useState<CreateDialog | null>(null);
-  const [mainView, setMainView] = useState<'home' | 'all' | 'note'>('home');
+  const [mainView, setMainView] = useState<'home' | 'all' | 'health' | 'activity' | 'note'>('home');
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [pagesLoading, setPagesLoading] = useState(false);
   const [pageFolder, setPageFolder] = useState('');
+  const [health, setHealth] = useState<HealthReport | null>(null);
+  const [healthLoading, setHealthLoading] = useState(false);
+  const [activity, setActivity] = useState<ActivityCommit[]>([]);
+  const [activityLoading, setActivityLoading] = useState(false);
   const [renameTarget, setRenameTarget] = useState<string | null>(null);
   const [moveRequest, setMoveRequest] = useState<{ from: string; to: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -514,6 +522,31 @@ export function Workspace({
     }
   }, []);
 
+  const loadHealth = useCallback(async (vaultId: string) => {
+    setHealthLoading(true);
+    try {
+      setHealth(await api.health(vaultId));
+    } catch (err) {
+      setHealth(null);
+      setError(describeError(err));
+    } finally {
+      setHealthLoading(false);
+    }
+  }, []);
+
+  const loadActivity = useCallback(async (vaultId: string) => {
+    setActivityLoading(true);
+    try {
+      const response = await api.activity(vaultId);
+      setActivity(response.commits);
+    } catch (err) {
+      setActivity([]);
+      setError(describeError(err));
+    } finally {
+      setActivityLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!currentId) {
       setPages([]);
@@ -521,6 +554,12 @@ export function Workspace({
     }
     void loadPages(currentId);
   }, [currentId, mainView, loadPages]);
+
+  useEffect(() => {
+    if (!currentId) return;
+    if (mainView === 'health') void loadHealth(currentId);
+    if (mainView === 'activity') void loadActivity(currentId);
+  }, [currentId, mainView, loadHealth, loadActivity]);
 
   const collections = useMemo<CollectionSummary[]>(() => {
     const countNotes = (node: TreeNode): number => {
@@ -1844,6 +1883,8 @@ export function Workspace({
             setMainView('all');
             setPageFolder('');
           }}
+          onOpenHealth={() => setMainView('health')}
+          onOpenActivity={() => setMainView('activity')}
           onOpen={(path) => {
             setMobileNavOpen(false);
             openNote(path);
@@ -2160,6 +2201,31 @@ export function Workspace({
               onFolder={setPageFolder}
               onOpen={openNote}
               onCreate={() => setCreateDialog({ kind: 'note', dir: activeDir })}
+            />
+          )}
+
+          {mainView === 'health' && (
+            <HealthPage
+              health={health}
+              loading={healthLoading}
+              onOpen={openNote}
+              onRefresh={() => {
+                if (currentId) void loadHealth(currentId);
+              }}
+            />
+          )}
+
+          {mainView === 'activity' && (
+            <ActivityPage
+              commits={activity}
+              loading={activityLoading}
+              onRefresh={() => {
+                if (currentId) void loadActivity(currentId);
+              }}
+              onOpenHistory={() => {
+                setHistoryPath(null);
+                setHistoryOpen(true);
+              }}
             />
           )}
         </main>

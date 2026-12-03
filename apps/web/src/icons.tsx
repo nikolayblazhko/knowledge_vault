@@ -51,6 +51,13 @@ export const ClockIcon = (p: Props) => (
   </Svg>
 );
 
+export const HealthIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M12 3.5 20 7v5c0 4.4-3.2 7.4-8 8.5-4.8-1.1-8-4.1-8-8.5V7z" />
+    <path d="M12 8v5M12 16h.01" />
+  </Svg>
+);
+
 export const FolderIcon = (p: Props) => (
   <Svg {...p}>
     <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
