@@ -1,0 +1,76 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><link rel="stylesheet" href="mockups.css"><title>Vault — Catalog</title></head>
+<body><div class="app">
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark">V</div><div><div class="brand-name">vault / handbook</div><div class="brand-sub">main · 248 страниц</div></div></div>
+  <div class="nav">
+    <div class="nav-item"><span class="nav-icon">⌂</span>Обзор</div>
+    <div class="nav-item active"><span class="nav-icon">▤</span>Все страницы<span class="nav-count">248</span></div>
+    <div class="nav-item"><span class="nav-icon">↻</span>Недавние изменения</div>
+    <div class="nav-item"><span class="nav-icon">★</span>Избранное<span class="nav-count">7</span></div>
+    <div class="nav-item"><span class="nav-icon">▦</span>Коллекции<span class="nav-count">6</span></div>
+    <div class="nav-label">Папки</div>
+    <div class="tree">
+      <div class="tree-row"><span class="tree-caret">▾</span><span class="tree-icon">▱</span>Эксплуатация</div>
+      <div class="tree-row" style="padding-left:25px"><span class="tree-caret">▾</span><span class="tree-icon">▱</span>UserGate</div>
+      <div class="tree-row" style="padding-left:44px"><span class="tree-icon">◇</span>Обновление</div>
+      <div class="tree-row" style="padding-left:44px"><span class="tree-icon">◇</span>Отказ HSM</div>
+      <div class="tree-row" style="padding-left:25px"><span class="tree-caret">▸</span><span class="tree-icon">▱</span>Grafana</div>
+      <div class="tree-row"><span class="tree-caret">▸</span><span class="tree-icon">▱</span>Онбординг</div>
+      <div class="tree-row"><span class="tree-caret">▸</span><span class="tree-icon">▱</span>Runbooks</div>
+      <div class="tree-row"><span class="tree-caret">▸</span><span class="tree-icon">▱</span>Безопасность</div>
+    </div>
+  </div>
+  <div class="side-bottom"><div class="side-small">⚙ Настройки репозитория</div><div class="side-small">◐ Светлая тема</div></div>
+</aside>
+<section class="main">
+  <div class="topbar">
+    <div class="repo-pill"><span class="dot"></span>handbook <span class="branch">main</span>⌄</div>
+    <div class="search">⌕ Поиск по базе знаний…<span class="kbd">Ctrl K</span></div>
+    <div class="top-action">＋</div><div class="top-action">⋯</div>
+  </div>
+  <div class="workspace">
+    <div class="canvas"><div class="page">
+      <div class="crumbs">База знаний <span>/</span> <b>Все страницы</b></div>
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:17px">
+        <div><h1 style="margin-bottom:5px">Все страницы</h1><div class="muted tiny">248 страниц · 6 коллекций · последнее обновление 35 минут назад</div></div>
+        <div class="btn primary">＋ Новая страница</div>
+      </div>
+      <div class="filters">
+        <div class="filter active">Все <span class="muted">248</span></div>
+        <div class="filter">Заметки <span class="muted">211</span></div>
+        <div class="filter">Индексы <span class="muted">37</span></div>
+        <div style="width:1px;height:17px;background:var(--line);margin:0 4px"></div>
+        <div class="filter">Все папки ⌄</div>
+        <div class="filter">Обновлено ⌄</div>
+        <div style="margin-left:auto" class="filter">▤ Вид</div>
+      </div>
+      <div class="card" style="overflow:hidden">
+        <div class="table-head"><span>Страница</span><span>Папка</span><span>Обновлено</span><span style="text-align:right">Чтение</span></div>
+        <div class="table-row selected"><div class="row-title"><span>◇</span><b>Обновление UserGate до 7.4</b></div><div class="row-folder">Эксплуатация / UserGate</div><div class="row-date">35 мин назад</div><div class="row-size">6 мин</div></div>
+        <div class="table-row"><div class="row-title"><span>◇</span><b>Подготовка к обновлению</b></div><div class="row-folder">Эксплуатация / UserGate</div><div class="row-date">сегодня</div><div class="row-size">3 мин</div></div>
+        <div class="table-row"><div class="row-title"><span>◇</span><b>Проверка резервных копий</b></div><div class="row-folder">Runbooks / Backup</div><div class="row-date">2 часа назад</div><div class="row-size">8 мин</div></div>
+        <div class="table-row"><div class="row-title"><span>◇</span><b>Диагностика HSM</b></div><div class="row-folder">Эксплуатация / UserGate</div><div class="row-date">вчера</div><div class="row-size">4 мин</div></div>
+        <div class="table-row"><div class="row-title"><span>◇</span><b>Доступ к Grafana для дежурного</b></div><div class="row-folder">Эксплуатация / Grafana</div><div class="row-date">вчера</div><div class="row-size">3 мин</div></div>
+        <div class="table-row"><div class="row-title"><span>▱</span><b>Онбординг за первый день</b></div><div class="row-folder">Онбординг</div><div class="row-date">2 дня назад</div><div class="row-size">12 мин</div></div>
+        <div class="table-row"><div class="row-title"><span>◇</span><b>Ротация токенов</b></div><div class="row-folder">Безопасность</div><div class="row-date">3 дня назад</div><div class="row-size">5 мин</div></div>
+        <div class="table-row"><div class="row-title"><span>◇</span><b>Запуск Ansible</b></div><div class="row-folder">Эксплуатация / Ansible</div><div class="row-date">4 дня назад</div><div class="row-size">7 мин</div></div>
+        <div class="table-row"><div class="row-title"><span>◇</span><b>Как мы описываем инциденты</b></div><div class="row-folder">Онбординг</div><div class="row-date">5 дней назад</div><div class="row-size">4 мин</div></div>
+        <div class="table-row"><div class="row-title"><span>◇</span><b>Проверка лицензии UserGate</b></div><div class="row-folder">Эксплуатация / UserGate</div><div class="row-date">неделю назад</div><div class="row-size">2 мин</div></div>
+        <div class="table-row"><div class="row-title"><span>◇</span><b>Мониторинг после обновления</b></div><div class="row-folder">Эксплуатация / Grafana</div><div class="row-date">неделю назад</div><div class="row-size">4 мин</div></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px" class="muted tiny"><span>Показано 1–11 из 248</span><span>1 / 23 →</span></div>
+    </div></div>
+    <aside class="right" style="width:310px">
+      <div class="preview">
+        <div class="preview-path">Эксплуатация / UserGate / Обновление</div>
+        <div class="preview-title">Обновление UserGate до 7.4</div>
+        <div class="muted tiny">Обновлено 35 минут назад · 6 мин чтения</div>
+        <div class="preview-tags"><span class="tag">UserGate</span><span class="tag">runbook</span><span class="tag">7.4</span></div>
+        <div class="preview-excerpt">Пошаговая инструкция: проверка HSM, резервная копия, обновление и проверка сервисов. Не запускайте upgrade без подтверждения состояния кластера.</div>
+        <div class="preview-links"><div class="mini-title">Ссылки сюда</div><div class="preview-link">↩ Подготовка к обновлению</div><div class="preview-link">↩ Мониторинг после обновления</div><div class="preview-link">↩ Диагностика HSM</div></div>
+        <div style="display:flex;gap:7px;margin-top:14px"><div class="btn primary" style="flex:1;justify-content:center">Открыть</div><div class="btn">★</div></div>
+      </div>
+    </aside>
+  </div>
+</section>
+</div></body></html>

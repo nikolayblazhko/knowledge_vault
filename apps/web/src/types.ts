@@ -139,3 +139,11 @@ export type PathPreview = {
   linksUpdated: number;
   files: { path: string; links: number }[];
 };
+
+
+export type PageSummary = {
+  path: string;
+  title: string;
+  updatedAt: string;
+  words: number;
+};

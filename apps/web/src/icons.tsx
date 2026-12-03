@@ -28,6 +28,29 @@ export const SearchIcon = (p: Props) => (
   </Svg>
 );
 
+export const HomeIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M3 11.5 12 4l9 7.5" />
+    <path d="M5.5 10v10h13V10" />
+    <path d="M9.5 20v-6h5v6" />
+  </Svg>
+);
+
+export const PagesIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M6 3.5h9l3 3V20H6z" />
+    <path d="M15 3.5V7h3" />
+    <path d="M9 11h6M9 14h6M9 17h4" />
+  </Svg>
+);
+
+export const ClockIcon = (p: Props) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
+  </Svg>
+);
+
 export const FolderIcon = (p: Props) => (
   <Svg {...p}>
     <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />

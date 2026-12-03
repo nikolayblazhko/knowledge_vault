@@ -13,6 +13,8 @@ import {
   FolderIcon,
   FolderPlusIcon,
   GearIcon,
+  HomeIcon,
+  PagesIcon,
   PencilIcon,
   PlusIcon,
   TrashIcon,
@@ -44,6 +46,9 @@ type Props = {
   onResizeStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onResizeReset: () => void;
   onCollapseAll: () => void;
+  view: 'home' | 'all' | 'note';
+  onOpenHome: () => void;
+  onOpenAll: () => void;
 };
 
 type MenuState = { node: TreeNode | null; x: number; y: number } | null;
@@ -73,6 +78,9 @@ export function Sidebar({
   onResizeStart,
   onResizeReset,
   onCollapseAll,
+  view,
+  onOpenHome,
+  onOpenAll,
 }: Props) {
   const [menu, setMenu] = useState<MenuState>(null);
   const [dropDir, setDropDir] = useState<string | null>(null);
@@ -136,6 +144,16 @@ export function Sidebar({
       className={mobileOpen ? 'sidebar mobile-open' : 'sidebar'}
       onContextMenu={openPanelMenu}
     >
+      <div className="side-nav">
+        <button className={view === 'home' ? 'side-nav-item active' : 'side-nav-item'} onClick={onOpenHome}>
+          <HomeIcon /> Обзор
+        </button>
+        <button className={view === 'all' ? 'side-nav-item active' : 'side-nav-item'} onClick={onOpenAll}>
+          <PagesIcon /> Все страницы
+          <span>{notesCount}</span>
+        </button>
+      </div>
+
       <div className="side-head">
         <span className="side-title">Файлы</span>
         <span className="side-count">{notesCount}</span>

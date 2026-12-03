@@ -442,6 +442,27 @@ export default async function vaultRoutes(app: FastifyInstance): Promise<void> {
     });
   });
 
+  app.get('/vaults/:vaultId/pages', async (request) => {
+    const user = await requireUser(request);
+    const { vaultId } = request.params as { vaultId: string };
+    await requireVaultAccess(user.id, vaultId, 'viewer');
+
+    const result = await query<{
+      path: string;
+      title: string;
+      updatedAt: string;
+      words: number;
+    }>(
+      `select path, title, updated_at as "updatedAt",
+              greatest(1, cardinality(regexp_split_to_array(trim(body), '\\s+')))::int as words
+         from notes
+        where vault_id = $1
+        order by updated_at desc, path asc`,
+      [vaultId],
+    );
+    return { pages: result.rows };
+  });
+
   app.get('/vaults/:vaultId/tree', async (request) => {
     const user = await requireUser(request);
     const { vaultId } = request.params as { vaultId: string };

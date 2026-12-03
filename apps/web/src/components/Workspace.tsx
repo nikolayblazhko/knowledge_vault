@@ -22,7 +22,16 @@ import {
   SearchIcon,
   XIcon,
 } from '../icons';
-import type { AuthSession, Note, RepoStatus, Tab, TreeNode, UserSettings, Vault } from '../types';
+import type {
+  AuthSession,
+  Note,
+  PageSummary,
+  RepoStatus,
+  Tab,
+  TreeNode,
+  UserSettings,
+  Vault,
+} from '../types';
 import {
   collectDirs,
   filterTree,
@@ -39,6 +48,9 @@ import { ConnectDialog } from './ConnectDialog';
 import { UnsavedCloseDialog } from './UnsavedCloseDialog';
 import { CreateNoteDialog } from './CreateNoteDialog';
 import { RenameDialog } from './RenameDialog';
+import { KnowledgeHome, type CollectionSummary } from './KnowledgeHome';
+import { AllPagesPage } from './AllPagesPage';
+import { latestReadingPosition } from '../readingPosition';
 import { PathPreviewDialog } from './PathPreviewDialog';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ContextPanel } from './ContextPanel';
@@ -205,6 +217,10 @@ export function Workspace({
   const [historyPath, setHistoryPath] = useState<string | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
   const [createDialog, setCreateDialog] = useState<CreateDialog | null>(null);
+  const [mainView, setMainView] = useState<'home' | 'all' | 'note'>('home');
+  const [pages, setPages] = useState<PageSummary[]>([]);
+  const [pagesLoading, setPagesLoading] = useState(false);
+  const [pageFolder, setPageFolder] = useState('');
   const [renameTarget, setRenameTarget] = useState<string | null>(null);
   const [moveRequest, setMoveRequest] = useState<{ from: string; to: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -394,6 +410,8 @@ export function Workspace({
 
     let cancelled = false;
     treeLoadedRef.current = null;
+    setMainView('home');
+    setPageFolder('');
     setTreeLoading(true);
     setTabs([]);
     setNote(null);
@@ -435,6 +453,7 @@ export function Workspace({
           setDraft('');
           setActivePath(null);
           setDirty(false);
+          setMainView('home');
           return;
         }
 
@@ -450,18 +469,20 @@ export function Workspace({
               ? savedTabs.active
               : validTabs[0];
           await loadNote(currentId, active);
+          setMainView('note');
           return;
         }
 
         const stored = localStorage.getItem(lastNoteKey(currentId));
         const candidate =
-          stored && pathExists(treeResponse.tree, stored)
-            ? stored
-            : firstNotePath(treeResponse.tree);
+          stored && pathExists(treeResponse.tree, stored) ? stored : null;
 
         tabsVaultRef.current = currentId;
         if (candidate) {
           await loadNote(currentId, candidate);
+          setMainView('note');
+        } else {
+          setMainView('home');
         }
       } catch (err) {
         if (!cancelled) setError(describeError(err));
@@ -479,6 +500,48 @@ export function Workspace({
     () => vaults.find((vault) => vault.id === currentId) ?? vaults[0] ?? null,
     [vaults, currentId],
   );
+
+  const loadPages = useCallback(async (vaultId: string) => {
+    setPagesLoading(true);
+    try {
+      const response = await api.pages(vaultId);
+      setPages(response.pages);
+    } catch (err) {
+      setPages([]);
+      setError(describeError(err));
+    } finally {
+      setPagesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!currentId) {
+      setPages([]);
+      return;
+    }
+    void loadPages(currentId);
+  }, [currentId, mainView, loadPages]);
+
+  const collections = useMemo<CollectionSummary[]>(() => {
+    const countNotes = (node: TreeNode): number => {
+      if (node.type === 'md') return 1;
+      return (node.children ?? []).reduce((sum, child) => sum + countNotes(child), 0);
+    };
+    return tree
+      .filter((node) => node.type === 'dir')
+      .map((node) => ({
+        path: node.path,
+        name: node.name,
+        count: countNotes(node),
+      }));
+  }, [tree]);
+
+  const latestPosition = useMemo(() => {
+    if (!currentId) return null;
+    const position = latestReadingPosition(currentId);
+    if (!position) return null;
+    return pages.some((page) => page.path === position.path) ? position : null;
+  }, [currentId, pages, mainView]);
 
   const hasNotes = useMemo(() => hasAnyNote(tree), [tree]);
   const visibleTree = useMemo(() => filterTree(tree, notesOnly), [tree, notesOnly]);
@@ -645,9 +708,20 @@ export function Workspace({
         );
         return;
       }
+      // Keep the live draft when returning from the knowledge views to the
+      // note that is already open. Reload it only when it is a different note.
+      if (note && notePath === note.path) {
+        setMainView('note');
+        if (line) {
+          setMode('live');
+          setJumpLine(line);
+        }
+        return;
+      }
       if (dirty && note && notePath !== note.path) {
         flushDraft();
       }
+      setMainView('note');
       setJumpLine(line ?? null);
       if (line) setMode('live');
       void loadNote(currentId, notePath);
@@ -1027,6 +1101,8 @@ export function Workspace({
         );
         await refreshTree(currentId);
         await loadNote(currentId, result.note.path);
+        setMainView('note');
+        void loadPages(currentId);
         setToast('Заметка создана и закоммичена');
         return;
       }
@@ -1039,9 +1115,10 @@ export function Workspace({
         ),
       );
       await refreshTree(currentId);
+      void loadPages(currentId);
       setToast(`Папка «${path}» создана · коммит ${result.commit.short}`);
     },
-    [currentId, createDialog, refreshTree, loadNote],
+    [currentId, createDialog, refreshTree, loadNote, loadPages],
   );
 
   const relocateOpenNote = useCallback(
@@ -1351,6 +1428,7 @@ export function Workspace({
           setActivePath(null);
           setDraft('');
           setDirty(false);
+          setMainView('home');
         }
       }
     },
@@ -1372,6 +1450,7 @@ export function Workspace({
         setDraft('');
         setActivePath(null);
         setDirty(false);
+        setMainView('home');
         return;
       }
       if (target !== activePath && currentId) void loadNote(currentId, target);
@@ -1725,6 +1804,15 @@ export function Workspace({
           onResizeStart={startResize('sidebar')}
           onResizeReset={() => setSidebarWidth(264)}
           onCollapseAll={() => setOpenDirs(new Set())}
+          view={mainView}
+          onOpenHome={() => {
+            setMainView('home');
+            setPageFolder('');
+          }}
+          onOpenAll={() => {
+            setMainView('all');
+            setPageFolder('');
+          }}
           onOpen={(path) => {
             setMobileNavOpen(false);
             openNote(path);
@@ -1732,6 +1820,8 @@ export function Workspace({
         />
 
         <main className={panelOpen ? 'workspace has-panel' : 'workspace'}>
+          {mainView === 'note' && (
+          <>
           {tabs.length > 1 && (
           <div
             className="tabs"
@@ -2003,6 +2093,40 @@ export function Workspace({
               />
             )}
           </div>
+          </>
+          )}
+
+          {mainView === 'home' && (
+            <KnowledgeHome
+              vaultName={activeVault.name}
+              pages={pages}
+              collections={collections}
+              latest={latestPosition}
+              loading={pagesLoading}
+              onOpen={openNote}
+              onAllPages={() => {
+                setPageFolder('');
+                setMainView('all');
+              }}
+              onCreate={() => setCreateDialog({ kind: 'note', dir: activeDir })}
+              onCollection={(folder) => {
+                setPageFolder(folder);
+                setMainView('all');
+              }}
+            />
+          )}
+
+          {mainView === 'all' && (
+            <AllPagesPage
+              pages={pages}
+              folders={collections.map((collection) => collection.path)}
+              loading={pagesLoading}
+              folder={pageFolder}
+              onFolder={setPageFolder}
+              onOpen={openNote}
+              onCreate={() => setCreateDialog({ kind: 'note', dir: activeDir })}
+            />
+          )}
         </main>
       </div>
 

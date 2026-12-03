@@ -3,6 +3,7 @@ import type {
   CreateVaultResult,
   Note,
   NoteLinks,
+  PageSummary,
   RepoStatus,
   SearchResult,
   Session,
@@ -169,6 +170,9 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(dir ? { title, dir } : { title }),
     }),
+
+  pages: (vaultId: string) =>
+    request<{ pages: PageSummary[] }>(`/vaults/${vaultId}/pages`),
 
   createFolder: (vaultId: string, path: string) =>
     request<{ path: string; commit: Commit; syncState: string }>(
