@@ -113,7 +113,14 @@ export function ContextPanel({
     };
   }, [vaultId, notePath]);
 
-  const headings = useMemo(() => parseHeadings(content), [content]);
+  const headings = useMemo(() => {
+    const all = parseHeadings(content);
+    const title = (note?.title ?? '').trim().toLowerCase();
+    if (all[0]?.level === 1 && all[0].text.trim().toLowerCase() === title) {
+      return all.slice(1).map((heading, index) => ({ ...heading, index }));
+    }
+    return all;
+  }, [content, note?.title]);
   const backlinks = links?.backlinks ?? [];
   const mentions = links?.mentions ?? [];
 
@@ -133,7 +140,15 @@ export function ContextPanel({
         return;
       }
 
-      const nodes = container.querySelectorAll('h1, h2, h3, h4, h5, h6');
+      const nodes = Array.from(container.querySelectorAll('h1, h2, h3, h4, h5, h6'));
+      const title = (note?.title ?? '').trim().toLowerCase();
+      if (
+        nodes[0] instanceof HTMLElement &&
+        nodes[0].tagName === 'H1' &&
+        (nodes[0].textContent ?? '').trim().toLowerCase() === title
+      ) {
+        nodes.shift();
+      }
       const threshold = container.getBoundingClientRect().top + 70;
       let active = 0;
       nodes.forEach((node, index) => {
@@ -145,7 +160,7 @@ export function ContextPanel({
     updateActive();
     container.addEventListener('scroll', updateActive, { passive: true });
     return () => container.removeEventListener('scroll', updateActive);
-  }, [tab, mode, headings.length, notePath]);
+  }, [tab, mode, headings.length, notePath, note?.title]);
 
   function jumpToHeading(index: number) {
     setActiveHeading(index);

@@ -25,6 +25,7 @@ type Props = {
   spellcheck?: boolean;
   wikiAutocomplete?: boolean;
   onAttachFile?: (file: File) => Promise<string>;
+  headingTitle?: string;
   jumpLine?: number | null;
   onJumpHandled?: () => void;
   onChange: (value: string) => void;
@@ -102,6 +103,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
       spellcheck = true,
       wikiAutocomplete = true,
       onAttachFile,
+      headingTitle,
       jumpLine,
       onJumpHandled,
       onChange,
@@ -117,6 +119,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
   const spellcheckRef = useRef(spellcheck);
   const wikiRef = useRef(wikiAutocomplete);
   const attachFileRef = useRef(onAttachFile);
+  const headingTitleRef = useRef(headingTitle);
   const onJumpHandledRef = useRef(onJumpHandled);
   const compartment = useRef(new Compartment());
   const behaviorCompartment = useRef(new Compartment());
@@ -142,13 +145,23 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
         if (!view) return;
         const doc = view.state.doc;
         let current = 0;
+        let firstHeading = true;
+        const skipTitle = (headingTitleRef.current ?? '').trim().toLowerCase();
         for (let lineNumber = 1; lineNumber <= doc.lines; lineNumber += 1) {
           const line = doc.line(lineNumber);
           if (!/^#{1,6}\s/.test(line.text)) continue;
+          const headingText = line.text.replace(/^#{1,6}\s+/, '').trim();
+          const isDuplicateTitle =
+            firstHeading &&
+            /^#\s/.test(line.text) &&
+            skipTitle.length > 0 &&
+            headingText.replace(/[*_`]/g, '').trim().toLowerCase() === skipTitle;
+          firstHeading = false;
+          if (isDuplicateTitle) continue;
           if (current === index) {
             view.dispatch({
               selection: { anchor: line.from },
-              effects: EditorView.scrollIntoView(line.from, { y: 'start' }),
+              effects: EditorView.scrollIntoView(line.from, { y: 'start', yMargin: 64 }),
             });
             view.focus();
             return;
@@ -184,6 +197,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, Props>(
   spellcheckRef.current = spellcheck;
   wikiRef.current = wikiAutocomplete;
   attachFileRef.current = onAttachFile;
+  headingTitleRef.current = headingTitle;
   onJumpHandledRef.current = onJumpHandled;
 
   const wikiSource = useCallback(

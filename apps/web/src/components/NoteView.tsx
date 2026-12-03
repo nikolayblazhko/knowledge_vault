@@ -12,7 +12,16 @@ import {
 import { describeError } from '../api';
 import { renderMarkdown, stripFrontmatter } from '../markdown';
 import type { Note } from '../types';
-import { AlertIcon, BookIcon, ColumnsIcon, HistoryIcon, PaperclipIcon, XIcon } from '../icons';
+import {
+  AlertIcon,
+  BookIcon,
+  ColumnsIcon,
+  HistoryIcon,
+  MoreIcon,
+  PanelIcon,
+  PaperclipIcon,
+  XIcon,
+} from '../icons';
 import { formatDateTime } from '../utils';
 import { formatDraftTime, type StoredDraft } from '../drafts';
 import type { MarkdownEditorHandle } from '../editor/MarkdownEditor';
@@ -48,6 +57,7 @@ type Props = {
   wikiAutocomplete: boolean;
   savedAt: string | null;
   draftSavedAt: number | null;
+  draftSaving?: boolean;
   recoveredDraft: StoredDraft | null;
   onRestoreDraft: () => void;
   onDiscardDraft: () => void;
@@ -56,6 +66,10 @@ type Props = {
   onJumpHandled: () => void;
   onSplit?: () => void;
   splitActive?: boolean;
+  panelOpen?: boolean;
+  onTogglePanel?: () => void;
+  saveError?: string | null;
+  onRetrySave?: () => void;
 };
 
 export function NoteView({
@@ -82,6 +96,7 @@ export function NoteView({
   wikiAutocomplete,
   savedAt,
   draftSavedAt,
+  draftSaving,
   recoveredDraft,
   onRestoreDraft,
   onDiscardDraft,
@@ -90,6 +105,10 @@ export function NoteView({
   onJumpHandled,
   onSplit,
   splitActive,
+  panelOpen,
+  onTogglePanel,
+  saveError,
+  onRetrySave,
 }: Props) {
   // Render Markdown only when it is actually visible. In Live/Source the
   // editor is the only view, so re-parsing the whole note on every keystroke
@@ -104,8 +123,18 @@ export function NoteView({
     const handler = (event: Event) => {
       const index = (event as CustomEvent<{ index: number }>).detail?.index ?? 0;
       if (mode === 'reading') {
-        const headings = articleRef.current?.querySelectorAll('h1, h2, h3, h4, h5, h6');
-        headings?.[index]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const headings = Array.from(
+          articleRef.current?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [],
+        );
+        if (
+          headings[0] instanceof HTMLElement &&
+          headings[0].tagName === 'H1' &&
+          (headings[0].textContent ?? '').trim().toLowerCase() ===
+            (note?.title ?? '').trim().toLowerCase()
+        ) {
+          headings.shift();
+        }
+        headings[index]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } else {
         editorRef.current?.goToHeading(index);
       }
@@ -113,7 +142,7 @@ export function NoteView({
 
     window.addEventListener('vault:outline-jump', handler);
     return () => window.removeEventListener('vault:outline-jump', handler);
-  }, [mode]);
+  }, [mode, note?.title]);
 
   const frontmatterOffset = useMemo(() => {
     const content = note?.content ?? '';
@@ -125,10 +154,21 @@ export function NoteView({
   const [mdToolbarOpen, setMdToolbarOpen] = useState(
     () => localStorage.getItem('vault.mdToolbar') !== '0',
   );
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     localStorage.setItem('vault.mdToolbar', mdToolbarOpen ? '1' : '0');
   }, [mdToolbarOpen]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const close = (event: globalThis.MouseEvent) => {
+      if (!moreRef.current?.contains(event.target as Node)) setMoreOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [moreOpen]);
 
   useEffect(() => {
     if (mode !== 'reading') return;
@@ -300,17 +340,25 @@ export function NoteView({
         </div>
 
         <div className="toolbar-actions">
-          {saving ? (
-            <span className="save-status saving">Сохраняю…</span>
+          {saving || draftSaving ? (
+            <span className="save-status saving">Сохраняется…</span>
+          ) : saveError ? (
+            <span className="save-status error">Не удалось сохранить</span>
           ) : dirty ? (
-            <span className="save-status dirty">
-              {draftSavedAt ? `Черновик · ${formatDraftTime(draftSavedAt)}` : 'Есть изменения'}
-            </span>
+            <span className="save-status dirty">Есть изменения</span>
           ) : savedAt ? (
-            <span className="save-status ok">
-              Сохранено · {formatDraftTime(new Date(savedAt).getTime())}
-            </span>
+            <span className="save-status ok">✓ Сохранено</span>
           ) : null}
+          {draftSavedAt && dirty && !saving && !saveError && (
+            <span className="save-status draft" title="Локальный черновик в браузере">
+              ✓ Черновик сохранён · {formatDraftTime(draftSavedAt)}
+            </span>
+          )}
+          {saveError && onRetrySave && (
+            <button className="btn subtle" onClick={onRetrySave}>
+              Повторить
+            </button>
+          )}
           {dirty && (
             <button className="btn subtle" onClick={onRevert} title="Вернуть версию с сервера">
               Отменить
@@ -337,48 +385,89 @@ export function NoteView({
               aria-pressed={mode === 'source'}
               onClick={() => onMode('source')}
             >
-              Source
+              Исходник
             </button>
           </div>
-          {onSplit && (
+
+          <div className="note-more" ref={moreRef}>
             <button
-              className={splitActive ? 'icon-btn active' : 'icon-btn'}
-              onClick={onSplit}
-              title={splitActive ? 'Закрыть вторую панель' : 'Открыть в соседней панели'}
+              className={moreOpen ? 'icon-btn active' : 'icon-btn'}
+              onClick={() => setMoreOpen((value) => !value)}
+              title="Дополнительные действия"
+              aria-label="Дополнительные действия"
+              aria-expanded={moreOpen}
             >
-              <ColumnsIcon />
+              <MoreIcon />
             </button>
-          )}
-          <button className="icon-btn" onClick={onHistory} title="История версий">
-            <HistoryIcon />
-          </button>
-          {mode !== 'reading' && (
-            <>
-              <button
-                className="icon-btn"
-                onClick={() => fileInputRef.current?.click()}
-                title="Прикрепить файл"
-              >
-                <PaperclipIcon />
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                className="hidden-input"
-                onChange={(event) => {
-                  void attachFile(event.target.files?.[0]);
-                  event.target.value = '';
-                }}
-              />
-            </>
-          )}
+            {moreOpen && (
+              <div className="note-more-menu">
+                <button
+                  onClick={() => {
+                    setMoreOpen(false);
+                    onHistory();
+                  }}
+                >
+                  <HistoryIcon /> История версий
+                </button>
+                {mode !== 'reading' && (
+                  <button
+                    onClick={() => {
+                      setMoreOpen(false);
+                      fileInputRef.current?.click();
+                    }}
+                  >
+                    <PaperclipIcon /> Прикрепить файл
+                  </button>
+                )}
+                {onSplit && (
+                  <button
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onSplit();
+                    }}
+                  >
+                    <ColumnsIcon /> {splitActive ? 'Закрыть вторую панель' : 'Открыть в соседней панели'}
+                  </button>
+                )}
+                {onTogglePanel && (
+                  <button
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onTogglePanel();
+                    }}
+                  >
+                    <PanelIcon /> {panelOpen ? 'Скрыть структуру' : 'Показать структуру'}
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    setMoreOpen(false);
+                    void navigator.clipboard.writeText(note.path);
+                  }}
+                >
+                  Копировать путь
+                </button>
+              </div>
+            )}
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            className="hidden-input"
+            onChange={(event) => {
+              void attachFile(event.target.files?.[0]);
+              event.target.value = '';
+            }}
+          />
+
           <button
-            className="btn primary"
+            className={dirty ? 'btn primary save-dirty' : 'btn primary'}
             onClick={() => onSave()}
             disabled={!dirty || saving}
             title="Сохранить и закоммитить (Ctrl+S)"
           >
-            {saving ? 'Сохраняю…' : 'Сохранить'}
+            {saving ? 'Сохраняется…' : 'Сохранить'}
             <kbd>Ctrl+S</kbd>
           </button>
         </div>
@@ -447,8 +536,6 @@ export function NoteView({
             <span>Обновлено {formatDateTime(note.updatedAt)}</span>
             <span className="dot">·</span>
             <span>{words} слов</span>
-            <span className="dot">·</span>
-            <span className="mono">{note.blobSha.slice(0, 7)}</span>
           </div>
 
           {mode === 'reading' ? (
@@ -466,6 +553,7 @@ export function NoteView({
                 value={draft}
                 mode={mode}
                 wikiTargets={wikiTargets}
+                headingTitle={note.title}
                 spellcheck={spellcheck}
                 wikiAutocomplete={wikiAutocomplete}
                 onAttachFile={uploadAttachment}

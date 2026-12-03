@@ -17,7 +17,6 @@ import {
   IconSpinner,
   LogOutIcon,
   MenuIcon,
-  PanelIcon,
   PlusIcon,
   RefreshIcon,
   SearchIcon,
@@ -149,6 +148,7 @@ export function Workspace({
   const [recoveredDraft, setRecoveredDraft] = useState<StoredDraft | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+  const [draftSaving, setDraftSaving] = useState(false);
   const [closeRequest, setCloseRequest] = useState<string | null>(null);
   const [tabMenu, setTabMenu] = useState<{ path: string; x: number; y: number } | null>(null);
   const [revealedPath, setRevealedPath] = useState<string | null>(null);
@@ -180,6 +180,7 @@ export function Workspace({
 
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -269,6 +270,7 @@ export function Workspace({
       setDraft(response.note.content);
       setDirty(false);
       setConflict(null);
+      setSaveError(null);
       setLastSavedAt(response.note.updatedAt);
       setDraftSavedAt(null);
       setActivePath(notePath);
@@ -653,7 +655,11 @@ export function Workspace({
   }, [currentId]);
 
   useEffect(() => {
-    if (!currentId || !activePath || !note || !dirty) return;
+    if (!currentId || !activePath || !note || !dirty) {
+      setDraftSaving(false);
+      return;
+    }
+    setDraftSaving(true);
     const timer = window.setTimeout(() => {
       const savedAt = Date.now();
       if (writeDraft(currentId, activePath, {
@@ -663,8 +669,12 @@ export function Workspace({
       })) {
         setDraftSavedAt(savedAt);
       }
+      setDraftSaving(false);
     }, 1200);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      setDraftSaving(false);
+    };
   }, [currentId, activePath, note, draft, dirty]);
 
   useEffect(() => {
@@ -704,6 +714,7 @@ export function Workspace({
     async (force = false): Promise<boolean> => {
       if (!currentId || !note || busy === 'save') return false;
       setBusy('save');
+      setSaveError(null);
       try {
         const result = await api.saveNote(
           currentId,
@@ -715,6 +726,7 @@ export function Workspace({
         setDraft(result.note.content);
         setDirty(false);
         setConflict(null);
+        setSaveError(null);
         setLastSavedAt(new Date().toISOString());
         setDraftSavedAt(null);
         setRecoveredDraft(null);
@@ -750,7 +762,7 @@ export function Workspace({
         ) {
           setConflict((err.details as { current: Note }).current);
         } else {
-          setError(describeError(err));
+          setSaveError(describeError(err));
         }
         return false;
       } finally {
@@ -1663,6 +1675,7 @@ export function Workspace({
         />
 
         <main className={panelOpen ? 'workspace has-panel' : 'workspace'}>
+          {tabs.length > 1 && (
           <div
             className="tabs"
             role="tablist"
@@ -1790,18 +1803,8 @@ export function Workspace({
                 </button>
               </div>
             ))}
-            <button
-              className={panelOpen ? 'panel-toggle active' : 'panel-toggle'}
-              onClick={() => {
-                if (splitOpen) setSplitOpen(false);
-                setPanelOpen((value) => !value);
-              }}
-              aria-pressed={panelOpen}
-              title={panelOpen ? 'Скрыть панель контекста' : 'Показать связи и структуру'}
-            >
-              <PanelIcon />
-            </button>
           </div>
+          )}
 
           <div className={splitOpen ? 'workspace-body split-open' : 'workspace-body'}>
             <div className={splitOpen ? 'editor-pane split-pane' : 'editor-pane'}>
@@ -1843,6 +1846,7 @@ export function Workspace({
                 wikiAutocomplete={userSettings?.editor.wikiAutocomplete ?? true}
                 savedAt={lastSavedAt}
                 draftSavedAt={draftSavedAt}
+                draftSaving={draftSaving}
                 recoveredDraft={recoveredDraft}
                 onRestoreDraft={restoreDraft}
                 onDiscardDraft={discardRecoveredDraft}
@@ -1852,6 +1856,13 @@ export function Workspace({
                 onJumpHandled={() => setJumpLine(null)}
                 onSplit={toggleSplit}
                 splitActive={splitOpen}
+                panelOpen={panelOpen}
+                onTogglePanel={() => {
+                  if (splitOpen) setSplitOpen(false);
+                  setPanelOpen((value) => !value);
+                }}
+                saveError={saveError}
+                onRetrySave={() => void save()}
               />
             </div>
 
@@ -1907,6 +1918,11 @@ export function Workspace({
                   onJumpHandled={() => undefined}
                   onSplit={() => closeSplit()}
                   splitActive
+                  panelOpen={panelOpen}
+                  onTogglePanel={() => {
+                    if (splitOpen) setSplitOpen(false);
+                    setPanelOpen((value) => !value);
+                  }}
                 />
               </div>
             )}

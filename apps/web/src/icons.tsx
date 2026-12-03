@@ -187,6 +187,14 @@ export const PanelIcon = (p: Props) => (
   </Svg>
 );
 
+export const MoreIcon = (p: Props) => (
+  <Svg {...p}>
+    <circle cx="5" cy="12" r="1" />
+    <circle cx="12" cy="12" r="1" />
+    <circle cx="19" cy="12" r="1" />
+  </Svg>
+);
+
 export const ColumnsIcon = (p: Props) => (
   <Svg {...p}>
     <rect x="3" y="4" width="18" height="16" rx="2" />
