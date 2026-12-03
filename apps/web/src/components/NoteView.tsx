@@ -39,6 +39,8 @@ const MarkdownEditor = lazy(() =>
 
 export type ViewMode = 'reading' | 'live' | 'source';
 
+type PageLink = { path: string; title: string };
+
 type Props = {
   vaultId: string;
   note: Note | null;
@@ -59,6 +61,7 @@ type Props = {
   onRevealPath: (path: string) => void;
   onAttach: (file: File) => Promise<string>;
   wikiTargets: string[];
+  wikiExists?: (target: string) => boolean;
   spellcheck: boolean;
   wikiAutocomplete: boolean;
   resumeReading?: boolean;
@@ -78,6 +81,8 @@ type Props = {
   saveError?: string | null;
   onRetrySave?: () => void;
   onClose?: () => void;
+  previousPage?: PageLink | null;
+  nextPage?: PageLink | null;
 };
 
 export function NoteView({
@@ -100,6 +105,7 @@ export function NoteView({
   onRevealPath,
   onAttach,
   wikiTargets,
+  wikiExists,
   spellcheck,
   wikiAutocomplete,
   resumeReading = true,
@@ -119,6 +125,8 @@ export function NoteView({
   saveError,
   onRetrySave,
   onClose,
+  previousPage,
+  nextPage,
 }: Props) {
   // Render Markdown only when it is actually visible. In Live/Source the
   // editor is the only view, so re-parsing the whole note on every keystroke
@@ -216,6 +224,21 @@ export function NoteView({
       }
     }
   }, [html, mode]);
+
+  useEffect(() => {
+    if (mode !== 'reading') return;
+    const article = articleRef.current;
+    if (!article) return;
+    for (const anchor of article.querySelectorAll<HTMLAnchorElement>('a.wikilink[data-wiki]')) {
+      const target = anchor.getAttribute('data-wiki') ?? '';
+      const exists = wikiExists ? wikiExists(target) : true;
+      anchor.classList.toggle('missing', !exists);
+      if (!exists) {
+        anchor.title = `Создать страницу «${target}»`;
+        anchor.setAttribute('aria-label', `Создать страницу «${target}»`);
+      }
+    }
+  }, [html, mode, wikiExists]);
 
   useEffect(() => {
     if (!lightbox) return;
@@ -697,6 +720,27 @@ export function NoteView({
                 ? 'Ctrl+S — сохранить · вставьте изображение из буфера · выделите текст для форматирования'
                 : 'Ctrl+S — сохранить · Ctrl+V — вставить изображение · Esc — закрыть панели'}
           </div>
+
+          {mode === 'reading' && (previousPage || nextPage) && (
+            <nav className="wiki-page-nav" aria-label="Соседние страницы">
+              {previousPage ? (
+                <button onClick={() => onOpenNote(previousPage.path)}>
+                  <span>← Предыдущая</span>
+                  <strong>{previousPage.title}</strong>
+                </button>
+              ) : (
+                <span />
+              )}
+              {nextPage ? (
+                <button className="next" onClick={() => onOpenNote(nextPage.path)}>
+                  <span>Следующая →</span>
+                  <strong>{nextPage.title}</strong>
+                </button>
+              ) : (
+                <span />
+              )}
+            </nav>
+          )}
         </div>
       </div>
 

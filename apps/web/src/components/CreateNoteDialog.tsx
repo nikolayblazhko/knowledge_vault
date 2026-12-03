@@ -7,10 +7,17 @@ type Props = {
   onCreate: (title: string) => Promise<void>;
   kind?: 'note' | 'folder';
   dir?: string;
+  initialTitle?: string;
 };
 
-export function CreateNoteDialog({ onClose, onCreate, kind = 'note', dir }: Props) {
-  const [title, setTitle] = useState('');
+export function CreateNoteDialog({
+  onClose,
+  onCreate,
+  kind = 'note',
+  dir,
+  initialTitle = '',
+}: Props) {
+  const [title, setTitle] = useState(initialTitle);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

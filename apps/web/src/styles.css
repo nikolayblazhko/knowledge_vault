@@ -4759,3 +4759,62 @@ body.resizing * {
   .all-pages-row { grid-template-columns: minmax(0, 1fr) auto; }
   .all-pages-folder, .all-pages-date { display: none; }
 }
+
+.markdown a.wikilink.missing {
+  color: var(--danger);
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+}
+
+.markdown a.wikilink.missing:hover {
+  background: rgba(248, 113, 113, 0.1);
+  color: var(--danger);
+}
+
+.wiki-page-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  max-width: 100%;
+  margin: 30px 0 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.wiki-page-nav button {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 46%;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-panel);
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+}
+
+.wiki-page-nav button.next {
+  margin-left: auto;
+  text-align: right;
+}
+
+.wiki-page-nav button:hover {
+  border-color: var(--accent-line);
+  background: var(--bg-elev);
+}
+
+.wiki-page-nav span {
+  color: var(--muted);
+  font-size: 9.5px;
+}
+
+.wiki-page-nav strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 550;
+}

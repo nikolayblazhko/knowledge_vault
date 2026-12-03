@@ -92,7 +92,7 @@ const SYNC_LABELS: Record<string, string> = {
 
 type Busy = 'note' | 'save' | 'sync' | null;
 
-type CreateDialog = { kind: 'note' | 'folder'; dir: string };
+type CreateDialog = { kind: 'note' | 'folder'; dir: string; initialTitle?: string };
 
 function dirOf(path: string): string {
   const index = path.lastIndexOf('/');
@@ -535,6 +535,20 @@ export function Workspace({
         count: countNotes(node),
       }));
   }, [tree]);
+
+  const pageOrder = useMemo(
+    () => [...pages].sort((left, right) => left.path.localeCompare(right.path, 'ru')),
+    [pages],
+  );
+  const activePageIndex = pageOrder.findIndex((page) => page.path === note?.path);
+  const previousPage =
+    activePageIndex > 0
+      ? { path: pageOrder[activePageIndex - 1].path, title: pageOrder[activePageIndex - 1].title }
+      : null;
+  const nextPage =
+    activePageIndex >= 0 && activePageIndex < pageOrder.length - 1
+      ? { path: pageOrder[activePageIndex + 1].path, title: pageOrder[activePageIndex + 1].title }
+      : null;
 
   const latestPosition = useMemo(() => {
     if (!currentId) return null;
@@ -1480,16 +1494,33 @@ export function Workspace({
     finishBulkClose([], null);
   }, [finishBulkClose]);
 
+  const wikiExists = useCallback(
+    (target: string) => Boolean(resolveNoteTarget(tree, target)),
+    [tree],
+  );
+
+  const createFromWiki = useCallback(
+    (target: string) => {
+      const clean = target.split('#')[0].trim().replace(/\.md$/i, '');
+      if (!clean) return;
+      const parts = clean.split('/').filter(Boolean);
+      const name = parts.pop() ?? clean;
+      const dir = parts.length > 0 ? parts.join('/') : activeDir;
+      setCreateDialog({ kind: 'note', dir, initialTitle: name });
+    },
+    [activeDir],
+  );
+
   const openWiki = useCallback(
     (target: string) => {
       const resolved = resolveNoteTarget(tree, target);
       if (resolved) {
         openNote(resolved);
       } else {
-        setToast(`Заметка «${target}» не найдена в этом vault`);
+        createFromWiki(target);
       }
     },
-    [tree, openNote],
+    [tree, openNote, createFromWiki],
   );
 
   const openWikiInSplit = useCallback(
@@ -1498,10 +1529,10 @@ export function Workspace({
       if (resolved) {
         openInSplit(resolved);
       } else {
-        setToast(`Заметка «${target}» не найдена в этом vault`);
+        createFromWiki(target);
       }
     },
-    [tree, openInSplit],
+    [tree, openInSplit, createFromWiki],
   );
 
   const toggleDir = useCallback((path: string) => {
@@ -1989,6 +2020,7 @@ export function Workspace({
                 onCreate={() => setCreateDialog({ kind: 'note', dir: activeDir })}
                 onAttach={attachFile}
                 wikiTargets={wikiTargets}
+                wikiExists={wikiExists}
                 spellcheck={userSettings?.editor.spellcheck ?? true}
                 wikiAutocomplete={userSettings?.editor.wikiAutocomplete ?? true}
                 resumeReading={userSettings?.editor.resumeReading ?? true}
@@ -2014,6 +2046,8 @@ export function Workspace({
                 onClose={() => {
                   if (activePath) closeTab(activePath);
                 }}
+                previousPage={previousPage}
+                nextPage={nextPage}
               />
             </div>
 
@@ -2056,6 +2090,7 @@ export function Workspace({
                   onCreate={() => setCreateDialog({ kind: 'note', dir: activeDir })}
                   onAttach={attachSplitFile}
                   wikiTargets={wikiTargets}
+                  wikiExists={wikiExists}
                   spellcheck={userSettings?.editor.spellcheck ?? true}
                   wikiAutocomplete={userSettings?.editor.wikiAutocomplete ?? true}
                   resumeReading={userSettings?.editor.resumeReading ?? true}
@@ -2191,6 +2226,7 @@ export function Workspace({
         <CreateNoteDialog
           kind={createDialog.kind}
           dir={createDialog.dir}
+          initialTitle={createDialog.initialTitle}
           onClose={() => setCreateDialog(null)}
           onCreate={createEntry}
         />
