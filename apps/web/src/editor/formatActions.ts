@@ -64,6 +64,60 @@ function stripBlockPrefix(text: string): string {
     .replace(/^>\s?/, '');
 }
 
+function applyOrderedList(view: EditorView): void {
+  const { first, last } = selectedLines(view);
+  const lines = [];
+  for (let number = first; number <= last; number += 1) {
+    lines.push(view.state.doc.line(number));
+  }
+
+  const nonEmpty = lines.filter((line) => line.text.trim().length > 0);
+  const allOrdered =
+    nonEmpty.length > 0 && nonEmpty.every((line) => /^\s*\d+\.\s+/.test(line.text));
+  const changes: { from: number; to: number; insert: string }[] = [];
+
+  if (allOrdered) {
+    for (const line of nonEmpty) {
+      const indent = /^\s*/.exec(line.text)?.[0] ?? '';
+      const match = /^(\d+\.\s+)/.exec(line.text.slice(indent.length));
+      if (!match) continue;
+      changes.push({
+        from: line.from + indent.length,
+        to: line.from + indent.length + match[1].length,
+        insert: '',
+      });
+    }
+  } else {
+    const counters = new Map<number, number>();
+    let lastIndent = -1;
+
+    for (const line of nonEmpty) {
+      const indent = /^\s*/.exec(line.text)?.[0] ?? '';
+      const indentLength = indent.length;
+
+      if (indentLength < lastIndent) {
+        for (const key of [...counters.keys()]) {
+          if (key > indentLength) counters.delete(key);
+        }
+      }
+
+      const next = (counters.get(indentLength) ?? 0) + 1;
+      counters.set(indentLength, next);
+      lastIndent = indentLength;
+
+      const body = line.text.slice(indentLength);
+      changes.push({
+        from: line.from,
+        to: line.to,
+        insert: `${indent}${next}. ${stripBlockPrefix(body)}`,
+      });
+    }
+  }
+
+  view.dispatch({ changes });
+  view.focus();
+}
+
 function toggleBlockPrefix(view: EditorView, kind: 'bullet' | 'ordered' | 'task' | 'quote'): void {
   const { first, last } = selectedLines(view);
   const desired =
@@ -188,7 +242,7 @@ export function applyMarkdownAction(view: EditorView, action: MarkdownAction): v
       toggleBlockPrefix(view, 'bullet');
       break;
     case 'ordered':
-      toggleBlockPrefix(view, 'ordered');
+      applyOrderedList(view);
       break;
     case 'task':
       toggleBlockPrefix(view, 'task');

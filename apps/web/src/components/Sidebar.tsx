@@ -24,6 +24,7 @@ type Props = {
   openDirs: Set<string>;
   activePath: string | null;
   activeDir: string;
+  onSelectDir: (dir: string) => void;
   loading: boolean;
   notesCount: number;
   notesOnly: boolean;
@@ -51,6 +52,7 @@ export function Sidebar({
   openDirs,
   activePath,
   activeDir,
+  onSelectDir,
   loading,
   notesCount,
   notesOnly,
@@ -105,8 +107,9 @@ export function Sidebar({
     });
   }
 
-  function handleRootDrop(event: DragEvent<HTMLDivElement>) {
+  function handleRootDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
+    event.stopPropagation();
     const from = event.dataTransfer.getData('text/plain');
     setDropDir(null);
     if (!from) return;
@@ -156,6 +159,26 @@ export function Sidebar({
         onDragOver={(event) => event.preventDefault()}
         onDrop={handleRootDrop}
       >
+        <button
+          className={`tree-root${activeDir === '' ? ' active' : ''}${
+            dropDir === '__root__' ? ' drop-target' : ''
+          }`}
+          onClick={() => onSelectDir('')}
+          onDragOver={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            event.dataTransfer.dropEffect = 'move';
+            setDropDir('__root__');
+          }}
+          onDragLeave={() => setDropDir(null)}
+          onDrop={handleRootDrop}
+          title="Корень vault: создавать заметки и папки здесь"
+        >
+          <FolderIcon className="row-icon" />
+          <span className="row-name">Корень vault</span>
+          <span className="tree-root-label">root</span>
+        </button>
+
         {loading ? (
           <div className="tree-state">Загрузка дерева…</div>
         ) : tree.length === 0 ? (
@@ -170,6 +193,8 @@ export function Sidebar({
               depth={0}
               openDirs={openDirs}
               activePath={activePath}
+              activeDir={activeDir}
+              onSelectDir={onSelectDir}
               onToggle={onToggle}
               onOpen={onOpen}
               onMenu={openMenu}
@@ -237,6 +262,16 @@ export function Sidebar({
           >
             <PencilIcon /> Переименовать <kbd>F2</kbd>
           </button>
+          {menu.node.path.includes('/') && (
+            <button
+              onClick={() => {
+                onMove(menu.node.path, '');
+                setMenu(null);
+              }}
+            >
+              <FolderIcon /> Переместить в корень
+            </button>
+          )}
           <button
             className="danger"
             onClick={() => {
@@ -257,6 +292,8 @@ type ItemProps = {
   depth: number;
   openDirs: Set<string>;
   activePath: string | null;
+  activeDir: string;
+  onSelectDir: (dir: string) => void;
   onToggle: (path: string) => void;
   onOpen: (path: string) => void;
   onMenu: (event: MouseEvent, node: TreeNode) => void;
@@ -273,6 +310,8 @@ function TreeItem({
   depth,
   openDirs,
   activePath,
+  activeDir,
+  onSelectDir,
   onToggle,
   onOpen,
   onMenu,
@@ -307,10 +346,13 @@ function TreeItem({
       <div className="tree-group">
         <button
           className={`tree-row dir${isDropTarget ? ' drop-target' : ''}${
-            revealedPath === node.path ? ' revealed' : ''
-          }`}
+            activeDir === node.path ? ' selected' : ''
+          }${revealedPath === node.path ? ' revealed' : ''}`}
           style={{ paddingLeft: 6 + depth * 14 }}
-          onClick={() => onToggle(node.path)}
+          onClick={() => {
+            onSelectDir(node.path);
+            onToggle(node.path);
+          }}
           aria-expanded={open}
           title={node.path}
           data-tree-path={node.path}
@@ -349,6 +391,8 @@ function TreeItem({
               depth={depth + 1}
               openDirs={openDirs}
               activePath={activePath}
+              activeDir={activeDir}
+              onSelectDir={onSelectDir}
               onToggle={onToggle}
               onOpen={onOpen}
               onMenu={onMenu}

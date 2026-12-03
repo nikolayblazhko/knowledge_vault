@@ -3798,3 +3798,68 @@ body.resizing * {
     border-left: 0;
   }
 }
+
+/* ---------- file tree root / creation target ---------- */
+.tree-root {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: calc(100% - 12px);
+  height: 28px;
+  margin: 4px 6px 6px;
+  padding: 0 8px;
+  border-radius: 4px;
+  color: var(--muted);
+  text-align: left;
+  border: 1px solid transparent;
+}
+
+.tree-root:hover {
+  background: var(--bg-elev);
+  color: var(--text);
+}
+
+.tree-root.active {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tree-root.drop-target {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.tree-root .row-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.tree-root .row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-root-label {
+  color: var(--faint);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tree-root.active .tree-root-label {
+  color: var(--accent);
+}
+
+.tree-row.dir.selected {
+  background: var(--bg-elev);
+  color: var(--text);
+}
+
+.tree-row.dir.selected .row-icon {
+  color: var(--accent);
+}

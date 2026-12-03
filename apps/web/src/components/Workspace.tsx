@@ -134,6 +134,7 @@ export function Workspace({
 
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
+  const [selectedDir, setSelectedDir] = useState('');
   const [dragTab, setDragTab] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{ path: string; side: 'before' | 'after' } | null>(
     null,
@@ -631,6 +632,11 @@ export function Workspace({
   );
 
   useEffect(() => {
+    if (activePath) setSelectedDir(dirOf(activePath));
+    else setSelectedDir('');
+  }, [activePath]);
+
+  useEffect(() => {
     if (!currentId) return;
     setSplitOpen(false);
     setSplitPath(null);
@@ -955,7 +961,7 @@ export function Workspace({
     });
   }, [currentId]);
 
-  const activeDir = activePath ? dirOf(activePath) : '';
+  const activeDir = selectedDir;
 
   const createEntry = useCallback(
     async (name: string) => {
@@ -1631,6 +1637,7 @@ export function Workspace({
           notesOnly={notesOnly}
           onToggleNotesOnly={toggleNotesOnly}
           activeDir={activeDir}
+          onSelectDir={setSelectedDir}
           onToggle={toggleDir}
           onCreateNote={(dir) => setCreateDialog({ kind: 'note', dir })}
           onCreateFolder={(dir) => setCreateDialog({ kind: 'folder', dir })}
