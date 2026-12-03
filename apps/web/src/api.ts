@@ -305,8 +305,10 @@ export const api = {
   version: () =>
     request<{ version: string; commit: string; node: string }>('/version'),
 
-  search: (vaultId: string, query: string) =>
-    request<{ results: SearchResult[]; query: string }>(
-      `/vaults/${vaultId}/search?q=${encodeURIComponent(query)}`,
+  search: (vaultId: string, query: string, folder = '') =>
+    request<{ results: SearchResult[]; query: string; folder: string }>(
+      `/vaults/${vaultId}/search?q=${encodeURIComponent(query)}${
+        folder ? `&folder=${encodeURIComponent(folder)}` : ''
+      }`,
     ),
 };

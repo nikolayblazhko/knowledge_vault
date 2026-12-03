@@ -54,6 +54,7 @@ import { KnowledgeHome, type CollectionSummary } from './KnowledgeHome';
 import { AllPagesPage } from './AllPagesPage';
 import { HealthPage } from './HealthPage';
 import { ActivityPage } from './ActivityPage';
+import { SearchPage } from './SearchPage';
 import { latestReadingPosition } from '../readingPosition';
 import { PathPreviewDialog } from './PathPreviewDialog';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -221,7 +222,9 @@ export function Workspace({
   const [historyPath, setHistoryPath] = useState<string | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
   const [createDialog, setCreateDialog] = useState<CreateDialog | null>(null);
-  const [mainView, setMainView] = useState<'home' | 'all' | 'health' | 'activity' | 'note'>('home');
+  const [mainView, setMainView] = useState<
+    'home' | 'all' | 'search' | 'health' | 'activity' | 'note'
+  >('home');
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [pagesLoading, setPagesLoading] = useState(false);
   const [pageFolder, setPageFolder] = useState('');
@@ -1883,6 +1886,7 @@ export function Workspace({
             setMainView('all');
             setPageFolder('');
           }}
+          onOpenSearch={() => setMainView('search')}
           onOpenHealth={() => setMainView('health')}
           onOpenActivity={() => setMainView('activity')}
           onOpen={(path) => {
@@ -2201,6 +2205,14 @@ export function Workspace({
               onFolder={setPageFolder}
               onOpen={openNote}
               onCreate={() => setCreateDialog({ kind: 'note', dir: activeDir })}
+            />
+          )}
+
+          {mainView === 'search' && (
+            <SearchPage
+              vaultId={activeVault.id}
+              folders={collections.map((collection) => collection.path)}
+              onOpen={openNote}
             />
           )}
 

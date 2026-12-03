@@ -17,6 +17,7 @@ export default async function searchRoutes(app: FastifyInstance): Promise<void> 
     await requireVaultAccess(user.id, vaultId, 'viewer');
 
     const raw = String((request.query as { q?: string }).q ?? '').trim();
+    const folder = String((request.query as { folder?: string }).folder ?? '').trim();
     if (raw.length < 2) {
       return { results: [], query: raw };
     }
@@ -50,6 +51,7 @@ export default async function searchRoutes(app: FastifyInstance): Promise<void> 
         snippet: row.snippet?.trim() ? row.snippet.replace(/\s+/g, ' ') : null,
       })),
       query: raw,
+      folder,
     };
   });
 }

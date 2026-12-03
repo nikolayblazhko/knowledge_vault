@@ -17,6 +17,7 @@ import {
   HistoryIcon,
   HomeIcon,
   PagesIcon,
+  SearchIcon,
   PencilIcon,
   PlusIcon,
   TrashIcon,
@@ -48,9 +49,10 @@ type Props = {
   onResizeStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onResizeReset: () => void;
   onCollapseAll: () => void;
-  view: 'home' | 'all' | 'health' | 'activity' | 'note';
+  view: 'home' | 'all' | 'search' | 'health' | 'activity' | 'note';
   onOpenHome: () => void;
   onOpenAll: () => void;
+  onOpenSearch: () => void;
   onOpenHealth: () => void;
   onOpenActivity: () => void;
 };
@@ -85,6 +87,7 @@ export function Sidebar({
   view,
   onOpenHome,
   onOpenAll,
+  onOpenSearch,
   onOpenHealth,
   onOpenActivity,
 }: Props) {
@@ -157,6 +160,12 @@ export function Sidebar({
         <button className={view === 'all' ? 'side-nav-item active' : 'side-nav-item'} onClick={onOpenAll}>
           <PagesIcon /> Все страницы
           <span>{notesCount}</span>
+        </button>
+        <button
+          className={view === 'search' ? 'side-nav-item active' : 'side-nav-item'}
+          onClick={onOpenSearch}
+        >
+          <SearchIcon /> Поиск
         </button>
         <button
           className={view === 'activity' ? 'side-nav-item active' : 'side-nav-item'}
