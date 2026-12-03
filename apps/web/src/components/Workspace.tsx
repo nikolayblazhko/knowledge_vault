@@ -906,9 +906,13 @@ export function Workspace({
       setDraft(value);
       const isDirty = value !== (note?.content ?? '');
       setDirty(isDirty);
-      setTabs((previous) =>
-        previous.map((tab) => (tab.path === note?.path ? { ...tab, dirty: isDirty } : tab)),
-      );
+      setTabs((previous) => {
+        const tab = previous.find((item) => item.path === note?.path);
+        if (!tab || Boolean(tab.dirty) === isDirty) return previous;
+        return previous.map((item) =>
+          item.path === note?.path ? { ...item, dirty: isDirty } : item,
+        );
+      });
     },
     [note],
   );

@@ -1,6 +1,7 @@
 import {
   lazy,
   Suspense,
+  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -90,12 +91,14 @@ export function NoteView({
   onSplit,
   splitActive,
 }: Props) {
-  // While editing, the preview reflects unsaved changes (frontmatter is not rendered).
-  const previewSource = dirty && draft ? stripFrontmatter(draft) : (note?.body ?? '');
-  const html = useMemo(
-    () => (note ? renderMarkdown(previewSource, note.path, vaultId) : ''),
-    [note, previewSource, vaultId],
-  );
+  // Render Markdown only when it is actually visible. In Live/Source the
+  // editor is the only view, so re-parsing the whole note on every keystroke
+  // just blocks typing.
+  const html = useMemo(() => {
+    if (!note || mode !== 'reading') return '';
+    const source = dirty && draft ? stripFrontmatter(draft) : note.body;
+    return renderMarkdown(source, note.path, vaultId);
+  }, [note, draft, dirty, mode, vaultId]);
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -171,10 +174,11 @@ export function NoteView({
     return () => window.removeEventListener('keydown', handler);
   }, [lightbox]);
 
+  const deferredDraft = useDeferredValue(draft);
   const words = useMemo(() => {
-    const text = (draft || note?.body || '').trim();
+    const text = (deferredDraft || note?.body || '').trim();
     return text ? text.split(/\s+/).length : 0;
-  }, [draft, note]);
+  }, [deferredDraft, note]);
 
   const editorRef = useRef<MarkdownEditorHandle | null>(null);
   const articleRef = useRef<HTMLElement | null>(null);

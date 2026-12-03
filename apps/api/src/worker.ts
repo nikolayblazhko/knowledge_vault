@@ -1,8 +1,7 @@
 import { decryptSecret } from './crypto.js';
 import { query } from './db.js';
-import { pushRepo } from './git.js';
-import { claimJob, failJob, finishJob, recoverStaleJobs, type Job } from './jobs.js';
-import { withVaultLock } from './locks.js';
+import { commitsAheadOfRemote, pushRepo } from './git.js';
+import { claimJob, enqueuePush, failJob, finishJob, recoverStaleJobs, type Job } from './jobs.js';
 import { materializeSshKey } from './ssh.js';
 import { tokenUsername, vaultDir } from './storage.js';
 
@@ -26,32 +25,30 @@ async function pushVault(job: Job): Promise<void> {
   const vault = result.rows[0];
   if (!vault?.repoUrl) return;
 
-  await withVaultLock(job.vaultId, async () => {
-    const token = decryptSecret(vault.tokenEnc);
-    const privateKey = decryptSecret(vault.sshPrivateEnc);
-    const key = privateKey ? await materializeSshKey(job.vaultId, privateKey) : null;
+  const token = decryptSecret(vault.tokenEnc);
+  const privateKey = decryptSecret(vault.sshPrivateEnc);
+  const key = privateKey ? await materializeSshKey(job.vaultId, privateKey) : null;
 
-    try {
-      const push = await pushRepo(
-        vaultDir(job.vaultId),
-        token,
-        tokenUsername(vault.provider),
-        key?.path,
-      );
+  try {
+    const push = await pushRepo(
+      vaultDir(job.vaultId),
+      token,
+      tokenUsername(vault.provider),
+      key?.path,
+    );
 
-      if (!push.ok) {
-        await query(`update vaults set sync_state = 'unpushed' where id = $1`, [job.vaultId]);
-        throw new Error(push.error ?? 'push failed');
-      }
-
-      await query(
-        `update vaults set sync_state = 'ok', last_synced_at = now() where id = $1`,
-        [job.vaultId],
-      );
-    } finally {
-      if (key) await key.cleanup();
+    if (!push.ok) {
+      await query(`update vaults set sync_state = 'unpushed' where id = $1`, [job.vaultId]);
+      throw new Error(push.error ?? 'push failed');
     }
-  });
+
+    await query(
+      `update vaults set sync_state = 'ok', last_synced_at = now() where id = $1`,
+      [job.vaultId],
+    );
+  } finally {
+    if (key) await key.cleanup();
+  }
 }
 
 async function processJob(job: Job): Promise<void> {
@@ -60,6 +57,13 @@ async function processJob(job: Job): Promise<void> {
       await pushVault(job);
     }
     await finishJob(job.id);
+
+    // A save can commit while the push is in flight. The unique index allows
+    // only one pending push per vault, so check the remote tracking branch
+    // after finishing and enqueue a follow-up if needed.
+    if (job.kind === 'push' && (await commitsAheadOfRemote(vaultDir(job.vaultId))) > 0) {
+      await enqueuePush(job.vaultId);
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'job failed';
     await failJob(job, message).catch((retryError) => {

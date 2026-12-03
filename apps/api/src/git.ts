@@ -336,10 +336,20 @@ export async function pushRepo(
     token,
     username,
     sshKeyPath,
-    timeoutMs: 120_000,
+    timeoutMs: env.gitPushTimeoutMs,
     allowFailure: true,
   });
   return result.failed ? { ok: false, error: result.stderr } : { ok: true };
+}
+
+export async function commitsAheadOfRemote(dir: string): Promise<number> {
+  const result = await runGit(['rev-list', '--count', '@{u}..HEAD'], {
+    cwd: dir,
+    allowFailure: true,
+  });
+  if (result.failed) return 0;
+  const count = Number.parseInt(result.stdout, 10);
+  return Number.isFinite(count) ? count : 0;
 }
 
 export async function pullRepo(

@@ -348,6 +348,7 @@ rm -rf /opt/vault
 | `VAULT_SITE_ADDRESS` | `:80` | адрес Caddy: `:80` или домен |
 | `SSH_STRICT_HOST_KEY_CHECKING` | `accept-new` | `yes` — отвергать неизвестный host key |
 | `VAULT_LOCK_TIMEOUT_MS` | `15000` | ожидание блокировки vault, затем `423` |
+| `GIT_PUSH_TIMEOUT_MS` | `60000` | таймаут фонового `git push`; не блокирует сохранение |
 | `RUN_JOBS` | `true` | `false` — не запускать очередь push в этом процессе |
 | `BACKUP_RETENTION_DAYS` | `14` | срок хранения бэкапов |
 
