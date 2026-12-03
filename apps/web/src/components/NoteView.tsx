@@ -61,6 +61,7 @@ type Props = {
   wikiTargets: string[];
   spellcheck: boolean;
   wikiAutocomplete: boolean;
+  resumeReading?: boolean;
   savedAt: string | null;
   draftSavedAt: number | null;
   draftSaving?: boolean;
@@ -76,6 +77,7 @@ type Props = {
   onTogglePanel?: () => void;
   saveError?: string | null;
   onRetrySave?: () => void;
+  onClose?: () => void;
 };
 
 export function NoteView({
@@ -100,6 +102,7 @@ export function NoteView({
   wikiTargets,
   spellcheck,
   wikiAutocomplete,
+  resumeReading = true,
   savedAt,
   draftSavedAt,
   draftSaving,
@@ -115,6 +118,7 @@ export function NoteView({
   onTogglePanel,
   saveError,
   onRetrySave,
+  onClose,
 }: Props) {
   // Render Markdown only when it is actually visible. In Live/Source the
   // editor is the only view, so re-parsing the whole note on every keystroke
@@ -241,13 +245,13 @@ export function NoteView({
   useEffect(() => {
     setResumePosition(null);
     userScrolledRef.current = false;
-    if (!note || mode !== 'reading') return;
+    if (!note || mode !== 'reading' || !resumeReading) return;
     const saved = readReadingPosition(vaultId, note.path);
     if (saved && saved.scrollTop >= 80) setResumePosition(saved);
-  }, [vaultId, note?.path, mode]);
+  }, [vaultId, note?.path, mode, resumeReading]);
 
   useEffect(() => {
-    if (!note || mode !== 'reading') return;
+    if (!note || mode !== 'reading' || !resumeReading) return;
     const root = rootRef.current;
     const container = root?.querySelector<HTMLElement>('.note-scroll') ?? null;
     if (!container) return;
@@ -294,9 +298,9 @@ export function NoteView({
       }
       if (userScrolledRef.current) savePosition();
     };
-  }, [vaultId, note?.path, mode]);
+  }, [vaultId, note?.path, mode, resumeReading]);
 
-  function resumeReading() {
+  function continueReading() {
     if (!resumePosition) return;
     const container = readingScrollRef.current;
     const headings = articleRef.current
@@ -542,6 +546,16 @@ export function NoteView({
                 >
                   Копировать путь
                 </button>
+                {onClose && (
+                  <button
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onClose();
+                    }}
+                  >
+                    <XIcon /> Закрыть заметку
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -635,7 +649,7 @@ export function NoteView({
 
           {mode === 'reading' && resumePosition && (
             <div className="resume-reading">
-              <button className="resume-reading-main" onClick={resumeReading}>
+              <button className="resume-reading-main" onClick={continueReading}>
                 Продолжить чтение
                 {resumePosition.heading && <span> · {resumePosition.heading}</span>}
               </button>

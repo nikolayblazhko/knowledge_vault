@@ -4153,3 +4153,20 @@ body.resizing * {
   padding: 8px 0;
   font-size: 11px;
 }
+
+.settings-provider {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  padding: 3px 6px;
+}
+
+.provider-logo {
+  display: inline-flex;
+  color: var(--text);
+}
+
+.provider-logo svg {
+  display: block;
+}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, describeError } from '../api';
 import type { Vault, VaultSettingsInfo } from '../types';
 import { IconSpinner, XIcon } from '../icons';
+import { ProviderLogo } from './ProviderLogo';
 
 type Props = {
   vault: Vault;
@@ -171,7 +172,9 @@ export function VaultSettingsDialog({
                     {info?.vault.repoUrl ?? 'локальный, без remote'}
                   </p>
                 </div>
-                <span className="settings-badge">{info?.vault.provider ?? 'local'}</span>
+                <span className="settings-badge settings-provider">
+                  <ProviderLogo provider={info?.vault.provider} size={18} />
+                </span>
               </div>
 
               <div className="settings-row">

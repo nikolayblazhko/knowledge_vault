@@ -26,6 +26,7 @@ export type UserSettings = {
     defaultMode: 'reading' | 'live' | 'source';
     spellcheck: boolean;
     wikiAutocomplete: boolean;
+    resumeReading: boolean;
   };
   notifications: {
     toasts: boolean;
@@ -46,6 +47,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
     defaultMode: 'reading',
     spellcheck: true,
     wikiAutocomplete: true,
+    resumeReading: true,
   },
   notifications: {
     toasts: true,
@@ -88,6 +90,7 @@ const settingsPatchSchema = z.object({
       defaultMode: z.enum(['reading', 'live', 'source']),
       spellcheck: z.boolean(),
       wikiAutocomplete: z.boolean(),
+      resumeReading: z.boolean(),
     })
     .partial()
     .optional(),

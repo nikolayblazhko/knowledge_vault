@@ -1901,6 +1901,7 @@ export function Workspace({
                 wikiTargets={wikiTargets}
                 spellcheck={userSettings?.editor.spellcheck ?? true}
                 wikiAutocomplete={userSettings?.editor.wikiAutocomplete ?? true}
+                resumeReading={userSettings?.editor.resumeReading ?? true}
                 savedAt={lastSavedAt}
                 draftSavedAt={draftSavedAt}
                 draftSaving={draftSaving}
@@ -1920,6 +1921,9 @@ export function Workspace({
                 }}
                 saveError={saveError}
                 onRetrySave={() => void save()}
+                onClose={() => {
+                  if (activePath) closeTab(activePath);
+                }}
               />
             </div>
 
@@ -1964,6 +1968,7 @@ export function Workspace({
                   wikiTargets={wikiTargets}
                   spellcheck={userSettings?.editor.spellcheck ?? true}
                   wikiAutocomplete={userSettings?.editor.wikiAutocomplete ?? true}
+                  resumeReading={userSettings?.editor.resumeReading ?? true}
                   savedAt={splitLastSavedAt}
                   draftSavedAt={splitDraftSavedAt}
                   recoveredDraft={splitRecoveredDraft}

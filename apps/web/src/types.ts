@@ -94,6 +94,7 @@ export type UserSettings = {
     defaultMode: 'reading' | 'live' | 'source';
     spellcheck: boolean;
     wikiAutocomplete: boolean;
+    resumeReading: boolean;
   };
   notifications: {
     toasts: boolean;
