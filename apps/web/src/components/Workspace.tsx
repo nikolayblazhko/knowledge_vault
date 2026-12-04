@@ -34,7 +34,7 @@ import type {
   HealthReport,
   Note,
   PageSummary,
-  RouteSummary,
+  InstructionSummary,
   RepoStatus,
   Tab,
   TreeNode,
@@ -63,11 +63,15 @@ import { HealthPage } from './HealthPage';
 import { ActivityPage } from './ActivityPage';
 import { SearchPage } from './SearchPage';
 import { FavoritesPage } from './FavoritesPage';
-import { RoutesPage } from './RoutesPage';
-import { latestReadingPosition } from '../readingPosition';
+import { InstructionsPage } from './InstructionsPage';
+import { InstructionBuilderDialog } from './InstructionBuilderDialog';
 import { readFavorites, writeFavorites } from '../favorites';
-import { convertToRoute, routeSkeleton } from '../routeTemplate';
-import { markVisited, readVisited } from '../visited';
+import { convertToInstruction, instructionSkeleton } from '../routeTemplate';
+import {
+  readInstructionProgress,
+  writeInstructionProgress,
+  type InstructionProgress,
+} from '../instructionProgress';
 import { PathPreviewDialog } from './PathPreviewDialog';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ContextPanel } from './ContextPanel';
@@ -113,7 +117,6 @@ type CreateDialog = {
   kind: 'note' | 'folder';
   dir: string;
   initialTitle?: string;
-  template?: 'route';
 };
 
 function dirOf(path: string): string {
@@ -240,7 +243,7 @@ export function Workspace({
   const [connectOpen, setConnectOpen] = useState(false);
   const [createDialog, setCreateDialog] = useState<CreateDialog | null>(null);
   const [mainView, setMainView] = useState<
-    'home' | 'all' | 'routes' | 'favorites' | 'search' | 'health' | 'activity' | 'note'
+    'home' | 'all' | 'instructions' | 'favorites' | 'search' | 'health' | 'activity' | 'note'
   >('home');
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [pagesLoading, setPagesLoading] = useState(false);
@@ -250,9 +253,10 @@ export function Workspace({
   const [activity, setActivity] = useState<ActivityCommit[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
-  const [visited, setVisited] = useState<string[]>([]);
-  const [routes, setRoutes] = useState<RouteSummary[]>([]);
-  const [routesLoading, setRoutesLoading] = useState(false);
+  const [instructionBuilderOpen, setInstructionBuilderOpen] = useState(false);
+  const [instructions, setInstructions] = useState<InstructionSummary[]>([]);
+  const [instructionsLoading, setInstructionsLoading] = useState(false);
+  const [instructionProgress, setInstructionProgress] = useState<InstructionProgress>({});
   const [renameTarget, setRenameTarget] = useState<string | null>(null);
   const [moveRequest, setMoveRequest] = useState<{ from: string; to: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -341,10 +345,6 @@ export function Workspace({
       setLastSavedAt(response.note.updatedAt);
       setDraftSavedAt(null);
       setActivePath(notePath);
-      markVisited(vaultId, notePath);
-      setVisited((previous) =>
-        previous.includes(notePath) ? previous : [...previous, notePath],
-      );
 
       const storedDraft = readDraft(vaultId, notePath);
       if (storedDraft && storedDraft.content !== response.note.content) {
@@ -380,10 +380,6 @@ export function Workspace({
       setSplitLastSavedAt(response.note.updatedAt);
       setSplitDraftSavedAt(null);
       setSplitPath(notePath);
-      markVisited(vaultId, notePath);
-      setVisited((previous) =>
-        previous.includes(notePath) ? previous : [...previous, notePath],
-      );
 
       const storedDraft = readDraft(vaultId, notePath);
       if (storedDraft && storedDraft.content !== response.note.content) {
@@ -579,16 +575,16 @@ export function Workspace({
     }
   }, []);
 
-  const loadRoutes = useCallback(async (vaultId: string) => {
-    setRoutesLoading(true);
+  const loadInstructions = useCallback(async (vaultId: string) => {
+    setInstructionsLoading(true);
     try {
-      const response = await api.routes(vaultId);
-      setRoutes(response.routes);
+      const response = await api.instructions(vaultId);
+      setInstructions(response.instructions);
     } catch (err) {
-      setRoutes([]);
+      setInstructions([]);
       setError(describeError(err));
     } finally {
-      setRoutesLoading(false);
+      setInstructionsLoading(false);
     }
   }, []);
 
@@ -602,8 +598,35 @@ export function Workspace({
 
   useEffect(() => {
     setFavorites(currentId ? readFavorites(currentId) : []);
-    setVisited(currentId ? readVisited(currentId) : []);
+    setInstructionProgress(currentId ? readInstructionProgress(currentId) : {});
   }, [currentId]);
+
+  const toggleInstructionStep = useCallback(
+    (instructionPath: string, stepPath: string, done: boolean) => {
+      if (!currentId) return;
+      setInstructionProgress((previous) => {
+        const current = new Set(previous[instructionPath] ?? []);
+        if (done) current.add(stepPath);
+        else current.delete(stepPath);
+        const next = { ...previous, [instructionPath]: [...current] };
+        writeInstructionProgress(currentId, next);
+        return next;
+      });
+    },
+    [currentId],
+  );
+
+  const resetInstructionProgress = useCallback(
+    (instructionPath: string) => {
+      if (!currentId) return;
+      setInstructionProgress((previous) => {
+        const next = { ...previous, [instructionPath]: [] };
+        writeInstructionProgress(currentId, next);
+        return next;
+      });
+    },
+    [currentId],
+  );
 
   const toggleFavorite = useCallback(
     (path: string) => {
@@ -623,8 +646,8 @@ export function Workspace({
     if (!currentId) return;
     if (mainView === 'health') void loadHealth(currentId);
     if (mainView === 'activity') void loadActivity(currentId);
-    if (mainView === 'routes') void loadRoutes(currentId);
-  }, [currentId, mainView, loadHealth, loadActivity, loadRoutes]);
+    if (mainView === 'instructions') void loadInstructions(currentId);
+  }, [currentId, mainView, loadHealth, loadActivity, loadInstructions]);
 
   const collections = useMemo<CollectionSummary[]>(() => {
     const countNotes = (node: TreeNode): number => {
@@ -653,13 +676,6 @@ export function Workspace({
     activePageIndex >= 0 && activePageIndex < pageOrder.length - 1
       ? { path: pageOrder[activePageIndex + 1].path, title: pageOrder[activePageIndex + 1].title }
       : null;
-
-  const latestPosition = useMemo(() => {
-    if (!currentId) return null;
-    const position = latestReadingPosition(currentId);
-    if (!position) return null;
-    return pages.some((page) => page.path === position.path) ? position : null;
-  }, [currentId, pages, mainView]);
 
   const favoritePages = useMemo(
     () => pages.filter((page) => favorites.includes(page.path)),
@@ -1170,21 +1186,41 @@ export function Workspace({
     [note],
   );
 
-  const makeCurrentRoute = useCallback(() => {
+  const makeCurrentInstruction = useCallback(() => {
     if (!note) return;
-    const converted = convertToRoute(draft, note.title);
+    const converted = convertToInstruction(draft, note.title);
     if (converted.error) {
       setToast(converted.error);
       return;
     }
     if (!converted.changed) {
-      setToast('Страница уже размечена как маршрут');
+      setToast('Страница уже размечена как инструкция');
       return;
     }
     changeDraft(converted.content);
     setMode('live');
-    setToast('Каркас маршрута добавлен — замените ссылки на нужные страницы');
+    setToast('Каркас инструкции добавлен — замените ссылки на нужные страницы');
   }, [note, draft, changeDraft]);
+
+  const createInstruction = useCallback(
+    async (title: string, description: string, steps: PageSummary[]) => {
+      if (!currentId) throw new Error('Vault не выбран');
+      const body = instructionSkeleton(title, description, steps);
+      const result = await api.createNote(currentId, title, selectedDir || undefined, body);
+      setVaults((previous) =>
+        previous.map((vault) =>
+          vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
+        ),
+      );
+      await refreshTree(currentId);
+      await loadNote(currentId, result.note.path);
+      setMainView('note');
+      void loadPages(currentId);
+      void loadInstructions(currentId);
+      setToast('Инструкция создана — добавьте выполнение шагов по ходу работы');
+    },
+    [currentId, selectedDir, refreshTree, loadNote, loadPages, loadInstructions],
+  );
 
   const sync = useCallback(async () => {
     if (!currentId || busy) return;
@@ -1229,15 +1265,10 @@ export function Workspace({
   const createEntry = useCallback(
     async (name: string) => {
       if (!currentId || !createDialog) throw new Error('Vault не выбран');
-      const { kind, dir, template } = createDialog;
+      const { kind, dir } = createDialog;
 
       if (kind === 'note') {
-        const result = await api.createNote(
-          currentId,
-          name,
-          dir || undefined,
-          template === 'route' ? routeSkeleton(name) : undefined,
-        );
+        const result = await api.createNote(currentId, name, dir || undefined);
         setVaults((previous) =>
           previous.map((vault) =>
             vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
@@ -1247,8 +1278,8 @@ export function Workspace({
         await loadNote(currentId, result.note.path);
         setMainView('note');
         void loadPages(currentId);
-        void loadRoutes(currentId);
-        setToast(template === 'route' ? 'Маршрут создан — заполните шаги' : 'Заметка создана и закоммичена');
+        void loadInstructions(currentId);
+        setToast('Заметка создана и закоммичена');
         return;
       }
 
@@ -1263,7 +1294,7 @@ export function Workspace({
       void loadPages(currentId);
       setToast(`Папка «${path}» создана · коммит ${result.commit.short}`);
     },
-    [currentId, createDialog, refreshTree, loadNote, loadPages, loadRoutes],
+    [currentId, createDialog, refreshTree, loadNote, loadPages, loadInstructions],
   );
 
   const relocateOpenNote = useCallback(
@@ -1925,10 +1956,10 @@ export function Workspace({
             <PagesIcon />
           </button>
           <button
-            className={mainView === 'routes' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
-            onClick={() => setMainView('routes')}
-            title="Маршруты"
-            aria-label="Маршруты"
+            className={mainView === 'instructions' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
+            onClick={() => setMainView('instructions')}
+            title="Инструкции"
+            aria-label="Инструкции"
           >
             <RouteIcon />
           </button>
@@ -1960,8 +1991,8 @@ export function Workspace({
           <button
             className={mainView === 'health' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
             onClick={() => setMainView('health')}
-            title="Здоровье базы"
-            aria-label="Здоровье базы"
+            title="Состояние базы"
+            aria-label="Состояние базы"
           >
             <HealthIcon />
           </button>
@@ -2032,7 +2063,7 @@ export function Workspace({
             setMainView('all');
             setPageFolder('');
           }}
-          onOpenRoutes={() => setMainView('routes')}
+          onOpenInstructions={() => setMainView('instructions')}
           onOpenFavorites={() => setMainView('favorites')}
           favoritesCount={favorites.length}
           onOpenSearch={() => setMainView('search')}
@@ -2217,7 +2248,6 @@ export function Workspace({
                 wikiExists={wikiExists}
                 spellcheck={userSettings?.editor.spellcheck ?? true}
                 wikiAutocomplete={userSettings?.editor.wikiAutocomplete ?? true}
-                resumeReading={userSettings?.editor.resumeReading ?? true}
                 savedAt={lastSavedAt}
                 draftSavedAt={draftSavedAt}
                 draftSaving={draftSaving}
@@ -2246,7 +2276,7 @@ export function Workspace({
                 onToggleFavorite={() => {
                   if (note) toggleFavorite(note.path);
                 }}
-                onMakeRoute={makeCurrentRoute}
+                onMakeInstruction={makeCurrentInstruction}
               />
             </div>
 
@@ -2292,8 +2322,7 @@ export function Workspace({
                   wikiExists={wikiExists}
                   spellcheck={userSettings?.editor.spellcheck ?? true}
                   wikiAutocomplete={userSettings?.editor.wikiAutocomplete ?? true}
-                  resumeReading={userSettings?.editor.resumeReading ?? true}
-                  savedAt={splitLastSavedAt}
+                    savedAt={splitLastSavedAt}
                   draftSavedAt={splitDraftSavedAt}
                   recoveredDraft={splitRecoveredDraft}
                   onRestoreDraft={restoreSplitDraft}
@@ -2335,7 +2364,6 @@ export function Workspace({
               vaultName={activeVault.name}
               pages={pages}
               collections={collections}
-              latest={latestPosition}
               loading={pagesLoading}
               onOpen={openNote}
               favorites={favoritePages}
@@ -2364,15 +2392,17 @@ export function Workspace({
             />
           )}
 
-          {mainView === 'routes' && (
-            <RoutesPage
-              routes={routes}
-              visited={visited}
-              loading={routesLoading}
+          {mainView === 'instructions' && (
+            <InstructionsPage
+              instructions={instructions}
+              progress={instructionProgress}
+              loading={instructionsLoading}
               onOpenPage={openNote}
-              onCreate={() => setCreateDialog({ kind: 'note', dir: activeDir, template: 'route' })}
+              onCreate={() => setInstructionBuilderOpen(true)}
+              onToggleStep={toggleInstructionStep}
+              onReset={resetInstructionProgress}
               onRefresh={() => {
-                if (currentId) void loadRoutes(currentId);
+                if (currentId) void loadInstructions(currentId);
               }}
             />
           )}
@@ -2478,6 +2508,14 @@ export function Workspace({
         <ConnectDialog
           onClose={() => setConnectOpen(false)}
           onConnected={handleConnected}
+        />
+      )}
+      {instructionBuilderOpen && (
+        <InstructionBuilderDialog
+          pages={pages}
+          folders={collections.map((collection) => collection.path)}
+          onClose={() => setInstructionBuilderOpen(false)}
+          onCreate={createInstruction}
         />
       )}
       {createDialog && (

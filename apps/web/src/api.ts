@@ -6,7 +6,7 @@ import type {
   ActivityCommit,
   HealthReport,
   PageSummary,
-  RouteSummary,
+  InstructionSummary,
   RepoStatus,
   SearchResult,
   Session,
@@ -183,8 +183,8 @@ export const api = {
   activity: (vaultId: string, limit = 30) =>
     request<{ commits: ActivityCommit[] }>(`/vaults/${vaultId}/activity?limit=${limit}`),
 
-  routes: (vaultId: string) =>
-    request<{ routes: RouteSummary[] }>(`/vaults/${vaultId}/routes`),
+  instructions: (vaultId: string) =>
+    request<{ instructions: InstructionSummary[] }>(`/vaults/${vaultId}/instructions`),
 
   createFolder: (vaultId: string, path: string) =>
     request<{ path: string; commit: Commit; syncState: string }>(

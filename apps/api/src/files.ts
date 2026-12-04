@@ -48,6 +48,7 @@ export async function walkFiles(root: string): Promise<string[]> {
 export async function readTree(
   root: string,
   titles: Map<string, string>,
+  noteTypes: Map<string, string> = new Map(),
 ): Promise<TreeNode[]> {
   async function build(directory: string, prefix: string): Promise<TreeNode[]> {
     const entries = await fs.readdir(directory, { withFileTypes: true });
@@ -72,6 +73,7 @@ export async function readTree(
           path: relative,
           type: isMarkdown ? 'md' : 'file',
           title: isMarkdown ? titles.get(relative) : undefined,
+          noteType: isMarkdown ? noteTypes.get(relative) : undefined,
         });
       }
     }

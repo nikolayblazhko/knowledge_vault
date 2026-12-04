@@ -22,6 +22,7 @@ export type TreeNode = {
   path: string;
   type: 'dir' | 'md' | 'file';
   title?: string;
+  noteType?: string;
   children?: TreeNode[];
 };
 
@@ -94,7 +95,6 @@ export type UserSettings = {
     defaultMode: 'reading' | 'live' | 'source';
     spellcheck: boolean;
     wikiAutocomplete: boolean;
-    resumeReading: boolean;
   };
   notifications: {
     toasts: boolean;
@@ -146,6 +146,7 @@ export type PageSummary = {
   title: string;
   updatedAt: string;
   words: number;
+  type: string | null;
 };
 
 
@@ -168,16 +169,16 @@ export type ActivityCommit = {
 };
 
 
-export type RouteStep = {
+export type InstructionStep = {
   path: string;
   title: string;
   label: string | null;
 };
 
-export type RouteSummary = {
+export type InstructionSummary = {
   path: string;
   title: string;
   description: string | null;
-  steps: RouteStep[];
+  steps: InstructionStep[];
   missing: { target: string; label: string | null }[];
 };

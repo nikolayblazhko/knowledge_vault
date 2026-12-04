@@ -108,7 +108,7 @@ export function AllPagesPage({
           </div>
           {filtered.map((page) => (
             <button key={page.path} className="all-pages-row" onClick={() => onOpen(page.path)}>
-              <span className="all-pages-title">
+              <span className={`all-pages-title${page.type === 'instruction' || page.type === 'route' ? ' is-instruction' : ''}`}>
                 <PagesIcon />
                 <span>
                   <strong>{page.title || pageName(page.path)}</strong>

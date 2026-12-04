@@ -425,15 +425,6 @@ export function SettingsDialog({ userName, userEmail, onClose, onPreview, onSave
                   <label className="check">
                     <input
                       type="checkbox"
-                      checked={settings.editor.resumeReading}
-                      onChange={(event) => patchEditor('resumeReading', event.target.checked)}
-                    />
-                    <span>Запоминать место чтения и предлагать «Продолжить чтение»</span>
-                  </label>
-
-                  <label className="check">
-                    <input
-                      type="checkbox"
                       checked={settings.notifications.toasts}
                       onChange={(event) =>
                         setSettings((current) =>

@@ -51,10 +51,10 @@ type Props = {
   onResizeStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onResizeReset: () => void;
   onCollapseAll: () => void;
-  view: 'home' | 'all' | 'routes' | 'favorites' | 'search' | 'health' | 'activity' | 'note';
+  view: 'home' | 'all' | 'instructions' | 'favorites' | 'search' | 'health' | 'activity' | 'note';
   onOpenHome: () => void;
   onOpenAll: () => void;
-  onOpenRoutes: () => void;
+  onOpenInstructions: () => void;
   onOpenFavorites: () => void;
   favoritesCount: number;
   onOpenSearch: () => void;
@@ -92,7 +92,7 @@ export function Sidebar({
   view,
   onOpenHome,
   onOpenAll,
-  onOpenRoutes,
+  onOpenInstructions,
   onOpenFavorites,
   favoritesCount,
   onOpenSearch,
@@ -170,10 +170,10 @@ export function Sidebar({
           <span>{notesCount}</span>
         </button>
         <button
-          className={view === 'routes' ? 'side-nav-item active' : 'side-nav-item'}
-          onClick={onOpenRoutes}
+          className={view === 'instructions' ? 'side-nav-item active' : 'side-nav-item'}
+          onClick={onOpenInstructions}
         >
-          <RouteIcon /> Маршруты
+          <RouteIcon /> Инструкции
         </button>
         <button
           className={view === 'favorites' ? 'side-nav-item active' : 'side-nav-item'}
@@ -198,7 +198,7 @@ export function Sidebar({
           className={view === 'health' ? 'side-nav-item active' : 'side-nav-item'}
           onClick={onOpenHealth}
         >
-          <HealthIcon /> Здоровье
+          <HealthIcon /> Состояние
         </button>
       </div>
 
@@ -543,7 +543,7 @@ function TreeItem({
     <button
       className={`tree-row file${active ? ' active' : ''}${
         revealedPath === node.path ? ' revealed' : ''
-      }`}
+      }${node.noteType ? ` note-type-${node.noteType}` : ''}`}
       style={{ paddingLeft: 6 + depth * 14 + 18 }}
       onClick={() => onOpen(node.path)}
       title={node.path}

@@ -1,5 +1,4 @@
 import type { PageSummary } from '../types';
-import type { ReadingPosition } from '../readingPosition';
 import { ClockIcon, FolderIcon, HomeIcon, PagesIcon, PlusIcon } from '../icons';
 import { formatDateTime, pluralNotes } from '../utils';
 
@@ -13,7 +12,6 @@ type Props = {
   vaultName: string;
   pages: PageSummary[];
   collections: CollectionSummary[];
-  latest: ReadingPosition | null;
   loading: boolean;
   onOpen: (path: string) => void;
   favorites: PageSummary[];
@@ -35,7 +33,6 @@ export function KnowledgeHome({
   vaultName,
   pages,
   collections,
-  latest,
   loading,
   onOpen,
   favorites,
@@ -45,9 +42,6 @@ export function KnowledgeHome({
   onCollection,
 }: Props) {
   const recent = pages.slice(0, 6);
-  const latestPage = latest ? pages.find((page) => page.path === latest.path) : null;
-  const latestTitle = latestPage?.title || (latest ? pageName(latest.path) : '');
-
   return (
     <div className="knowledge-page">
       <div className="knowledge-head">
@@ -69,21 +63,6 @@ export function KnowledgeHome({
           </div>
         </div>
       </div>
-
-      {latest && latestTitle && (
-        <button className="knowledge-continue" onClick={() => onOpen(latest.path)}>
-          <span className="knowledge-continue-icon">▸</span>
-          <span className="knowledge-continue-body">
-            <span className="knowledge-kicker">Продолжить чтение</span>
-            <strong>{latestTitle}</strong>
-            <small>
-              {latest.heading ? `Раздел «${latest.heading}» · ` : ''}
-              {formatDateTime(new Date(latest.updatedAt).toISOString())}
-            </small>
-          </span>
-          <span className="knowledge-continue-arrow">→</span>
-        </button>
-      )}
 
       <div className="knowledge-columns">
         <section className="knowledge-main">
@@ -130,7 +109,7 @@ export function KnowledgeHome({
             <div className="knowledge-recent">
               {recent.map((page) => (
                 <button key={page.path} className="knowledge-recent-row" onClick={() => onOpen(page.path)}>
-                  <span className="knowledge-recent-icon">
+                  <span className={`knowledge-recent-icon${page.type === 'instruction' || page.type === 'route' ? ' is-instruction' : ''}`}>
                     <PagesIcon />
                   </span>
                   <span className="knowledge-recent-body">

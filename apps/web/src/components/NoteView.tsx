@@ -26,12 +26,6 @@ import {
 } from '../icons';
 import { formatDateTime } from '../utils';
 import { formatDraftTime, type StoredDraft } from '../drafts';
-import {
-  clearReadingPosition,
-  readReadingPosition,
-  writeReadingPosition,
-  type ReadingPosition,
-} from '../readingPosition';
 import type { MarkdownEditorHandle } from '../editor/MarkdownEditor';
 import type { MarkdownAction } from '../editor/formatActions';
 import { MarkdownToolbar } from './MarkdownToolbar';
@@ -66,7 +60,6 @@ type Props = {
   wikiExists?: (target: string) => boolean;
   spellcheck: boolean;
   wikiAutocomplete: boolean;
-  resumeReading?: boolean;
   savedAt: string | null;
   draftSavedAt: number | null;
   draftSaving?: boolean;
@@ -87,7 +80,7 @@ type Props = {
   nextPage?: PageLink | null;
   favorite?: boolean;
   onToggleFavorite?: () => void;
-  onMakeRoute?: () => void;
+  onMakeInstruction?: () => void;
 };
 
 export function NoteView({
@@ -113,7 +106,6 @@ export function NoteView({
   wikiExists,
   spellcheck,
   wikiAutocomplete,
-  resumeReading = true,
   savedAt,
   draftSavedAt,
   draftSaving,
@@ -134,7 +126,7 @@ export function NoteView({
   nextPage,
   favorite,
   onToggleFavorite,
-  onMakeRoute,
+  onMakeInstruction,
 }: Props) {
   // Render Markdown only when it is actually visible. In Live/Source the
   // editor is the only view, so re-parsing the whole note on every keystroke
@@ -182,11 +174,6 @@ export function NoteView({
   );
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement | null>(null);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const readingScrollRef = useRef<HTMLElement | null>(null);
-  const readingSaveTimerRef = useRef<number | null>(null);
-  const userScrolledRef = useRef(false);
-  const [resumePosition, setResumePosition] = useState<ReadingPosition | null>(null);
 
   useEffect(() => {
     localStorage.setItem('vault.mdToolbar', mdToolbarOpen ? '1' : '0');
@@ -272,90 +259,6 @@ export function NoteView({
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [attachError, setAttachError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setResumePosition(null);
-    userScrolledRef.current = false;
-    if (!note || mode !== 'reading' || !resumeReading) return;
-    const saved = readReadingPosition(vaultId, note.path);
-    if (saved && saved.scrollTop >= 80) setResumePosition(saved);
-  }, [vaultId, note?.path, mode, resumeReading]);
-
-  useEffect(() => {
-    if (!note || mode !== 'reading' || !resumeReading) return;
-    const root = rootRef.current;
-    const container = root?.querySelector<HTMLElement>('.note-scroll') ?? null;
-    if (!container) return;
-    readingScrollRef.current = container;
-
-    const savePosition = () => {
-      if (container.scrollTop < 80) {
-        clearReadingPosition(vaultId, note.path);
-        return;
-      }
-
-      const headings = Array.from(container.querySelectorAll('h1, h2, h3, h4, h5, h6'));
-      const threshold = container.getBoundingClientRect().top + 90;
-      let current: Element | null = null;
-      for (const heading of headings) {
-        if (heading.getBoundingClientRect().top <= threshold) current = heading;
-        else break;
-      }
-
-      writeReadingPosition(vaultId, {
-        path: note.path,
-        heading: (current?.textContent ?? '').trim(),
-        level: current ? Number(current.tagName.slice(1)) : 1,
-        scrollTop: container.scrollTop,
-        updatedAt: Date.now(),
-      });
-    };
-
-    const onScroll = () => {
-      userScrolledRef.current = true;
-      setResumePosition(null);
-      if (readingSaveTimerRef.current !== null) {
-        window.clearTimeout(readingSaveTimerRef.current);
-      }
-      readingSaveTimerRef.current = window.setTimeout(savePosition, 250);
-    };
-
-    container.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      container.removeEventListener('scroll', onScroll);
-      if (readingSaveTimerRef.current !== null) {
-        window.clearTimeout(readingSaveTimerRef.current);
-        readingSaveTimerRef.current = null;
-      }
-      if (userScrolledRef.current) savePosition();
-    };
-  }, [vaultId, note?.path, mode, resumeReading]);
-
-  function continueReading() {
-    if (!resumePosition) return;
-    const container = readingScrollRef.current;
-    const headings = articleRef.current
-      ? Array.from(articleRef.current.querySelectorAll('h1, h2, h3, h4, h5, h6'))
-      : [];
-    const wanted = resumePosition.heading.trim().toLowerCase();
-    const target = headings.find(
-      (heading) =>
-        Number(heading.tagName.slice(1)) === resumePosition.level &&
-        (heading.textContent ?? '').trim().toLowerCase() === wanted,
-    );
-
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else if (container) {
-      container.scrollTo({ top: resumePosition.scrollTop, behavior: 'smooth' });
-    }
-    setResumePosition(null);
-  }
-
-  function dismissResume() {
-    if (note) clearReadingPosition(vaultId, note.path);
-    setResumePosition(null);
-  }
 
   async function uploadAttachment(file: File): Promise<string> {
     if (file.size > 25 * 1024 * 1024) {
@@ -449,7 +352,7 @@ export function NoteView({
   }
 
   return (
-    <div className="note-view" ref={rootRef}>
+    <div className="note-view">
       <div className="note-toolbar">
         <div className="note-path" title={note.path}>
           {pathSegments.slice(0, -1).map((segment, index) => {
@@ -494,12 +397,12 @@ export function NoteView({
               Отменить
             </button>
           )}
-          {onMakeRoute && (
+          {onMakeInstruction && (
             <button
               className="icon-btn"
-              onClick={onMakeRoute}
-              title="Вставить каркас маршрута"
-              aria-label="Вставить каркас маршрута"
+              onClick={onMakeInstruction}
+              title="Сделать инструкцией"
+              aria-label="Сделать инструкцией"
             >
               <RouteIcon />
             </button>
@@ -694,27 +597,13 @@ export function NoteView({
           {dragActive && <div className="attach-overlay">Отпустите файл, чтобы прикрепить</div>}
           {uploading && <div className="attach-overlay">Загружаю вложение…</div>}
           <div className="note-meta">
+            {(note.frontmatter?.type === 'instruction' || note.frontmatter?.type === 'route') && (
+              <span className="note-type-badge">Инструкция</span>
+            )}
             <span>Обновлено {formatDateTime(note.updatedAt)}</span>
             <span className="dot">·</span>
             <span>{words} слов</span>
           </div>
-
-          {mode === 'reading' && resumePosition && (
-            <div className="resume-reading">
-              <button className="resume-reading-main" onClick={continueReading}>
-                Продолжить чтение
-                {resumePosition.heading && <span> · {resumePosition.heading}</span>}
-              </button>
-              <button
-                className="resume-reading-close"
-                onClick={dismissResume}
-                aria-label="Скрыть предложение продолжить чтение"
-                title="Больше не предлагать для этой заметки"
-              >
-                ×
-              </button>
-            </div>
-          )}
 
           {mode === 'reading' ? (
             <article

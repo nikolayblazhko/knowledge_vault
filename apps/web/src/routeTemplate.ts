@@ -1,32 +1,52 @@
+import type { PageSummary } from './types';
+
 const STEPS = `## Шаги
 
 1. [[Первая страница]]
 2. [[Вторая страница]]
 `;
 
-export function routeSkeleton(title: string): string {
+function linkStep(page: PageSummary, index: number): string {
+  const target = page.path.replace(/\.md$/i, '');
+  const label = (page.title || page.path.split('/').pop() || target)
+    .replace(/[[\]|]/g, '')
+    .trim();
+  return `${index + 1}. [[${target}${label ? `|${label}` : ''}]]`;
+}
+
+export function instructionSkeleton(
+  title: string,
+  description: string,
+  steps: PageSummary[],
+): string {
+  const links = steps.length
+    ? steps.map((page, index) => linkStep(page, index)).join('\n')
+    : STEPS.trim();
   return `---
-type: route
+type: instruction
 title: ${JSON.stringify(title)}
-description: ""
+description: ${JSON.stringify(description)}
 ---
 
 # ${title}
 
-${STEPS}`;
+## Шаги
+
+${links}
+`;
 }
 
-export type RouteConversion = {
+export type InstructionConversion = {
   content: string;
   changed: boolean;
   error?: string;
 };
 
 /**
- * Adds the minimal route frontmatter to an existing note without touching its
- * body, then appends a step scaffold if the note does not have one yet.
+ * Adds the minimal instruction frontmatter to an existing note without touching
+ * its body, then appends a step scaffold if the note does not have one yet.
  */
-export function convertToRoute(content: string, title: string): RouteConversion {
+export function convertToInstruction(content: string, title: string): InstructionConversion {
   const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
   let next = content;
 
@@ -34,7 +54,8 @@ export function convertToRoute(content: string, title: string): RouteConversion 
     const body = frontmatter[1] ?? '';
     const typeLine = /^type:\s*(.+)$/im.exec(body);
     if (typeLine) {
-      if (typeLine[1]?.trim().replace(/^["']|["']$/g, '') !== 'route') {
+      const type = typeLine[1]?.trim().replace(/^["']|["']$/g, '');
+      if (type !== 'instruction' && type !== 'route') {
         return {
           content,
           changed: false,
@@ -45,11 +66,11 @@ export function convertToRoute(content: string, title: string): RouteConversion 
       const insertAt = frontmatter[0].indexOf('\n') + 1;
       next =
         content.slice(0, insertAt) +
-        'type: route\n' +
+        'type: instruction\n' +
         content.slice(insertAt);
     }
   } else {
-    next = `---\ntype: route\ntitle: ${JSON.stringify(title)}\n---\n\n${content}`;
+    next = `---\ntype: instruction\ntitle: ${JSON.stringify(title)}\n---\n\n${content}`;
   }
 
   if (!/^##\s+Шаги\s*$/im.test(next)) {

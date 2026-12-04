@@ -27,7 +27,7 @@ import {
   pullRepo,
   statusRepo,
 } from '../git.js';
-import { indexVault, titlesForVault } from '../indexer.js';
+import { indexVault, noteTypesForVault, titlesForVault } from '../indexer.js';
 import { mimeFor, readTree, resolveInside, walkFiles } from '../files.js';
 import { tokenUsername, vaultDir } from '../storage.js';
 import { withVaultLock } from '../locks.js';
@@ -520,8 +520,10 @@ function routeLinkTargets(body: string): { target: string; label?: string }[] {
       title: string;
       updatedAt: string;
       words: number;
+      type: string | null;
     }>(
       `select path, title, updated_at as "updatedAt",
+              frontmatter->>'type' as type,
               greatest(1, cardinality(regexp_split_to_array(trim(body), '\\s+')))::int as words
          from notes
         where vault_id = $1
@@ -644,7 +646,7 @@ function routeLinkTargets(body: string): { target: string; label?: string }[] {
     };
   });
 
-  app.get('/vaults/:vaultId/routes', async (request) => {
+  app.get('/vaults/:vaultId/instructions', async (request) => {
     const user = await requireUser(request);
     const { vaultId } = request.params as { vaultId: string };
     await requireVaultAccess(user.id, vaultId, 'viewer');
@@ -657,7 +659,7 @@ function routeLinkTargets(body: string): { target: string; label?: string }[] {
       query<{ path: string; title: string; body: string; description: string | null }>(
         `select path, title, body, frontmatter->>'description' as description
            from notes
-          where vault_id = $1 and frontmatter->>'type' = 'route'
+          where vault_id = $1 and frontmatter->>'type' in ('route', 'instruction')
           order by title asc, path asc`,
         [vaultId],
       ),
@@ -681,7 +683,7 @@ function routeLinkTargets(body: string): { target: string; label?: string }[] {
     }
 
     return {
-      routes: routesResult.rows.map((route) => {
+      instructions: routesResult.rows.map((route) => {
         const seen = new Set<string>();
         const steps: { path: string; title: string; label: string | null }[] = [];
         const missing: { target: string; label: string | null }[] = [];
@@ -716,8 +718,11 @@ function routeLinkTargets(body: string): { target: string; label?: string }[] {
     await requireVaultAccess(user.id, vaultId, 'viewer');
 
     const dir = vaultDir(vaultId);
-    const titles = await titlesForVault(vaultId);
-    return { tree: await readTree(dir, titles) };
+    const [titles, noteTypes] = await Promise.all([
+      titlesForVault(vaultId),
+      noteTypesForVault(vaultId),
+    ]);
+    return { tree: await readTree(dir, titles, noteTypes) };
   });
 
   app.get('/vaults/:vaultId/raw', async (request, reply) => {

@@ -189,3 +189,15 @@ export async function titlesForVault(vaultId: string): Promise<Map<string, strin
   );
   return new Map(result.rows.map((row) => [row.path, row.title]));
 }
+
+export async function noteTypesForVault(vaultId: string): Promise<Map<string, string>> {
+  const result = await query<{ path: string; noteType: string | null }>(
+    "select path, frontmatter->>'type' as \"noteType\" from notes where vault_id = $1",
+    [vaultId],
+  );
+  return new Map(
+    result.rows
+      .filter((row) => Boolean(row.noteType))
+      .map((row) => [row.path, row.noteType as string]),
+  );
+}

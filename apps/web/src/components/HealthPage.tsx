@@ -18,11 +18,11 @@ export function HealthPage({ health, loading, onOpen, onCreate, onRefresh }: Pro
     <div className="knowledge-page">
       <div className="knowledge-head">
         <div className="knowledge-crumbs">
-          <AlertIcon /> База знаний <span>/</span> Здоровье
+          <AlertIcon /> База знаний <span>/</span> Состояние
         </div>
         <div className="knowledge-title-row">
           <div>
-            <h1>Здоровье базы</h1>
+            <h1>Состояние базы</h1>
             <p>
               Проверка wiki-ссылок и связности. Это не ошибки git, а места, где база знаний
               теряет связь между страницами.
