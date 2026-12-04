@@ -8,7 +8,7 @@ Vault — веб-интерфейс к обычному git-репозитори
 можно посмотреть и откатить, а файлы — открыть в Obsidian, VS Code или любом другом редакторе.
 Postgres хранит только поисковый индекс, его можно пересобрать из репозитория.
 
-> **Статус:** `v0.6.2-beta.1` — публичная бета. Устанавливается на свой сервер через
+> **Статус:** `v0.6.3-beta.1` — публичная бета. Устанавливается на свой сервер через
 > Docker Compose, обновляется скриптом, умеет HTTPS, бэкапы и восстановление.
 > Известные ограничения перечислены [ниже](#ограничения-беты).
 
@@ -69,7 +69,7 @@ Postgres хранит только поисковый индекс, его мо�
 ```bash
 # 1. Код нужной версии
 sudo mkdir -p /opt/vault && sudo chown "$USER":"$USER" /opt/vault
-git clone --branch v0.6.2-beta.1 --depth 1 \
+git clone --branch v0.6.3-beta.1 --depth 1 \
   https://github.com/nikolayblazhko/knowledge_vault.git /opt/vault
 # приватный репозиторий: username + personal access token с правом repo read
 cd /opt/vault
@@ -118,7 +118,7 @@ SSH-ссылку с deploy-ключом или уже существующий �
 |---|---|
 | [INSTALL.md](INSTALL.md) | установка с нуля, HTTPS, бэкапы, обновление, Ansible, диагностика |
 | [BETA-RELEASE.md](BETA-RELEASE.md) | состав беты, приёмка, ограничения, публикация GitHub Release |
-| [RELEASE-NOTES-v0.6.2-beta.1.md](RELEASE-NOTES-v0.6.2-beta.1.md) | текст для страницы релиза |
+| [RELEASE-NOTES-v0.6.3-beta.1.md](RELEASE-NOTES-v0.6.3-beta.1.md) | текст для страницы релиза |
 | [CHANGELOG.md](CHANGELOG.md) | изменения по версиям |
 | [ROADMAP.md](ROADMAP.md) | что дальше: M2.5, M3, M4 |
 | [CONCEPT.md](CONCEPT.md) | архитектура и принятые решения |

@@ -1,6 +1,6 @@
 # Установка Vault с нуля
 
-**Версия:** `v0.6.2-beta.1`
+**Версия:** `v0.6.3-beta.1`
 **Проверено на:** Ubuntu 22.04 / 24.04, Docker Compose v2.
 
 Два способа: вручную по шагам (вариант A) или через Ansible (вариант B). Оба ставят один и тот
@@ -16,7 +16,7 @@
 ```bash
 # Ubuntu, Docker и доступ к репозиторию уже есть
 sudo mkdir -p /opt/vault && sudo chown "$USER":"$USER" /opt/vault
-git clone --branch v0.6.2-beta.1 --depth 1 \
+git clone --branch v0.6.3-beta.1 --depth 1 \
   https://github.com/nikolayblazhko/knowledge_vault.git /opt/vault
 # приватный репозиторий: username + personal access token с правом repo read
 cd /opt/vault
@@ -72,7 +72,7 @@ docker run --rm hello-world
 sudo mkdir -p /opt/vault
 sudo chown "$USER":"$USER" /opt/vault
 
-git clone --branch v0.6.2-beta.1 --depth 1 \
+git clone --branch v0.6.3-beta.1 --depth 1 \
   https://github.com/nikolayblazhko/knowledge_vault.git /opt/vault
 
 cd /opt/vault
@@ -101,7 +101,7 @@ sudo mkdir -p /opt/vault
 sudo chown "$USER":"$USER" /opt/vault
 
 GIT_SSH_COMMAND="ssh -i ~/.ssh/vault_source -o IdentitiesOnly=yes" \
-  git clone --branch v0.6.2-beta.1 --depth 1 \
+  git clone --branch v0.6.3-beta.1 --depth 1 \
   git@github.com:nikolayblazhko/knowledge_vault.git /opt/vault
 
 cd /opt/vault
@@ -170,7 +170,7 @@ healthcheck, Caddy выпускает сертификат. Если стран�
 подождите и проверьте `docker compose ps`; не перезапускайте стек сразу.
 
 `smoke.sh` проверяет health, `/api/version` и отдачу интерфейса. Ожидаемо: версия
-`0.6.2-beta.1` и `Smoke OK`.
+`0.6.3-beta.1` и `Smoke OK`.
 
 Откройте адрес из `ALLOWED_ORIGINS`, зарегистрируйте аккаунт. Каждый пользователь получает
 **личное пространство**; это не глобальный администратор сервера. Затем подключите репозиторий
@@ -262,8 +262,8 @@ API должен быть запущен: скрипт делает `pg_dump` и
 cd /opt/vault
 ./scripts/backup.sh /var/backups/vault
 git fetch --tags --depth 1
-git checkout v0.6.2-beta.1
-sed -i 's/^APP_VERSION=.*/APP_VERSION=0.6.2-beta.1/' .env
+git checkout v0.6.3-beta.1
+sed -i 's/^APP_VERSION=.*/APP_VERSION=0.6.3-beta.1/' .env
 sed -i "s/^GIT_SHA=.*/GIT_SHA=$(git rev-parse --short HEAD)/" .env
 docker compose up -d --build
 ./scripts/smoke.sh
@@ -315,7 +315,7 @@ nano ansible/inventory.ini
 
 [vault:vars]
 vault_repo_key=~/.ssh/vault_source
-vault_branch=v0.6.2-beta.1
+vault_branch=v0.6.3-beta.1
 app_port=8080
 vault_site_address=":80"
 allowed_origins=http://192.168.1.10:8080
