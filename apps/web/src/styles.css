@@ -7951,3 +7951,49 @@ body.resizing * {
     top: 60px;
   }
 }
+
+/* Distinct instruction icon in the file tree */
+.tree-row .instruction-icon {
+  color: var(--warn);
+}
+
+.tree-row.active .instruction-icon {
+  color: var(--warn);
+}
+
+/* Separate the space/vault options so they do not blend together */
+.context-option {
+  margin: 2px 0;
+  border: 1px solid var(--line-soft);
+  background: var(--panel);
+}
+
+.context-option:hover {
+  border-color: var(--border);
+  background: var(--bg-input);
+}
+
+.context-option.active {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.context-option.active .context-option-text b {
+  color: var(--accent);
+}
+
+.context-option-icon.vault {
+  color: var(--muted);
+}
+
+.context-option.active .context-option-icon.vault {
+  color: var(--accent);
+}
+
+.context-scroll {
+  padding-bottom: 3px;
+}
+
+.context-section-label {
+  padding-top: 10px;
+}

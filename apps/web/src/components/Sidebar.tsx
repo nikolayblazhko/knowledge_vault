@@ -8,6 +8,7 @@ import {
   type MouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import type { TreeNode } from '../types';
 import {
   BookIcon,
@@ -327,7 +328,7 @@ export function Sidebar({
         title="Потяните, чтобы изменить ширину. Двойной клик — сброс"
       />
 
-      {menu && (
+      {menu && createPortal(
         <div
           ref={menuRef}
           className="context-menu"
@@ -476,7 +477,8 @@ export function Sidebar({
               </button>
             </>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </aside>
   );
@@ -616,7 +618,11 @@ function TreeItem({
       onKeyDown={onKeyDown}
       {...dragProps}
     >
-      <FileIcon className="row-icon" />
+      {node.noteType === 'instruction' || node.noteType === 'route' ? (
+        <RouteIcon className="row-icon instruction-icon" />
+      ) : (
+        <FileIcon className="row-icon" />
+      )}
       <span className="row-name">{node.name}</span>
       {node.type === 'file' && <span className="row-ext">файл</span>}
     </button>
