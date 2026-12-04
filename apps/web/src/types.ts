@@ -5,6 +5,7 @@ export type Workspace = {
   name: string;
   role: string;
   kind: 'personal' | 'organization';
+  vaultsCount?: number;
 };
 
 export type Session = { user: User | null; workspaces: Workspace[] };

@@ -28,6 +28,7 @@ export type WorkspaceSummary = {
   name: string;
   role: Role;
   kind: 'personal' | 'organization';
+  vaultsCount?: number;
 };
 
 export async function createSession(
@@ -78,7 +79,8 @@ export async function requireUser(request: FastifyRequest): Promise<SessionUser>
 
 export async function workspacesFor(userId: string): Promise<WorkspaceSummary[]> {
   const result = await query<WorkspaceSummary>(
-    `select w.id, w.name, m.role, w.kind
+    `select w.id, w.name, m.role, w.kind,
+            (select count(*)::int from vaults v where v.workspace_id = w.id) as "vaultsCount"
        from memberships m
        join workspaces w on w.id = m.workspace_id
       where m.user_id = $1

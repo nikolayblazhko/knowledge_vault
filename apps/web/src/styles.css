@@ -6409,3 +6409,138 @@ body.resizing * {
   font: inherit;
   font-size: 10.5px;
 }
+
+/* ---------- empty workspace and organizations ---------- */
+.empty-workspace {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-root);
+}
+
+.empty-workspace-main {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 30px;
+}
+
+.empty-workspace-card {
+  width: min(620px, 100%);
+  padding: 30px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-panel);
+  box-shadow: var(--shadow);
+}
+
+.empty-workspace-card .eyebrow {
+  color: var(--accent);
+  font-size: 9px;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+.empty-workspace-card h1 {
+  margin: 9px 0 8px;
+  font-size: 25px;
+  line-height: 1.2;
+  letter-spacing: -.03em;
+}
+
+.empty-workspace-card p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.empty-workspace-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 18px;
+}
+
+.empty-workspace-hint {
+  margin-top: 14px !important;
+  padding-top: 11px;
+  border-top: 1px solid var(--border-soft);
+  color: var(--muted) !important;
+  font-size: 10px !important;
+}
+
+.organizations-dialog {
+  width: min(600px, calc(100vw - 24px));
+  max-width: 600px;
+}
+
+.org-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 430px;
+  overflow: auto;
+}
+
+.org-list-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 8px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-input);
+}
+
+.org-list-row.current {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.org-list-icon {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--accent);
+  background: var(--panel);
+}
+
+.org-list-icon.personal {
+  color: var(--violet);
+}
+
+.org-list-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  gap: 1px;
+}
+
+.org-list-main strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.org-list-main small {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.org-list-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--border-soft);
+}
