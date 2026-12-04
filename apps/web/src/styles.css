@@ -5851,3 +5851,7 @@ body.resizing * {
 @media (max-width: 900px) {
   .routes-grid { grid-template-columns: 1fr; }
 }
+
+.route-empty .btn {
+  margin-top: 11px;
+}

@@ -66,6 +66,7 @@ import { FavoritesPage } from './FavoritesPage';
 import { RoutesPage } from './RoutesPage';
 import { latestReadingPosition } from '../readingPosition';
 import { readFavorites, writeFavorites } from '../favorites';
+import { convertToRoute, routeSkeleton } from '../routeTemplate';
 import { markVisited, readVisited } from '../visited';
 import { PathPreviewDialog } from './PathPreviewDialog';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -108,7 +109,12 @@ const SYNC_LABELS: Record<string, string> = {
 
 type Busy = 'note' | 'save' | 'sync' | null;
 
-type CreateDialog = { kind: 'note' | 'folder'; dir: string; initialTitle?: string };
+type CreateDialog = {
+  kind: 'note' | 'folder';
+  dir: string;
+  initialTitle?: string;
+  template?: 'route';
+};
 
 function dirOf(path: string): string {
   const index = path.lastIndexOf('/');
@@ -1164,6 +1170,22 @@ export function Workspace({
     [note],
   );
 
+  const makeCurrentRoute = useCallback(() => {
+    if (!note) return;
+    const converted = convertToRoute(draft, note.title);
+    if (converted.error) {
+      setToast(converted.error);
+      return;
+    }
+    if (!converted.changed) {
+      setToast('Страница уже размечена как маршрут');
+      return;
+    }
+    changeDraft(converted.content);
+    setMode('live');
+    setToast('Каркас маршрута добавлен — замените ссылки на нужные страницы');
+  }, [note, draft, changeDraft]);
+
   const sync = useCallback(async () => {
     if (!currentId || busy) return;
     setBusy('sync');
@@ -1207,10 +1229,15 @@ export function Workspace({
   const createEntry = useCallback(
     async (name: string) => {
       if (!currentId || !createDialog) throw new Error('Vault не выбран');
-      const { kind, dir } = createDialog;
+      const { kind, dir, template } = createDialog;
 
       if (kind === 'note') {
-        const result = await api.createNote(currentId, name, dir || undefined);
+        const result = await api.createNote(
+          currentId,
+          name,
+          dir || undefined,
+          template === 'route' ? routeSkeleton(name) : undefined,
+        );
         setVaults((previous) =>
           previous.map((vault) =>
             vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
@@ -1220,7 +1247,8 @@ export function Workspace({
         await loadNote(currentId, result.note.path);
         setMainView('note');
         void loadPages(currentId);
-        setToast('Заметка создана и закоммичена');
+        void loadRoutes(currentId);
+        setToast(template === 'route' ? 'Маршрут создан — заполните шаги' : 'Заметка создана и закоммичена');
         return;
       }
 
@@ -1235,7 +1263,7 @@ export function Workspace({
       void loadPages(currentId);
       setToast(`Папка «${path}» создана · коммит ${result.commit.short}`);
     },
-    [currentId, createDialog, refreshTree, loadNote, loadPages],
+    [currentId, createDialog, refreshTree, loadNote, loadPages, loadRoutes],
   );
 
   const relocateOpenNote = useCallback(
@@ -2218,6 +2246,7 @@ export function Workspace({
                 onToggleFavorite={() => {
                   if (note) toggleFavorite(note.path);
                 }}
+                onMakeRoute={makeCurrentRoute}
               />
             </div>
 
@@ -2341,6 +2370,7 @@ export function Workspace({
               visited={visited}
               loading={routesLoading}
               onOpenPage={openNote}
+              onCreate={() => setCreateDialog({ kind: 'note', dir: activeDir, template: 'route' })}
               onRefresh={() => {
                 if (currentId) void loadRoutes(currentId);
               }}

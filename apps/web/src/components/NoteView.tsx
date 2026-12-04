@@ -20,6 +20,7 @@ import {
   MoreIcon,
   PanelIcon,
   PaperclipIcon,
+  RouteIcon,
   StarIcon,
   XIcon,
 } from '../icons';
@@ -86,6 +87,7 @@ type Props = {
   nextPage?: PageLink | null;
   favorite?: boolean;
   onToggleFavorite?: () => void;
+  onMakeRoute?: () => void;
 };
 
 export function NoteView({
@@ -132,6 +134,7 @@ export function NoteView({
   nextPage,
   favorite,
   onToggleFavorite,
+  onMakeRoute,
 }: Props) {
   // Render Markdown only when it is actually visible. In Live/Source the
   // editor is the only view, so re-parsing the whole note on every keystroke
@@ -489,6 +492,16 @@ export function NoteView({
           {dirty && (
             <button className="btn subtle" onClick={onRevert} title="Вернуть версию с сервера">
               Отменить
+            </button>
+          )}
+          {onMakeRoute && (
+            <button
+              className="icon-btn"
+              onClick={onMakeRoute}
+              title="Вставить каркас маршрута"
+              aria-label="Вставить каркас маршрута"
+            >
+              <RouteIcon />
             </button>
           )}
           {onToggleFavorite && (

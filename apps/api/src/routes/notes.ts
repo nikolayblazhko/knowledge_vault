@@ -22,6 +22,7 @@ const createSchema = z.object({
   title: z.string().trim().min(1, 'Укажите название').max(120),
   path: z.string().trim().min(1).max(1000).optional(),
   dir: z.string().trim().max(1000).optional(),
+  body: z.string().max(4_000_000).optional(),
 });
 
 const restoreSchema = z.object({
@@ -186,7 +187,7 @@ export default async function noteRoutes(app: FastifyInstance): Promise<void> {
         if (counter > 50) throw new HttpError(409, 'Не удалось подобрать имя файла', 'path_exists');
       }
 
-      await writeNote(dir, notePath, `# ${body.title}\n\n`);
+      await writeNote(dir, notePath, body.body ?? `# ${body.title}\n\n`);
       const result = await commitAfterWrite(request, vaultId, access, user, notePath);
       return reply.status(201).send(result);
     });

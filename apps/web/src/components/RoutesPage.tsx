@@ -7,6 +7,7 @@ type Props = {
   visited: string[];
   loading: boolean;
   onOpenPage: (path: string) => void;
+  onCreate: () => void;
   onRefresh: () => void;
 };
 
@@ -15,7 +16,7 @@ function progressOf(route: RouteSummary, visited: Set<string>): number {
   return Math.round((route.steps.filter((step) => visited.has(step.path)).length / route.steps.length) * 100);
 }
 
-export function RoutesPage({ routes, visited, loading, onOpenPage, onRefresh }: Props) {
+export function RoutesPage({ routes, visited, loading, onOpenPage, onCreate, onRefresh }: Props) {
   const visitedSet = new Set(visited);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const selected = routes.find((route) => route.path === selectedPath) ?? null;
@@ -107,11 +108,14 @@ export function RoutesPage({ routes, visited, loading, onOpenPage, onRefresh }: 
           <div>
             <h1>Маршруты</h1>
             <p>
-              Упорядоченные подборки страниц для онбординга, дежурства и runbook’ов. Маршрут —
-              обычная Markdown-страница с frontmatter <span className="mono">type: route</span>.
+              Пошаговые подборки страниц: онбординг, дежурство, обновление. Соберите маршрут
+              в нужном порядке — прогресс сохранится в браузере.
             </p>
           </div>
           <div className="knowledge-actions">
+            <button className="btn primary" onClick={onCreate}>
+              <RouteIcon /> Новый маршрут
+            </button>
             <button className="btn" onClick={onRefresh} disabled={loading}>
               <RefreshIcon /> Обновить
             </button>
@@ -126,9 +130,12 @@ export function RoutesPage({ routes, visited, loading, onOpenPage, onRefresh }: 
           <RouteIcon />
           <strong>Маршрутов пока нет</strong>
           <p>
-            Создайте страницу и добавьте в начало:
-            <code>type: route</code>, затем перечислите ссылки на шаги в нужном порядке.
+            Создайте первый маршрут — мы добавим заготовку с frontmatter и шагами, останется
+            только заменить ссылки.
           </p>
+          <button className="btn primary" onClick={onCreate}>
+            <RouteIcon /> Создать маршрут
+          </button>
         </div>
       ) : (
         <div className="routes-grid">

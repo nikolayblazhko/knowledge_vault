@@ -168,10 +168,10 @@ export const api = {
       body: JSON.stringify({ path, body, etag }),
     }),
 
-  createNote: (vaultId: string, title: string, dir?: string) =>
+  createNote: (vaultId: string, title: string, dir?: string, body?: string) =>
     request<CreateNoteResult>(`/vaults/${vaultId}/note`, {
       method: 'POST',
-      body: JSON.stringify(dir ? { title, dir } : { title }),
+      body: JSON.stringify({ title, ...(dir ? { dir } : {}), ...(body ? { body } : {}) }),
     }),
 
   pages: (vaultId: string) =>
