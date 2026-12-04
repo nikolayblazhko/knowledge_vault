@@ -128,6 +128,10 @@ export async function indexVault(
       'delete from notes where vault_id = $1 and not (path = any($2::text[]))',
       [vaultId, parsed.map((note) => note.path)],
     );
+    await client.query(
+      'delete from links where vault_id = $1 and not (src_path = any($2::text[]))',
+      [vaultId, parsed.map((note) => note.path)],
+    );
     await client.query('update vaults set last_synced_at = now() where id = $1', [vaultId]);
   });
 

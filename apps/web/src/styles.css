@@ -6105,3 +6105,9 @@ body.resizing * {
 .route-step-open:hover .route-step-body strong {
   color: var(--accent);
 }
+
+.path-preview-check {
+  margin: 2px 0 12px;
+  color: var(--muted);
+  font-size: 10.5px;
+}

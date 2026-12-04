@@ -57,7 +57,7 @@ export function HealthPage({ health, loading, onOpen, onCreate, onRefresh }: Pro
             </div>
             <div className={`health-summary-card${(counts?.orphans ?? 0) > 0 ? ' warn' : ' good'}`}>
               <strong>{counts?.orphans ?? 0}</strong>
-              <span>страниц-сирот</span>
+              <span>страниц без ссылок</span>
             </div>
           </div>
 
@@ -135,11 +135,11 @@ export function HealthPage({ health, loading, onOpen, onCreate, onRefresh }: Pro
 
               <section>
                 <div className="knowledge-section-head">
-                  <h2>Страницы-сироты</h2>
+                  <h2>Страницы без ссылок</h2>
                   <span>{counts?.orphans ?? 0}</span>
                 </div>
                 {health.orphans.length === 0 ? (
-                  <div className="knowledge-empty">Страниц без входящих ссылок нет.</div>
+                  <div className="knowledge-empty">Страниц без ссылок нет.</div>
                 ) : (
                   <div className="health-list">
                     {health.orphans.map((item) => (

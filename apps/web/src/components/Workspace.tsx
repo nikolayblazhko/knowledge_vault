@@ -628,6 +628,13 @@ export function Workspace({
     [currentId],
   );
 
+  const disableMoveConfirm = useCallback(() => {
+    setUserSettings((current) =>
+      current ? { ...current, editor: { ...current.editor, confirmMove: false } } : current,
+    );
+    void api.saveSettings({ editor: { confirmMove: false } }).catch(() => undefined);
+  }, []);
+
   const toggleFavorite = useCallback(
     (path: string) => {
       if (!currentId) return;
@@ -1384,6 +1391,38 @@ export function Workspace({
     [currentId, renameTarget, tree],
   );
 
+  const performMoveTo = useCallback(
+    async (from: string, to: string) => {
+      if (!currentId) return;
+      if (dirty && (activePath === from || activePath?.startsWith(`${from}/`))) {
+        throw new Error('Сначала сохраните изменения в открытой заметке');
+      }
+      const node = findTreeNode(tree, from);
+      const isDir = node?.type === 'dir';
+
+      const result = await api.movePath(currentId, from, to);
+      await refreshTree(currentId);
+      await relocateOpenNote(from, to, Boolean(isDir));
+      setVaults((previous) =>
+        previous.map((vault) =>
+          vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
+        ),
+      );
+      setToast(
+        result.linksUpdated > 0
+          ? `Перемещено · обновлено ссылок: ${result.linksUpdated}`
+          : 'Перемещено и закоммичено',
+      );
+    },
+    [currentId, tree, refreshTree, relocateOpenNote, dirty, activePath],
+  );
+
+  const performMove = useCallback(async () => {
+    if (!moveRequest) return;
+    await performMoveTo(moveRequest.from, moveRequest.to);
+    setMoveRequest(null);
+  }, [moveRequest, performMoveTo]);
+
   const moveEntry = useCallback(
     (from: string, toDir: string) => {
       if (!currentId) return;
@@ -1395,35 +1434,15 @@ export function Workspace({
       const currentDir = dirOf(from);
       const to = toDir ? `${toDir}/${baseOf(from)}` : baseOf(from);
       if (to === from || currentDir === toDir) return;
+
+      if (!(userSettings?.editor.confirmMove ?? true)) {
+        void performMoveTo(from, to).catch((err) => setError(describeError(err)));
+        return;
+      }
       setMoveRequest({ from, to });
     },
-    [currentId, dirty, activePath],
+    [currentId, dirty, activePath, userSettings, performMoveTo],
   );
-
-  const performMove = useCallback(async () => {
-    if (!currentId || !moveRequest) return;
-    const { from, to } = moveRequest;
-    if (dirty && (activePath === from || activePath?.startsWith(`${from}/`))) {
-      throw new Error('Сначала сохраните изменения в открытой заметке');
-    }
-    const node = findTreeNode(tree, from);
-    const isDir = node?.type === 'dir';
-
-    const result = await api.movePath(currentId, from, to);
-    await refreshTree(currentId);
-    await relocateOpenNote(from, to, Boolean(isDir));
-    setVaults((previous) =>
-      previous.map((vault) =>
-        vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
-      ),
-    );
-    setToast(
-      result.linksUpdated > 0
-        ? `Перемещено · обновлено ссылок: ${result.linksUpdated}`
-        : 'Перемещено и закоммичено',
-    );
-    setMoveRequest(null);
-  }, [currentId, moveRequest, tree, refreshTree, relocateOpenNote, dirty, activePath]);
 
   const removeEntry = useCallback(async () => {
     if (!currentId || !deleteTarget) return;
@@ -2544,6 +2563,7 @@ export function Workspace({
           to={moveRequest.to}
           onClose={() => setMoveRequest(null)}
           onConfirm={performMove}
+          onDontAsk={disableMoveConfirm}
         />
       )}
       {deleteTarget && (

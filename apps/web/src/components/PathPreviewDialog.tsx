@@ -9,13 +9,15 @@ type Props = {
   to: string;
   onClose: () => void;
   onConfirm: () => Promise<void>;
+  onDontAsk?: () => void;
 };
 
-export function PathPreviewDialog({ vaultId, from, to, onClose, onConfirm }: Props) {
+export function PathPreviewDialog({ vaultId, from, to, onClose, onConfirm, onDontAsk }: Props) {
   const [preview, setPreview] = useState<PathPreview | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dontAsk, setDontAsk] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,6 +45,7 @@ export function PathPreviewDialog({ vaultId, from, to, onClose, onConfirm }: Pro
     setError(null);
     try {
       await onConfirm();
+      if (dontAsk) onDontAsk?.();
       onClose();
     } catch (err) {
       setError(describeError(err));
@@ -83,6 +86,17 @@ export function PathPreviewDialog({ vaultId, from, to, onClose, onConfirm }: Pro
         )}
 
         {error && <div className="form-error">{error}</div>}
+
+        {onDontAsk && (
+          <label className="check path-preview-check">
+            <input
+              type="checkbox"
+              checked={dontAsk}
+              onChange={(event) => setDontAsk(event.target.checked)}
+            />
+            <span>Не спрашивать больше</span>
+          </label>
+        )}
 
         <div className="dialog-actions">
           <button className="btn" onClick={onClose} disabled={busy}>

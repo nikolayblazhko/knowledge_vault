@@ -425,6 +425,15 @@ export function SettingsDialog({ userName, userEmail, onClose, onPreview, onSave
                   <label className="check">
                     <input
                       type="checkbox"
+                      checked={settings.editor.confirmMove}
+                      onChange={(event) => patchEditor('confirmMove', event.target.checked)}
+                    />
+                    <span>Спрашивать подтверждение при перемещении заметки</span>
+                  </label>
+
+                  <label className="check">
+                    <input
+                      type="checkbox"
                       checked={settings.notifications.toasts}
                       onChange={(event) =>
                         setSettings((current) =>

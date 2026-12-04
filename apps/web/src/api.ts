@@ -267,7 +267,11 @@ export const api = {
 
   settings: () => request<{ settings: UserSettings }>('/settings'),
 
-  saveSettings: (patch: Partial<UserSettings>) =>
+  saveSettings: (patch: {
+    appearance?: Partial<UserSettings['appearance']>;
+    editor?: Partial<UserSettings['editor']>;
+    notifications?: Partial<UserSettings['notifications']>;
+  }) =>
     request<{ settings: UserSettings }>('/settings', {
       method: 'PATCH',
       body: JSON.stringify(patch),

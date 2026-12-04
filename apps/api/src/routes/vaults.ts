@@ -544,7 +544,10 @@ function routeLinkTargets(body: string): { target: string; label?: string }[] {
         [vaultId],
       ),
       query<{ srcPath: string; targetPath: string }>(
-        'select src_path as "srcPath", target_path as "targetPath" from links where vault_id = $1',
+        `select l.src_path as "srcPath", l.target_path as "targetPath"
+           from links l
+           join notes n on n.vault_id = l.vault_id and n.path = l.src_path
+          where l.vault_id = $1`,
         [vaultId],
       ),
     ]);
