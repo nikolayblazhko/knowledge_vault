@@ -1,21 +1,25 @@
 import { useEffect, useState } from 'react';
 import { api, describeError } from '../api';
-import type { CopyNoteResult, Vault, Workspace } from '../types';
+import type { CopyFolderResult, CopyNoteResult, Vault, Workspace } from '../types';
 import { IconSpinner, XIcon } from '../icons';
+
+export type CopyKind = 'note' | 'folder';
 
 type Props = {
   sourceVaultId: string;
   sourcePath: string;
   sourceTitle: string;
+  kind: CopyKind;
   organizations: Workspace[];
   onClose: () => void;
-  onCopied: (result: CopyNoteResult) => void;
+  onCopied: (result: CopyNoteResult | CopyFolderResult) => void;
 };
 
 export function CopyNoteDialog({
   sourceVaultId,
   sourcePath,
   sourceTitle,
+  kind,
   organizations,
   onClose,
   onCopied,
@@ -63,10 +67,16 @@ export function CopyNoteDialog({
     setBusy(true);
     setError(null);
     try {
-      const result = await api.copyNote(sourceVaultId, {
-        path: sourcePath,
-        targetVaultId: vaultId,
-      });
+      const result =
+        kind === 'folder'
+          ? await api.copyFolder(sourceVaultId, {
+              path: sourcePath,
+              targetVaultId: vaultId,
+            })
+          : await api.copyNote(sourceVaultId, {
+              path: sourcePath,
+              targetVaultId: vaultId,
+            });
       onCopied(result);
       onClose();
     } catch (err) {
@@ -86,7 +96,11 @@ export function CopyNoteDialog({
       <div className="modal copy-note-dialog" role="dialog" aria-modal="true" aria-label="Скопировать заметку в организацию">
         <div className="modal-head">
           <div>
-            <h2>Скопировать в организацию</h2>
+            <h2>
+              {kind === 'folder'
+                ? 'Скопировать папку в организацию'
+                : 'Скопировать в организацию'}
+            </h2>
             <p>{sourceTitle}</p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Закрыть"><XIcon /></button>
@@ -97,7 +111,11 @@ export function CopyNoteDialog({
             <span className="ico">◇</span>
             <div>
               <strong>{sourcePath}</strong>
-              <small>Исходная личная заметка останется на месте</small>
+              <small>
+                {kind === 'folder'
+                  ? 'Папка и все вложенные файлы будут скопированы'
+                  : 'Исходная личная заметка останется на месте'}
+              </small>
             </div>
           </div>
 
@@ -152,8 +170,9 @@ export function CopyNoteDialog({
           {error && <div className="form-error">{error}</div>}
 
           <p className="settings-hint">
-            Заметка и локальные вложения будут скопированы. Ссылки на другие личные заметки
-            могут не работать в организации.
+            {kind === 'folder'
+              ? 'Папка со всеми файлами будет скопирована. Существующие файлы в организации не перезаписываются.'
+              : 'Заметка и локальные вложения будут скопированы. Ссылки на другие личные заметки могут не работать в организации.'}
           </p>
         </div>
 

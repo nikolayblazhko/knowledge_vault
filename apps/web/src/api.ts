@@ -1,6 +1,7 @@
 import type {
   Commit,
   CreateVaultResult,
+  CopyFolderResult,
   CopyNoteResult,
   Note,
   NoteLinks,
@@ -253,6 +254,19 @@ export const api = {
     request<{ vault: Vault; status: RepoStatus | null; commits: Commit[] }>(
       `/vaults/${vaultId}`,
     ),
+
+  copyFolder: (
+    sourceVaultId: string,
+    payload: {
+      path: string;
+      targetVaultId: string;
+      targetPath?: string;
+    },
+  ) =>
+    request<CopyFolderResult>(`/vaults/${sourceVaultId}/folder/copy`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 
   copyNote: (
     sourceVaultId: string,

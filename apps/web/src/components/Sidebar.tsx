@@ -8,6 +8,7 @@ import {
 } from 'react';
 import type { TreeNode } from '../types';
 import {
+  BookIcon,
   ChevronIcon,
   FileIcon,
   FolderIcon,
@@ -43,6 +44,7 @@ type Props = {
   onRename: (path: string) => void;
   onDelete: (path: string) => void;
   onMove: (from: string, toDir: string) => void;
+  onCopyToOrganization?: (path: string, kind: 'note' | 'folder') => void;
   vaultName: string;
   onVaultSettings: () => void;
   revealedPath: string | null;
@@ -81,6 +83,7 @@ export function Sidebar({
   onRename,
   onDelete,
   onMove,
+  onCopyToOrganization,
   vaultName,
   onVaultSettings,
   revealedPath,
@@ -130,7 +133,7 @@ export function Sidebar({
     setMenu({
       node,
       x: Math.min(event.clientX, window.innerWidth - 220),
-      y: Math.min(event.clientY, window.innerHeight - 220),
+      y: Math.min(event.clientY, window.innerHeight - 300),
     });
   }
 
@@ -364,6 +367,23 @@ export function Sidebar({
                   <FolderIcon /> Переместить в корень
                 </button>
               )}
+              {onCopyToOrganization &&
+                (menu.node.type === 'dir' || /\.md$/i.test(menu.node.path)) && (
+                  <button
+                    onClick={() => {
+                      onCopyToOrganization(
+                        menu.node!.path,
+                        menu.node!.type === 'dir' ? 'folder' : 'note',
+                      );
+                      setMenu(null);
+                    }}
+                  >
+                    <BookIcon />{' '}
+                    {menu.node.type === 'dir'
+                      ? 'Скопировать папку в организацию'
+                      : 'Скопировать в организацию'}
+                  </button>
+                )}
               <button
                 className="danger"
                 onClick={() => {

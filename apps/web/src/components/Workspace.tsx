@@ -51,7 +51,7 @@ import {
   pathExists,
   resolveNoteTarget,
 } from '../tree';
-import { initials, pluralNotes, relativeFilePath } from '../utils';
+import { initials, pluralNotes, pluralRu, relativeFilePath } from '../utils';
 import { clearDraft, readDraft, writeDraft, type StoredDraft } from '../drafts';
 import { readTabs, writeTabs } from '../tabs';
 import { ConnectDialog } from './ConnectDialog';
@@ -200,6 +200,7 @@ export function Workspace({
     vaultId: string;
     path: string;
     title: string;
+    kind: 'note' | 'folder';
   } | null>(null);
 
   const [tree, setTree] = useState<TreeNode[]>([]);
@@ -2357,6 +2358,17 @@ export function Workspace({
           onRename={(path) => setRenameTarget(path)}
           onDelete={(path) => setDeleteTarget(path)}
           onMove={(from, toDir) => void moveEntry(from, toDir)}
+          onCopyToOrganization={
+            currentWorkspace?.kind === 'personal' && organizationWorkspaces.length > 0
+              ? (path, kind) =>
+                  setCopySource({
+                    vaultId: activeVault.id,
+                    path,
+                    title: path.split('/').pop() || path,
+                    kind,
+                  })
+              : undefined
+          }
           vaultName={activeVault.name}
           onVaultSettings={() => setVaultSettingsOpen(true)}
           revealedPath={revealedPath}
@@ -2577,6 +2589,7 @@ export function Workspace({
                           vaultId: activeVault.id,
                           path: note.path,
                           title: note.title || note.path,
+                          kind: 'note',
                         });
                       }
                     : undefined
@@ -2888,15 +2901,24 @@ export function Workspace({
           sourceVaultId={copySource.vaultId}
           sourcePath={copySource.path}
           sourceTitle={copySource.title}
+          kind={copySource.kind}
           organizations={organizationWorkspaces}
           onClose={() => setCopySource(null)}
           onCopied={(result) => {
             setCopySource(null);
-            setToast(
-              result.copiedAttachments > 0
-                ? `Заметка скопирована · ${result.copiedAttachments} вложений`
-                : 'Заметка скопирована в организацию',
-            );
+            if ('files' in result) {
+              setToast(
+                result.attachments > 0
+                  ? `Папка скопирована · ${result.files} ${pluralRu(result.files, 'файл', 'файла', 'файлов')} и ${result.attachments} ${pluralRu(result.attachments, 'вложение', 'вложения', 'вложений')}`
+                  : `Папка скопирована · ${result.files} ${pluralRu(result.files, 'файл', 'файла', 'файлов')}`,
+              );
+            } else {
+              setToast(
+                result.copiedAttachments > 0
+                  ? `Заметка скопирована · ${result.copiedAttachments} вложений`
+                  : 'Заметка скопирована в организацию',
+              );
+            }
           }}
         />
       )}

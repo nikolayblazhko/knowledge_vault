@@ -299,3 +299,12 @@ export type CopyNoteResult = {
   copiedAttachments: number;
   sourcePath: string;
 };
+
+
+export type CopyFolderResult = {
+  path: string;
+  files: number;
+  attachments: number;
+  commit: { sha: string; short: string; empty: boolean };
+  syncState: string;
+};
