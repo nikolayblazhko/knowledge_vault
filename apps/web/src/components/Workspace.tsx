@@ -69,11 +69,7 @@ import { FavoritesPage } from './FavoritesPage';
 import { InstructionsPage } from './InstructionsPage';
 import { InstructionBuilderDialog } from './InstructionBuilderDialog';
 import { readFavorites, writeFavorites } from '../favorites';
-import {
-  convertToInstruction,
-  instructionSkeleton,
-  updateInstructionContent,
-} from '../routeTemplate';
+import { instructionSkeleton, updateInstructionContent } from '../routeTemplate';
 import { PathPreviewDialog } from './PathPreviewDialog';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ContextPanel } from './ContextPanel';
@@ -280,6 +276,7 @@ export function Workspace({
   const [activityLoading, setActivityLoading] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [instructionBuilderOpen, setInstructionBuilderOpen] = useState(false);
+  const [instructionNewTitle, setInstructionNewTitle] = useState('');
   const [instructionEditor, setInstructionEditor] = useState<{
     summary: InstructionSummary;
     content: string;
@@ -1265,19 +1262,11 @@ export function Workspace({
 
   const makeCurrentInstruction = useCallback(() => {
     if (!note) return;
-    const converted = convertToInstruction(draft, note.title);
-    if (converted.error) {
-      setToast(converted.error);
-      return;
-    }
-    if (!converted.changed) {
-      setToast('Страница уже размечена как инструкция');
-      return;
-    }
-    changeDraft(converted.content);
-    setMode('live');
-    setToast('Каркас инструкции добавлен — замените ссылки на нужные страницы');
-  }, [note, draft, changeDraft]);
+    setInstructionEditor(null);
+    setInstructionNewTitle(note.title);
+    setSelectedDir(dirOf(note.path));
+    setInstructionBuilderOpen(true);
+  }, [note]);
 
   const openInstructionEditor = useCallback(
     async (instruction: InstructionSummary) => {
@@ -2030,12 +2019,6 @@ export function Workspace({
   }
   const syncState = activeVault.syncState;
   const syncLabel = SYNC_LABELS[syncState] ?? 'Синхронизировано';
-  const accessLabel =
-    currentWorkspace?.kind === 'personal'
-      ? 'Личное пространство'
-      : activeVault.accessMode === 'restricted'
-        ? 'Ограниченный доступ'
-        : 'Вся организация';
 
   return (
     <div
@@ -2307,6 +2290,12 @@ export function Workspace({
           onRename={(path) => setRenameTarget(path)}
           onDelete={(path) => setDeleteTarget(path)}
           onMove={(from, toDir) => void moveEntry(from, toDir)}
+          onCreateInstruction={(dir) => {
+            setSelectedDir(dir);
+            setInstructionEditor(null);
+            setInstructionNewTitle('');
+            setInstructionBuilderOpen(true);
+          }}
           onCopyToOrganization={
             currentWorkspace?.kind === 'personal' && organizationWorkspaces.length > 0
               ? async (path, kind) => {
@@ -2534,8 +2523,6 @@ export function Workspace({
                 onDiscardDraft={discardRecoveredDraft}
                 onRevert={() => setRevertOpen(true)}
                 onRevealPath={revealInTree}
-                accessLabel={accessLabel}
-                onOpenAccess={() => setVaultSettingsOpen(true)}
                 onCopyToOrganization={
                   currentWorkspace?.kind === 'personal' &&
                   organizationWorkspaces.length > 0 &&
@@ -2651,8 +2638,6 @@ export function Workspace({
                 onClose={() => setPanelOpen(false)}
                 onResizeStart={startResize('panel')}
                 onResizeReset={() => setPanelWidth(300)}
-                accessLabel={accessLabel}
-                onOpenAccess={() => setVaultSettingsOpen(true)}
               />
             )}
           </div>
@@ -2700,6 +2685,7 @@ export function Workspace({
               onEdit={(instruction) => void openInstructionEditor(instruction)}
               onCreate={() => {
                 setInstructionEditor(null);
+                setInstructionNewTitle('');
                 setInstructionBuilderOpen(true);
               }}
               onRefresh={() => {
@@ -2888,12 +2874,13 @@ export function Workspace({
           pages={pages}
           folders={collections.map((collection) => collection.path)}
           editing={Boolean(instructionEditor)}
-          initialTitle={instructionEditor?.summary.title}
+          initialTitle={instructionEditor?.summary.title ?? instructionNewTitle}
           initialDescription={instructionEditor?.summary.description ?? ''}
           initialSteps={instructionInitialSteps}
           onClose={() => {
             setInstructionBuilderOpen(false);
             setInstructionEditor(null);
+            setInstructionNewTitle('');
           }}
           onCreate={createInstruction}
         />

@@ -1,5 +1,7 @@
 import {
   useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
   type DragEvent,
   type KeyboardEvent,
@@ -45,6 +47,7 @@ type Props = {
   onDelete: (path: string) => void;
   onMove: (from: string, toDir: string) => void;
   onCopyToOrganization?: (path: string, kind: 'note' | 'folder') => void;
+  onCreateInstruction: (dir: string) => void;
   vaultName: string;
   onVaultSettings: () => void;
   revealedPath: string | null;
@@ -84,6 +87,7 @@ export function Sidebar({
   onDelete,
   onMove,
   onCopyToOrganization,
+  onCreateInstruction,
   vaultName,
   onVaultSettings,
   revealedPath,
@@ -103,6 +107,7 @@ export function Sidebar({
   onOpenActivity,
 }: Props) {
   const [menu, setMenu] = useState<MenuState>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [dropDir, setDropDir] = useState<string | null>(null);
 
   useEffect(() => {
@@ -127,13 +132,23 @@ export function Sidebar({
     };
   }, [menu]);
 
+  useLayoutEffect(() => {
+    if (!menu || !menuRef.current) return;
+    const rect = menuRef.current.getBoundingClientRect();
+    const nextX = Math.max(8, Math.min(menu.x, window.innerWidth - rect.width - 8));
+    const nextY = Math.max(8, Math.min(menu.y, window.innerHeight - rect.height - 8));
+    if (nextX !== menu.x || nextY !== menu.y) {
+      setMenu({ ...menu, x: nextX, y: nextY });
+    }
+  }, [menu]);
+
   function openMenu(event: MouseEvent, node: TreeNode) {
     event.preventDefault();
     event.stopPropagation();
     setMenu({
       node,
-      x: Math.min(event.clientX, window.innerWidth - 220),
-      y: Math.min(event.clientY, window.innerHeight - 300),
+      x: Math.max(8, Math.min(event.clientX, window.innerWidth - 8)),
+      y: Math.max(8, Math.min(event.clientY, window.innerHeight - 8)),
     });
   }
 
@@ -144,8 +159,8 @@ export function Sidebar({
     if (target.closest('.tree-root')) onSelectDir('');
     setMenu({
       node: null,
-      x: Math.min(event.clientX, window.innerWidth - 240),
-      y: Math.min(event.clientY, window.innerHeight - 180),
+      x: Math.max(8, Math.min(event.clientX, window.innerWidth - 8)),
+      y: Math.max(8, Math.min(event.clientY, window.innerHeight - 8)),
     });
   }
 
@@ -314,6 +329,7 @@ export function Sidebar({
 
       {menu && (
         <div
+          ref={menuRef}
           className="context-menu"
           style={{ left: menu.x, top: menu.y }}
           onMouseDown={(event) => event.stopPropagation()}
@@ -337,6 +353,14 @@ export function Sidebar({
                     }}
                   >
                     <FolderPlusIcon /> Новая папка здесь
+                  </button>
+                  <button
+                    onClick={() => {
+                      onCreateInstruction(menu.node!.path);
+                      setMenu(null);
+                    }}
+                  >
+                    <RouteIcon /> Новая инструкция здесь
                   </button>
                   <div className="context-sep" />
                 </>
@@ -384,6 +408,19 @@ export function Sidebar({
                       : 'Скопировать в организацию'}
                   </button>
                 )}
+              {menu.node.type !== 'dir' && (
+                <button
+                  onClick={() => {
+                    const dir = menu.node!.path.includes('/')
+                      ? menu.node!.path.slice(0, menu.node!.path.lastIndexOf('/'))
+                      : '';
+                    onCreateInstruction(dir);
+                    setMenu(null);
+                  }}
+                >
+                  <RouteIcon /> Новая инструкция в этой папке
+                </button>
+              )}
               <button
                 className="danger"
                 onClick={() => {
@@ -411,6 +448,14 @@ export function Sidebar({
                 }}
               >
                 <FolderPlusIcon /> Новая папка {activeDir ? `в «${activeDir}»` : 'в корне'}
+              </button>
+              <button
+                onClick={() => {
+                  onCreateInstruction(activeDir);
+                  setMenu(null);
+                }}
+              >
+                <RouteIcon /> Новая инструкция {activeDir ? `в «${activeDir}»` : 'в корне'}
               </button>
               <div className="context-sep" />
               <button

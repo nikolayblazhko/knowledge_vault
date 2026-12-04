@@ -2394,6 +2394,8 @@ kbd {
   position: fixed;
   z-index: 80;
   min-width: 220px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -7802,5 +7804,150 @@ body.resizing * {
 
   .context-head {
     height: 44px;
+  }
+}
+
+/* ---------- note meta actions ---------- */
+.note-meta-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.meta-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-elev);
+  color: var(--muted);
+  font: inherit;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.meta-action:hover {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.meta-action.active {
+  border-color: rgba(251, 191, 36, .3);
+  background: var(--amber-soft);
+  color: var(--warn);
+}
+
+.meta-action svg {
+  width: 11px;
+  height: 11px;
+}
+
+@media (max-width: 700px) {
+  .note-meta-actions {
+    width: 100%;
+    order: -1;
+  }
+}
+
+/* ---------- context switcher readability ---------- */
+.context-trigger {
+  width: 248px;
+  height: 36px;
+  gap: 8px;
+  padding: 0 9px;
+}
+
+.context-avatar {
+  width: 22px;
+  height: 22px;
+  font-size: 9px;
+}
+
+.context-labels b {
+  font-size: 11px;
+}
+
+.context-labels small {
+  font-size: 9.5px;
+  margin-top: 1px;
+}
+
+.context-trigger > svg {
+  width: 13px;
+  height: 13px;
+}
+
+.context-menu {
+  top: 42px;
+  width: 340px;
+  padding: 8px;
+}
+
+.context-section-label {
+  padding: 9px 9px 5px;
+  font-size: 9px;
+}
+
+.context-option {
+  min-height: 39px;
+  gap: 8px;
+  padding: 6px 8px;
+}
+
+.context-option-icon {
+  width: 24px;
+  height: 24px;
+  font-size: 9px;
+}
+
+.context-option-text b {
+  font-size: 11px;
+}
+
+.context-option-text small {
+  font-size: 9px;
+}
+
+.context-option.active {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.context-scroll {
+  max-height: 190px;
+}
+
+.context-vaults {
+  max-height: 170px;
+}
+
+.context-footer button {
+  height: 30px;
+  font-size: 9.5px;
+}
+
+.context-branch {
+  font-size: 9px;
+}
+
+.context-empty {
+  font-size: 10px;
+}
+
+@media (max-width: 900px) {
+  .context-trigger {
+    width: 180px;
+  }
+}
+
+@media (max-width: 700px) {
+  .context-trigger {
+    width: 160px;
+  }
+
+  .context-menu {
+    top: 60px;
   }
 }

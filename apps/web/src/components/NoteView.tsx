@@ -75,8 +75,6 @@ type Props = {
   panelOpen?: boolean;
   onTogglePanel?: () => void;
   onCopyToOrganization?: () => void;
-  accessLabel?: string;
-  onOpenAccess?: () => void;
   saveError?: string | null;
   onRetrySave?: () => void;
   onClose?: () => void;
@@ -130,8 +128,6 @@ export function NoteView({
   panelOpen,
   onTogglePanel,
   onCopyToOrganization,
-  accessLabel,
-  onOpenAccess,
   saveError,
   onRetrySave,
   onClose,
@@ -443,45 +439,13 @@ export function NoteView({
               <PanelIcon />
             </button>
           )}
-          {isInstruction && onEditInstruction ? (
-            <button
-              className="icon-btn"
-              onClick={onEditInstruction}
-              title="Редактировать инструкцию"
-              aria-label="Редактировать инструкцию"
-            >
-              <PencilIcon />
-            </button>
-          ) : (
-            onMakeInstruction && (
-              <button
-                className="icon-btn"
-                onClick={onMakeInstruction}
-                title="Сделать инструкцией"
-                aria-label="Сделать инструкцией"
-              >
-                <RouteIcon />
-              </button>
-            )
-          )}
-          {onToggleFavorite && (
-            <button
-              className={favorite ? 'icon-btn favorite-btn active' : 'icon-btn favorite-btn'}
-              onClick={onToggleFavorite}
-              title={favorite ? 'Убрать из избранного' : 'Добавить в избранное'}
-              aria-label={favorite ? 'Убрать из избранного' : 'Добавить в избранное'}
-              aria-pressed={favorite}
-            >
-              <StarIcon />
-            </button>
-          )}
           <div className="mode-switch" role="group" aria-label="Режим редактора">
             <button
               className={mode === 'reading' ? 'active' : ''}
               aria-pressed={mode === 'reading'}
               onClick={() => onMode('reading')}
             >
-              Чтение
+              Read
             </button>
             <button
               className={mode === 'live' ? 'active' : ''}
@@ -496,7 +460,7 @@ export function NoteView({
               aria-pressed={mode === 'source'}
               onClick={() => onMode('source')}
             >
-              Исходник
+              Source
             </button>
           </div>
 
@@ -683,6 +647,38 @@ export function NoteView({
           )}
 
           <div className="note-meta">
+            <div className="note-meta-actions">
+              {onToggleFavorite && (
+                <button
+                  className={favorite ? 'meta-action active' : 'meta-action'}
+                  onClick={onToggleFavorite}
+                  title={favorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+                  aria-pressed={favorite}
+                >
+                  <StarIcon />
+                  {favorite ? 'В избранном' : 'В избранное'}
+                </button>
+              )}
+              {isInstruction && onEditInstruction ? (
+                <button
+                  className="meta-action"
+                  onClick={onEditInstruction}
+                  title="Редактировать инструкцию"
+                >
+                  <PencilIcon />
+                  Редактировать
+                </button>
+              ) : onMakeInstruction ? (
+                <button
+                  className="meta-action"
+                  onClick={onMakeInstruction}
+                  title="Открыть мастер создания инструкции"
+                >
+                  <RouteIcon />
+                  Сделать инструкцией
+                </button>
+              ) : null}
+            </div>
             {isInstruction && (
               <>
                 <span className="note-type-badge">Инструкция</span>
@@ -692,17 +688,6 @@ export function NoteView({
             <span>Обновлено {formatDateTime(note.updatedAt)}</span>
             <span className="dot">·</span>
             <span>{words} слов</span>
-            {accessLabel && (
-              <button
-                className="note-access-chip"
-                onClick={onOpenAccess}
-                disabled={!onOpenAccess}
-                title="Кто видит этот репозиторий"
-              >
-                <span aria-hidden="true">♙</span>
-                {accessLabel}
-              </button>
-            )}
           </div>
 
           {mode === 'reading' ? (

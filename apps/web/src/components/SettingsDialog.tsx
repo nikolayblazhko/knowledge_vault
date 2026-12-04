@@ -398,7 +398,7 @@ export function SettingsDialog({ userName, userEmail, onClose, onPreview, onSave
                         )
                       }
                     >
-                      <option value="reading">Чтение</option>
+                      <option value="reading">Read</option>
                       <option value="live">Live preview</option>
                       <option value="source">Source</option>
                     </select>

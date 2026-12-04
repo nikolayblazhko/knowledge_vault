@@ -217,10 +217,10 @@ export default async function settingsRoutes(app: FastifyInstance) {
     const access = await requireVaultAccess(user.id, vaultId, 'viewer');
 
     const row = await one<VaultRow>(
-      `select id, name, repo_url as "repoUrl", provider,
-              default_branch as "defaultBranch", sync_state as "syncState",
-              ssh_public_key as "sshPublicKey", ssh_fingerprint as "sshFingerprint",
-              access_mode as "accessMode", w.kind as "workspaceKind", settings
+      `select v.id, v.name, v.repo_url as "repoUrl", v.provider,
+              v.default_branch as "defaultBranch", v.sync_state as "syncState",
+              v.ssh_public_key as "sshPublicKey", v.ssh_fingerprint as "sshFingerprint",
+              v.access_mode as "accessMode", w.kind as "workspaceKind", v.settings
          from vaults v
          join workspaces w on w.id = v.workspace_id
         where v.id = $1`,
