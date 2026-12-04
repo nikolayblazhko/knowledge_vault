@@ -1656,11 +1656,31 @@ export function Workspace({
     [workspaceId, flushDraft],
   );
 
+  const handleWorkspaceDeleted = useCallback(
+    (next: Workspace[]) => {
+      setWorkspaces(next);
+      const first = next[0];
+      if (first) {
+        localStorage.setItem(LAST_WORKSPACE, first.id);
+        setWorkspaceId(first.id);
+      }
+      setVaults([]);
+      setCurrentId(null);
+      setToast('Организация удалена');
+    },
+    [],
+  );
+
   const handleWorkspaceCreated = useCallback(
-    (workspace: Workspace, next: Workspace[]) => {
+    (workspace: Workspace, next: Workspace[], vault?: Vault) => {
       setWorkspaces(next);
       localStorage.setItem(LAST_WORKSPACE, workspace.id);
       setWorkspaceId(workspace.id);
+      if (vault) {
+        localStorage.setItem(LAST_VAULT, vault.id);
+        setVaults([vault]);
+        setCurrentId(vault.id);
+      }
       setToast(`Организация «${workspace.name}» создана`);
     },
     [],
@@ -1993,8 +2013,8 @@ export function Workspace({
               <button
                 className="icon-btn"
                 onClick={() => setMembersOpen(true)}
-                title="Участники организации"
-                aria-label="Участники организации"
+                title="Администрирование организации"
+                aria-label="Администрирование организации"
               >
                 <GearIcon />
               </button>
@@ -2715,6 +2735,7 @@ export function Workspace({
           workspace={currentWorkspace}
           currentUserId={session.user.id}
           onClose={() => setMembersOpen(false)}
+          onDeleted={handleWorkspaceDeleted}
         />
       )}
       {instructionBuilderOpen && (

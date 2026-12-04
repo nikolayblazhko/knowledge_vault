@@ -6369,3 +6369,43 @@ body.resizing * {
   .workspace-switcher { display: none; }
   .onboard-top .workspace-select { max-width: 130px; }
 }
+
+
+.workspace-create {
+  width: min(620px, calc(100vw - 24px));
+  max-width: 620px;
+}
+
+.workspace-skip {
+  width: 100%;
+  margin-top: 8px;
+  justify-content: center;
+}
+
+.org-danger {
+  margin-top: 4px;
+  padding: 11px;
+  border: 1px solid rgba(248, 113, 113, 0.25);
+  border-radius: 6px;
+  background: rgba(248, 113, 113, 0.045);
+}
+
+.org-danger p {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 9.5px;
+  line-height: 1.5;
+}
+
+.org-danger .members-invite-row input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-input);
+  color: var(--text);
+  font: inherit;
+  font-size: 10.5px;
+}

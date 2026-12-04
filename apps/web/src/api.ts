@@ -114,6 +114,11 @@ export const api = {
       body: JSON.stringify({ name }),
     }),
 
+  deleteWorkspace: (workspaceId: string) =>
+    request<{ workspaces: Workspace[] }>(`/workspaces/${workspaceId}`, {
+      method: 'DELETE',
+    }),
+
   workspaceMembers: (workspaceId: string) =>
     request<{ members: WorkspaceMember[] }>(`/workspaces/${workspaceId}/members`),
 

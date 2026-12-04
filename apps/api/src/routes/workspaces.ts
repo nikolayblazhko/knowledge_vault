@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
 import { z } from 'zod';
 import { one, query, withTransaction } from '../db.js';
 import { HttpError, parseInput } from '../http.js';
@@ -10,6 +11,7 @@ import {
   workspacesFor,
 } from '../auth.js';
 import { newSessionToken, sha256 } from '../crypto.js';
+import { vaultDir } from '../storage.js';
 
 const createSchema = z.object({
   name: z.string().trim().min(1, 'Укажите название').max(120),
@@ -63,6 +65,31 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
       workspace: { id: workspaceId, name: body.name, role: 'owner', kind: 'organization' },
       workspaces: await workspacesFor(user.id),
     });
+  });
+
+  app.delete('/workspaces/:workspaceId', async (request) => {
+    const user = await requireUser(request);
+    const { workspaceId } = request.params as { workspaceId: string };
+    await organization(user.id, workspaceId);
+    const role = await requireWorkspaceRole(user.id, workspaceId, 'admin');
+    if (role !== 'owner' && role !== 'admin') {
+      throw new HttpError(403, 'Недостаточно прав для удаления организации', 'forbidden');
+    }
+
+    const vaults = await query<{ id: string }>('select id from vaults where workspace_id = $1', [
+      workspaceId,
+    ]);
+    await query('delete from workspaces where id = $1', [workspaceId]);
+    await Promise.all(
+      vaults.rows.map((vault) =>
+        fs.rm(vaultDir(vault.id), { recursive: true, force: true }).catch(() => undefined),
+      ),
+    );
+    await logAudit(request, user.id, 'workspace.delete', 'workspace', {
+      vaults: vaults.rows.length,
+    });
+
+    return { workspaces: await workspacesFor(user.id) };
   });
 
   app.get('/workspaces/:workspaceId/members', async (request) => {
@@ -143,6 +170,7 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
       throw new HttpError(410, 'Приглашение истекло', 'invitation_expired');
     }
 
+    let acceptedRole: 'admin' | 'editor' | 'viewer' = invitation.role;
     await withTransaction(async (client) => {
       const existing = await client.query<{ role: string }>(
         'select role from memberships where workspace_id = $1 and user_id = $2',
@@ -153,6 +181,8 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
           'insert into memberships (workspace_id, user_id, role) values ($1, $2, $3)',
           [invitation.workspaceId, user.id, invitation.role],
         );
+      } else {
+        acceptedRole = existing.rows[0].role as 'admin' | 'editor' | 'viewer';
       }
       await client.query(
         'update workspace_invitations set accepted_at = now(), accepted_by = $1 where id = $2',
@@ -169,7 +199,7 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
     );
     return {
       workspace: workspace
-        ? { ...workspace, role: invitation.role }
+        ? { ...workspace, role: acceptedRole }
         : null,
       workspaces: await workspacesFor(user.id),
     };

@@ -7,6 +7,7 @@ type Props = {
   workspace: Workspace;
   currentUserId: string;
   onClose: () => void;
+  onDeleted: (workspaces: Workspace[]) => void;
 };
 
 const ROLE_LABELS: Record<string, string> = {
@@ -16,13 +17,15 @@ const ROLE_LABELS: Record<string, string> = {
   viewer: 'Читатель',
 };
 
-export function WorkspaceMembersDialog({ workspace, currentUserId, onClose }: Props) {
+export function WorkspaceMembersDialog({ workspace, currentUserId, onClose, onDeleted }: Props) {
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [inviteRole, setInviteRole] = useState<'admin' | 'editor' | 'viewer'>('editor');
   const [invitation, setInvitation] = useState<WorkspaceInvitation | null>(null);
   const [inviteBusy, setInviteBusy] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const canManage = workspace.role === 'owner' || workspace.role === 'admin';
   const inviteLink = invitation
@@ -79,6 +82,21 @@ export function WorkspaceMembersDialog({ workspace, currentUserId, onClose }: Pr
     }
   }
 
+  async function deleteOrganization() {
+    if (!canManage || deleteBusy || deleteConfirm.trim() !== workspace.name) return;
+    setDeleteBusy(true);
+    setError(null);
+    try {
+      const result = await api.deleteWorkspace(workspace.id);
+      onDeleted(result.workspaces);
+      onClose();
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
+
   async function removeMember(member: WorkspaceMember) {
     if (!canManage || member.role === 'owner') return;
     if (!window.confirm(`Удалить ${member.name} из организации?`)) return;
@@ -101,7 +119,7 @@ export function WorkspaceMembersDialog({ workspace, currentUserId, onClose }: Pr
       <div className="modal workspace-members" role="dialog" aria-modal="true" aria-label="Участники организации">
         <div className="modal-head">
           <div>
-            <h2>Участники организации</h2>
+            <h2>Администрирование организации</h2>
             <p>{workspace.name} · {members.length} участников</p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Закрыть"><XIcon /></button>
@@ -178,6 +196,32 @@ export function WorkspaceMembersDialog({ workspace, currentUserId, onClose }: Pr
             ))
           )}
         </section>
+
+        {canManage && (
+          <section className="org-danger">
+            <div className="members-section-title">Удаление организации</div>
+            <p>
+              Будут удалены участники, приглашения, настройки и все репозитории организации.
+              Действие необратимо; git-история удалённых репозиториев также будет удалена.
+            </p>
+            <div className="members-invite-row">
+              <input
+                value={deleteConfirm}
+                onChange={(event) => setDeleteConfirm(event.target.value)}
+                placeholder={workspace.name}
+                aria-label="Название организации для подтверждения"
+              />
+              <button
+                className="btn danger"
+                disabled={deleteBusy || deleteConfirm.trim() !== workspace.name}
+                onClick={() => void deleteOrganization()}
+              >
+                {deleteBusy ? <IconSpinner className="spin" /> : null}
+                Удалить организацию
+              </button>
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );
