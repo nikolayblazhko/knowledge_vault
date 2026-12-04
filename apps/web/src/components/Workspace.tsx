@@ -2360,13 +2360,19 @@ export function Workspace({
           onMove={(from, toDir) => void moveEntry(from, toDir)}
           onCopyToOrganization={
             currentWorkspace?.kind === 'personal' && organizationWorkspaces.length > 0
-              ? (path, kind) =>
+              ? async (path, kind) => {
+                  const needsSave =
+                    dirty &&
+                    note &&
+                    (kind === 'note' ? note.path === path : note.path.startsWith(`${path}/`));
+                  if (needsSave && !(await save())) return;
                   setCopySource({
                     vaultId: activeVault.id,
                     path,
                     title: path.split('/').pop() || path,
                     kind,
-                  })
+                  });
+                }
               : undefined
           }
           vaultName={activeVault.name}
