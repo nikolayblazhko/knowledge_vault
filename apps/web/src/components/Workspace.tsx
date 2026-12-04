@@ -13,7 +13,6 @@ import {
   AlertIcon,
   BranchIcon,
   ClockIcon,
-  FolderIcon,
   GearIcon,
   HealthIcon,
   HistoryIcon,
@@ -24,6 +23,7 @@ import {
   PagesIcon,
   PlusIcon,
   RefreshIcon,
+  RouteIcon,
   SearchIcon,
   StarIcon,
   XIcon,
@@ -34,6 +34,7 @@ import type {
   HealthReport,
   Note,
   PageSummary,
+  RouteSummary,
   RepoStatus,
   Tab,
   TreeNode,
@@ -56,13 +57,13 @@ import { ConnectDialog } from './ConnectDialog';
 import { UnsavedCloseDialog } from './UnsavedCloseDialog';
 import { CreateNoteDialog } from './CreateNoteDialog';
 import { RenameDialog } from './RenameDialog';
-import { KnowledgeHome } from './KnowledgeHome';
+import { KnowledgeHome, type CollectionSummary } from './KnowledgeHome';
 import { AllPagesPage } from './AllPagesPage';
 import { HealthPage } from './HealthPage';
 import { ActivityPage } from './ActivityPage';
 import { SearchPage } from './SearchPage';
 import { FavoritesPage } from './FavoritesPage';
-import { CollectionsPage, type CollectionItem } from './CollectionsPage';
+import { RoutesPage } from './RoutesPage';
 import { latestReadingPosition } from '../readingPosition';
 import { readFavorites, writeFavorites } from '../favorites';
 import { markVisited, readVisited } from '../visited';
@@ -233,7 +234,7 @@ export function Workspace({
   const [connectOpen, setConnectOpen] = useState(false);
   const [createDialog, setCreateDialog] = useState<CreateDialog | null>(null);
   const [mainView, setMainView] = useState<
-    'home' | 'all' | 'collections' | 'favorites' | 'search' | 'health' | 'activity' | 'note'
+    'home' | 'all' | 'routes' | 'favorites' | 'search' | 'health' | 'activity' | 'note'
   >('home');
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [pagesLoading, setPagesLoading] = useState(false);
@@ -244,6 +245,8 @@ export function Workspace({
   const [activityLoading, setActivityLoading] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [visited, setVisited] = useState<string[]>([]);
+  const [routes, setRoutes] = useState<RouteSummary[]>([]);
+  const [routesLoading, setRoutesLoading] = useState(false);
   const [renameTarget, setRenameTarget] = useState<string | null>(null);
   const [moveRequest, setMoveRequest] = useState<{ from: string; to: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -570,6 +573,19 @@ export function Workspace({
     }
   }, []);
 
+  const loadRoutes = useCallback(async (vaultId: string) => {
+    setRoutesLoading(true);
+    try {
+      const response = await api.routes(vaultId);
+      setRoutes(response.routes);
+    } catch (err) {
+      setRoutes([]);
+      setError(describeError(err));
+    } finally {
+      setRoutesLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!currentId) {
       setPages([]);
@@ -601,31 +617,22 @@ export function Workspace({
     if (!currentId) return;
     if (mainView === 'health') void loadHealth(currentId);
     if (mainView === 'activity') void loadActivity(currentId);
-  }, [currentId, mainView, loadHealth, loadActivity]);
+    if (mainView === 'routes') void loadRoutes(currentId);
+  }, [currentId, mainView, loadHealth, loadActivity, loadRoutes]);
 
-  const collections = useMemo<CollectionItem[]>(() => {
-    const visitedSet = new Set(visited);
+  const collections = useMemo<CollectionSummary[]>(() => {
+    const countNotes = (node: TreeNode): number => {
+      if (node.type === 'md') return 1;
+      return (node.children ?? []).reduce((sum, child) => sum + countNotes(child), 0);
+    };
     return tree
       .filter((node) => node.type === 'dir')
-      .map((node) => {
-        const folderPages = pages
-          .filter((page) => page.path.startsWith(`${node.path}/`))
-          .sort((left, right) => left.path.localeCompare(right.path, 'ru'));
-        const opened = folderPages.filter((page) => visitedSet.has(page.path));
-        const sortedByUpdated = [...folderPages].sort(
-          (left, right) =>
-            new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime(),
-        );
-        return {
-          path: node.path,
-          name: node.name,
-          count: folderPages.length,
-          visited: opened.length,
-          updatedAt: sortedByUpdated[0]?.updatedAt ?? null,
-          nextPage: folderPages.find((page) => !visitedSet.has(page.path)) ?? null,
-        };
-      });
-  }, [tree, pages, visited]);
+      .map((node) => ({
+        path: node.path,
+        name: node.name,
+        count: countNotes(node),
+      }));
+  }, [tree]);
 
   const pageOrder = useMemo(
     () => [...pages].sort((left, right) => left.path.localeCompare(right.path, 'ru')),
@@ -1890,12 +1897,12 @@ export function Workspace({
             <PagesIcon />
           </button>
           <button
-            className={mainView === 'collections' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
-            onClick={() => setMainView('collections')}
-            title="Коллекции"
-            aria-label="Коллекции"
+            className={mainView === 'routes' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
+            onClick={() => setMainView('routes')}
+            title="Маршруты"
+            aria-label="Маршруты"
           >
-            <FolderIcon />
+            <RouteIcon />
           </button>
           <button
             className={mainView === 'favorites' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
@@ -1997,7 +2004,7 @@ export function Workspace({
             setMainView('all');
             setPageFolder('');
           }}
-          onOpenCollections={() => setMainView('collections')}
+          onOpenRoutes={() => setMainView('routes')}
           onOpenFavorites={() => setMainView('favorites')}
           favoritesCount={favorites.length}
           onOpenSearch={() => setMainView('search')}
@@ -2328,14 +2335,14 @@ export function Workspace({
             />
           )}
 
-          {mainView === 'collections' && (
-            <CollectionsPage
-              collections={collections}
-              loading={pagesLoading || treeLoading}
+          {mainView === 'routes' && (
+            <RoutesPage
+              routes={routes}
+              visited={visited}
+              loading={routesLoading}
               onOpenPage={openNote}
-              onOpenCollection={(folder) => {
-                setPageFolder(folder);
-                setMainView('all');
+              onRefresh={() => {
+                if (currentId) void loadRoutes(currentId);
               }}
             />
           )}

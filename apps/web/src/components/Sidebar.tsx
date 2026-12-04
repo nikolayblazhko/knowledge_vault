@@ -17,6 +17,7 @@ import {
   HistoryIcon,
   HomeIcon,
   PagesIcon,
+  RouteIcon,
   SearchIcon,
   StarIcon,
   PencilIcon,
@@ -50,10 +51,10 @@ type Props = {
   onResizeStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onResizeReset: () => void;
   onCollapseAll: () => void;
-  view: 'home' | 'all' | 'collections' | 'favorites' | 'search' | 'health' | 'activity' | 'note';
+  view: 'home' | 'all' | 'routes' | 'favorites' | 'search' | 'health' | 'activity' | 'note';
   onOpenHome: () => void;
   onOpenAll: () => void;
-  onOpenCollections: () => void;
+  onOpenRoutes: () => void;
   onOpenFavorites: () => void;
   favoritesCount: number;
   onOpenSearch: () => void;
@@ -91,7 +92,7 @@ export function Sidebar({
   view,
   onOpenHome,
   onOpenAll,
-  onOpenCollections,
+  onOpenRoutes,
   onOpenFavorites,
   favoritesCount,
   onOpenSearch,
@@ -169,10 +170,10 @@ export function Sidebar({
           <span>{notesCount}</span>
         </button>
         <button
-          className={view === 'collections' ? 'side-nav-item active' : 'side-nav-item'}
-          onClick={onOpenCollections}
+          className={view === 'routes' ? 'side-nav-item active' : 'side-nav-item'}
+          onClick={onOpenRoutes}
         >
-          <FolderIcon /> Коллекции
+          <RouteIcon /> Маршруты
         </button>
         <button
           className={view === 'favorites' ? 'side-nav-item active' : 'side-nav-item'}

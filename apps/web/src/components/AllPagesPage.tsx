@@ -51,7 +51,7 @@ export function AllPagesPage({
           <div>
             <h1>Все страницы</h1>
             <p>
-              {pages.length} {pluralNotes(pages.length)} · {folders.length} коллекций
+              {pages.length} {pluralNotes(pages.length)} · {folders.length} разделов
             </p>
           </div>
           <div className="knowledge-actions">

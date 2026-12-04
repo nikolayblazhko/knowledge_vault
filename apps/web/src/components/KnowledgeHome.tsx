@@ -88,8 +88,8 @@ export function KnowledgeHome({
       <div className="knowledge-columns">
         <section className="knowledge-main">
           <div className="knowledge-section-head">
-            <h2>Коллекции</h2>
-            <span>{collections.length} папок</span>
+            <h2>Разделы</h2>
+            <span>{collections.length} разделов</span>
           </div>
           {collections.length === 0 ? (
             <div className="knowledge-empty">
@@ -170,7 +170,7 @@ export function KnowledgeHome({
             </div>
             <div className="knowledge-stat">
               <strong>{collections.length}</strong>
-              <span>коллекций</span>
+              <span>разделов</span>
             </div>
             <div className="knowledge-stat">
               <strong>{pages.reduce((sum, page) => sum + (page.words || 0), 0).toLocaleString('ru-RU')}</strong>

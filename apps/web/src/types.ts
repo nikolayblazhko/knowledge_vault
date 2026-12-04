@@ -166,3 +166,18 @@ export type ActivityCommit = {
   subject: string;
   files: { status: string; path: string }[];
 };
+
+
+export type RouteStep = {
+  path: string;
+  title: string;
+  label: string | null;
+};
+
+export type RouteSummary = {
+  path: string;
+  title: string;
+  description: string | null;
+  steps: RouteStep[];
+  missing: { target: string; label: string | null }[];
+};

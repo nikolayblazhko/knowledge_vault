@@ -5634,3 +5634,220 @@ body.resizing * {
 @media (max-width: 900px) {
   .collections-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- reading routes ---------- */
+.routes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+  max-width: 900px;
+}
+
+.route-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel);
+}
+
+.route-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.route-card-head > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.route-card-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.route-card-head small {
+  color: var(--muted);
+  font-size: 9.5px;
+}
+
+.route-progress-value {
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 10px;
+}
+
+.route-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.route-card-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 1px;
+}
+
+.route-card-actions .btn {
+  flex: 1;
+  justify-content: center;
+}
+
+.route-back {
+  margin-bottom: 11px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 10.5px;
+}
+
+.route-progress {
+  height: 4px;
+  max-width: 900px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--border-soft);
+}
+
+.route-progress span {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.route-progress-label {
+  max-width: 900px;
+  margin: 7px 0 14px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.route-steps {
+  max-width: 900px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.route-step {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--bg-panel);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.route-step:last-child { border-bottom: 0; }
+
+.route-step:hover { background: var(--accent-soft); }
+
+.route-step-number {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.route-step-number.done {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.route-step-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.route-step-body strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 550;
+}
+
+.route-step-body small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--faint);
+  font-size: 9px;
+}
+
+.route-step-arrow {
+  margin-left: auto;
+  color: var(--faint);
+}
+
+.route-missing {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 900px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid rgba(248, 113, 113, 0.25);
+  border-radius: 7px;
+  background: rgba(248, 113, 113, 0.05);
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.route-missing strong { color: var(--danger); font-size: 11px; }
+.route-missing small { color: var(--faint); margin-left: 6px; }
+
+.route-empty {
+  max-width: 520px;
+  padding: 24px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+}
+
+.route-empty > svg {
+  width: 20px;
+  height: 20px;
+  margin-bottom: 8px;
+  color: var(--faint);
+}
+
+.route-empty strong { display: block; color: var(--text-2); font-size: 12px; }
+.route-empty p { margin: 5px 0 0; font-size: 10.5px; line-height: 1.6; }
+.route-empty code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--code-bg);
+  color: var(--accent);
+  font-family: "SFMono-Regular", "JetBrains Mono", monospace;
+}
+
+@media (max-width: 900px) {
+  .routes-grid { grid-template-columns: 1fr; }
+}
