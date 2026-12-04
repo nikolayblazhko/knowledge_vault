@@ -12,14 +12,19 @@ import { api, ApiError, describeError } from '../api';
 import {
   AlertIcon,
   BranchIcon,
+  ClockIcon,
   GearIcon,
+  HealthIcon,
   HistoryIcon,
+  HomeIcon,
   IconSpinner,
   LogOutIcon,
   MenuIcon,
+  PagesIcon,
   PlusIcon,
   RefreshIcon,
   SearchIcon,
+  StarIcon,
   XIcon,
 } from '../icons';
 import type {
@@ -1841,23 +1846,71 @@ export function Workspace({
       )}
 
       <div className="shell">
-        <nav className="ribbon" aria-label="Быстрые действия">
+        <nav className="ribbon" aria-label="Навигация по базе знаний">
           <button
-            className="icon-btn"
-            onClick={() =>
-              window.dispatchEvent(new CustomEvent('vault:search', { detail: 'search' }))
-            }
-            title="Поиск"
+            className={mainView === 'home' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
+            onClick={() => setMainView('home')}
+            title="Обзор"
+            aria-label="Обзор"
+          >
+            <HomeIcon />
+          </button>
+          <button
+            className={mainView === 'all' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
+            onClick={() => {
+              setPageFolder('');
+              setMainView('all');
+            }}
+            title="Все страницы"
+            aria-label="Все страницы"
+          >
+            <PagesIcon />
+          </button>
+          <button
+            className={mainView === 'favorites' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
+            onClick={() => setMainView('favorites')}
+            title="Избранное"
+            aria-label="Избранное"
+          >
+            <StarIcon />
+            {favorites.length > 0 && <span className="ribbon-badge">{favorites.length}</span>}
+          </button>
+          <button
+            className={mainView === 'search' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
+            onClick={() => setMainView('search')}
+            title="Поиск по базе (Ctrl+K — быстрый)"
+            aria-label="Поиск"
           >
             <SearchIcon />
           </button>
           <button
+            className={mainView === 'activity' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
+            onClick={() => setMainView('activity')}
+            title="Недавние изменения"
+            aria-label="Недавние изменения"
+          >
+            <ClockIcon />
+          </button>
+          <button
+            className={mainView === 'health' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
+            onClick={() => setMainView('health')}
+            title="Здоровье базы"
+            aria-label="Здоровье базы"
+          >
+            <HealthIcon />
+          </button>
+
+          <span className="ribbon-sep" />
+          <span className="ribbon-spacer" />
+
+          <button
             className="icon-btn"
             onClick={() => {
-            setHistoryPath(null);
-            setHistoryOpen(true);
-          }}
-            title="История"
+              setHistoryPath(null);
+              setHistoryOpen(true);
+            }}
+            title="История коммитов"
+            aria-label="История коммитов"
           >
             <HistoryIcon />
           </button>
@@ -1866,14 +1919,15 @@ export function Workspace({
             onClick={() => void sync()}
             disabled={busy === 'sync'}
             title="Синхронизировать"
+            aria-label="Синхронизировать"
           >
             <RefreshIcon />
           </button>
-          <span className="ribbon-spacer" />
           <button
             className="icon-btn"
             onClick={() => setConnectOpen(true)}
             title="Подключить репозиторий"
+            aria-label="Подключить репозиторий"
           >
             <PlusIcon />
           </button>

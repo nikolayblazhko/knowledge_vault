@@ -5400,3 +5400,65 @@ body.resizing * {
 }
 
 .knowledge-fav:hover { color: var(--accent); }
+
+/* ---------- knowledge rail ---------- */
+.ribbon {
+  gap: 3px;
+  padding: 8px 0;
+}
+
+.ribbon .icon-btn {
+  position: relative;
+  width: 34px;
+  height: 32px;
+  border-radius: 6px;
+}
+
+.ribbon .icon-btn.ribbon-nav {
+  color: var(--muted);
+}
+
+.ribbon .icon-btn.ribbon-nav:hover {
+  color: var(--text);
+  background: var(--bg-elev);
+}
+
+.ribbon .icon-btn.ribbon-nav.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.ribbon .icon-btn.ribbon-nav svg {
+  width: 17px;
+  height: 17px;
+}
+
+.ribbon-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-width: 12px;
+  height: 12px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--warn);
+  color: #1a1407;
+  font-size: 8px;
+  line-height: 12px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.ribbon-sep {
+  width: 22px;
+  height: 1px;
+  background: var(--border);
+  margin: 4px 0 6px;
+}
+
+@media (min-width: 701px) {
+  .side-nav {
+    display: none;
+  }
+}
