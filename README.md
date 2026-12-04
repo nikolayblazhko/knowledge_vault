@@ -132,6 +132,7 @@ SSH-ссылку с deploy-ключом или уже существующий �
 | [ROADMAP.md](ROADMAP.md) | что дальше: командные пространства, M2.5, M3 |
 | [CONCEPT.md](CONCEPT.md) | архитектура и принятые решения |
 | [UI-IDEAS.md](UI-IDEAS.md) | журнал UI-улучшений |
+| [UI-AUDIT-v0.7.md](docs/audit/UI-AUDIT-v0.7.md) | UI-аудит, архитектура и сценарий чистой установки |
 | [ansible/README.md](ansible/README.md) | установка через Ansible |
 | [LICENSE](LICENSE), [NOTICE](NOTICE) | лицензия Apache-2.0 и авторство |
 

@@ -1,0 +1,49 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><link rel="stylesheet" href="ui-audit.css"><title>Vault — install</title></head>
+<body><div class="install-page">
+  <div class="install-head">
+    <span class="eyebrow">clean install · v0.7</span>
+    <h1>Установка за две минуты</h1>
+    <p>Одна команда, готовые образы и мастер первого запуска. Без клонирования исходников, сборки Node.js на сервере и ручного создания администратора.</p>
+  </div>
+  <div class="install-grid">
+    <div class="terminal">
+      <div class="term-head"><span class="term-dot red"></span><span class="term-dot amber"></span><span class="term-dot green"></span><span class="term-title">install — root@kb</span></div>
+      <div class="term-body">
+        <div><span class="prompt">$</span> <span class="cmd">curl -fsSL https://get.vault.dev/install.sh | sh</span></div>
+        <div class="dim">  vault installer 0.7.0</div>
+        <div class="dim">  ─────────────────────────────</div>
+        <div><span class="ok">✓</span> Docker и Compose найдены</div>
+        <div><span class="ok">✓</span> Образ <span class="cmd">ghcr.io/vault/vault:0.7.0</span> скачан</div>
+        <div><span class="ok">✓</span> Секреты сгенерированы в <span class="cmd">.env</span></div>
+        <div><span class="ok">✓</span> PostgreSQL запущен</div>
+        <div><span class="ok">✓</span> Миграции применены <span class="dim">(006 → 008)</span></div>
+        <div><span class="ok">✓</span> Health-check пройден</div>
+        <div style="margin-top:10px"><span class="prompt">→</span> Откройте <span class="cmd">http://192.168.1.20:8080/setup</span></div>
+        <div class="comment" style="margin-top:10px"># обновление</div>
+        <div><span class="prompt">$</span> <span class="cmd">vault upgrade</span></div>
+        <div class="dim">  pull → migrate → health-check → rollback-ready</div>
+      </div>
+    </div>
+    <div>
+      <div class="install-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><span class="install-badge">● первый запуск</span><span style="color:var(--faint);font-size:8.5px">шаг 2 из 3</span></div>
+        <h2>Создайте администратора</h2>
+        <p>Этот пользователь получит глобальную роль и сможет пригласить остальных.</p>
+        <div class="wizard-steps"><span class="wstep done"></span><span class="wstep done"></span><span class="wstep"></span></div>
+        <div class="form-grid">
+          <div class="form-row"><label>Имя</label><div class="input">Михаил</div></div>
+          <div class="form-row"><label>Фамилия</label><div class="input">Блажко</div></div>
+        </div>
+        <div class="form-row"><label>Email</label><div class="input">admin@acme.io</div></div>
+        <div class="form-row"><label>Пароль</label><div class="input">••••••••••••</div></div>
+        <p class="hint">Пароль — минимум 12 символов. После создания откроется мастер организации.</p>
+        <div class="btn primary" style="width:100%;justify-content:center;height:32px">Создать администратора</div>
+      </div>
+    </div>
+  </div>
+  <div class="install-foot">
+    <div class="install-note"><strong>Без сборки на сервере</strong><span>Готовый multi-arch образ из GHCR. Не нужны git, Node.js и 2 ГБ RAM для npm install.</span></div>
+    <div class="install-note"><strong>Первый администратор</strong><span>Одноразовый setup-токен вместо «первый зарегистрировавшийся становится root».</span></div>
+    <div class="install-note"><strong>Обновление и откат</strong><span>Версионированные образы, миграции с проверкой и автоматический бэкап перед upgrade.</span></div>
+  </div>
+</div></body></html>
