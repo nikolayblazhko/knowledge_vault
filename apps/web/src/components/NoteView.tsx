@@ -81,6 +81,7 @@ type Props = {
   favorite?: boolean;
   onToggleFavorite?: () => void;
   onMakeInstruction?: () => void;
+  onEditInstruction?: () => void;
 };
 
 export function NoteView({
@@ -127,6 +128,7 @@ export function NoteView({
   favorite,
   onToggleFavorite,
   onMakeInstruction,
+  onEditInstruction,
 }: Props) {
   // Render Markdown only when it is actually visible. In Live/Source the
   // editor is the only view, so re-parsing the whole note on every keystroke
@@ -325,6 +327,8 @@ export function NoteView({
   }
 
   const pathSegments = note.path.split('/');
+  const isInstruction =
+    note.frontmatter?.type === 'instruction' || note.frontmatter?.type === 'route';
 
   function handleContentClick(event: MouseEvent<HTMLElement>) {
     const image = (event.target as HTMLElement).closest('img') as HTMLImageElement | null;
@@ -397,15 +401,26 @@ export function NoteView({
               Отменить
             </button>
           )}
-          {onMakeInstruction && (
+          {isInstruction && onEditInstruction ? (
             <button
               className="icon-btn"
-              onClick={onMakeInstruction}
-              title="Сделать инструкцией"
-              aria-label="Сделать инструкцией"
+              onClick={onEditInstruction}
+              title="Редактировать инструкцию"
+              aria-label="Редактировать инструкцию"
             >
               <RouteIcon />
             </button>
+          ) : (
+            onMakeInstruction && (
+              <button
+                className="icon-btn"
+                onClick={onMakeInstruction}
+                title="Сделать инструкцией"
+                aria-label="Сделать инструкцией"
+              >
+                <RouteIcon />
+              </button>
+            )
           )}
           {onToggleFavorite && (
             <button
@@ -597,9 +612,7 @@ export function NoteView({
           {dragActive && <div className="attach-overlay">Отпустите файл, чтобы прикрепить</div>}
           {uploading && <div className="attach-overlay">Загружаю вложение…</div>}
           <div className="note-meta">
-            {(note.frontmatter?.type === 'instruction' || note.frontmatter?.type === 'route') && (
-              <span className="note-type-badge">Инструкция</span>
-            )}
+            {isInstruction && <span className="note-type-badge">Инструкция</span>}
             <span>Обновлено {formatDateTime(note.updatedAt)}</span>
             <span className="dot">·</span>
             <span>{words} слов</span>

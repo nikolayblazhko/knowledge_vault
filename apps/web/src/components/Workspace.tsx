@@ -71,11 +71,6 @@ import {
   instructionSkeleton,
   updateInstructionContent,
 } from '../routeTemplate';
-import {
-  readInstructionProgress,
-  writeInstructionProgress,
-  type InstructionProgress,
-} from '../instructionProgress';
 import { PathPreviewDialog } from './PathPreviewDialog';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ContextPanel } from './ContextPanel';
@@ -265,7 +260,7 @@ export function Workspace({
   } | null>(null);
   const [instructions, setInstructions] = useState<InstructionSummary[]>([]);
   const [instructionsLoading, setInstructionsLoading] = useState(false);
-  const [instructionProgress, setInstructionProgress] = useState<InstructionProgress>({});
+
   const [renameTarget, setRenameTarget] = useState<string | null>(null);
   const [moveRequest, setMoveRequest] = useState<{ from: string; to: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -607,35 +602,7 @@ export function Workspace({
 
   useEffect(() => {
     setFavorites(currentId ? readFavorites(currentId) : []);
-    setInstructionProgress(currentId ? readInstructionProgress(currentId) : {});
   }, [currentId]);
-
-  const toggleInstructionStep = useCallback(
-    (instructionPath: string, stepPath: string, done: boolean) => {
-      if (!currentId) return;
-      setInstructionProgress((previous) => {
-        const current = new Set(previous[instructionPath] ?? []);
-        if (done) current.add(stepPath);
-        else current.delete(stepPath);
-        const next = { ...previous, [instructionPath]: [...current] };
-        writeInstructionProgress(currentId, next);
-        return next;
-      });
-    },
-    [currentId],
-  );
-
-  const resetInstructionProgress = useCallback(
-    (instructionPath: string) => {
-      if (!currentId) return;
-      setInstructionProgress((previous) => {
-        const next = { ...previous, [instructionPath]: [] };
-        writeInstructionProgress(currentId, next);
-        return next;
-      });
-    },
-    [currentId],
-  );
 
   const disableMoveConfirm = useCallback(() => {
     setUserSettings((current) =>
@@ -713,6 +680,11 @@ export function Workspace({
       );
     });
   }, [instructionEditor, pages]);
+
+  const activeInstruction = useMemo(
+    () => instructions.find((instruction) => instruction.path === activePath) ?? null,
+    [instructions, activePath],
+  );
 
   const noteInstructions = useMemo(() => {
     if (!activePath) return [];
@@ -1263,6 +1235,11 @@ export function Workspace({
     [currentId, dirty, activePath],
   );
 
+  const editActiveInstruction = useCallback(() => {
+    if (activeInstruction) void openInstructionEditor(activeInstruction);
+    else setToast('Не удалось загрузить шаги инструкции');
+  }, [activeInstruction, openInstructionEditor]);
+
   const createInstruction = useCallback(
     async (title: string, description: string, steps: PageSummary[]) => {
       if (!currentId) throw new Error('Vault не выбран');
@@ -1295,7 +1272,7 @@ export function Workspace({
       setMainView('note');
       void loadPages(currentId);
       void loadInstructions(currentId);
-      setToast('Инструкция создана — добавьте выполнение шагов по ходу работы');
+      setToast('Инструкция создана — добавьте шаги и ссылки');
     },
     [
       currentId,
@@ -2376,6 +2353,7 @@ export function Workspace({
                   if (note) toggleFavorite(note.path);
                 }}
                 onMakeInstruction={makeCurrentInstruction}
+                onEditInstruction={editActiveInstruction}
               />
             </div>
 
@@ -2495,7 +2473,6 @@ export function Workspace({
           {mainView === 'instructions' && (
             <InstructionsPage
               instructions={instructions}
-              progress={instructionProgress}
               loading={instructionsLoading}
               onOpenPage={openNote}
               onEdit={(instruction) => void openInstructionEditor(instruction)}
@@ -2503,8 +2480,6 @@ export function Workspace({
                 setInstructionEditor(null);
                 setInstructionBuilderOpen(true);
               }}
-              onToggleStep={toggleInstructionStep}
-              onReset={resetInstructionProgress}
               onRefresh={() => {
                 if (currentId) void loadInstructions(currentId);
               }}

@@ -34,6 +34,8 @@ export function InstructionBuilderDialog({
   const [steps, setSteps] = useState<PageSummary[]>(initialSteps);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
 
   const selected = new Set(steps.map((step) => step.path));
   const available = useMemo(() => {
@@ -56,6 +58,17 @@ export function InstructionBuilderDialog({
 
   function removeStep(path: string) {
     setSteps((previous) => previous.filter((step) => step.path !== path));
+  }
+
+  function moveStepTo(from: number, to: number) {
+    setSteps((previous) => {
+      if (from === to || from < 0 || from >= previous.length) return previous;
+      const next = [...previous];
+      const [item] = next.splice(from, 1);
+      const target = from < to ? to - 1 : to;
+      next.splice(Math.max(0, Math.min(next.length, target)), 0, item);
+      return next;
+    });
   }
 
   function moveStep(index: number, direction: -1 | 1) {
@@ -187,7 +200,37 @@ export function InstructionBuilderDialog({
               ) : (
                 <ol className="builder-steps">
                   {steps.map((step, index) => (
-                    <li key={step.path}>
+                    <li
+                      key={step.path}
+                      draggable
+                      className={[
+                        dragIndex === index ? 'dragging' : '',
+                        dropIndex === index && dragIndex !== index ? 'drop-target' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      onDragStart={(event) => {
+                        setDragIndex(index);
+                        event.dataTransfer.effectAllowed = 'move';
+                        event.dataTransfer.setData('text/plain', step.path);
+                      }}
+                      onDragOver={(event) => {
+                        event.preventDefault();
+                        setDropIndex(index);
+                      }}
+                      onDragLeave={() => setDropIndex((current) => (current === index ? null : current))}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        if (dragIndex !== null) moveStepTo(dragIndex, index);
+                        setDragIndex(null);
+                        setDropIndex(null);
+                      }}
+                      onDragEnd={() => {
+                        setDragIndex(null);
+                        setDropIndex(null);
+                      }}
+                    >
+                      <span className="builder-drag" aria-hidden="true">⋮⋮</span>
                       <span className="builder-step-number">{index + 1}</span>
                       <span className="builder-step-body">
                         <strong>{step.title || pageName(step.path)}</strong>
