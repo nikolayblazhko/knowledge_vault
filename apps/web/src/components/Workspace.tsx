@@ -82,6 +82,7 @@ import { NoteView, type ViewMode } from './NoteView';
 import { WorkspaceEmpty } from './WorkspaceEmpty';
 import { OrganizationsDialog } from './OrganizationsDialog';
 import { CopyNoteDialog } from './CopyNoteDialog';
+import { ContextSwitcher } from './ContextSwitcher';
 import { SystemAdminDialog } from './SystemAdminDialog';
 import { SearchBox } from './SearchBox';
 import { SettingsDialog } from './SettingsDialog';
@@ -2027,6 +2028,12 @@ export function Workspace({
   }
   const syncState = activeVault.syncState;
   const syncLabel = SYNC_LABELS[syncState] ?? 'Синхронизировано';
+  const accessLabel =
+    currentWorkspace?.kind === 'personal'
+      ? 'Личное пространство'
+      : activeVault.accessMode === 'restricted'
+        ? 'Ограниченный доступ'
+        : 'Вся организация';
 
   return (
     <div
@@ -2059,71 +2066,30 @@ export function Workspace({
           <MenuIcon />
         </button>
 
-        <div className="workspace-switcher">
-          <select
-            className="workspace-select"
-            value={workspaceId}
-            onChange={(event) => switchWorkspace(event.target.value)}
-            aria-label="Организация или личное пространство"
-          >
-            {workspaces.map((workspace) => (
-              <option key={workspace.id} value={workspace.id}>
-                {workspace.kind === 'organization' ? workspace.name : 'Личное пространство'}
-              </option>
-            ))}
-          </select>
-          <button
-            className="icon-btn"
-            onClick={() => setCreateWorkspaceOpen(true)}
-            title="Создать организацию"
-            aria-label="Создать организацию"
-          >
-            <PlusIcon />
-          </button>
-          {currentWorkspace?.kind === 'organization' &&
-            (currentWorkspace.role === 'owner' || currentWorkspace.role === 'admin') && (
-              <button
-                className="icon-btn"
-                onClick={() => setMembersWorkspace(currentWorkspace)}
-                title="Администрирование организации"
-                aria-label="Администрирование организации"
-              >
-                <GearIcon />
-              </button>
-            )}
-        </div>
-
-        <div className="vault-switcher">
-          <select
-            className="vault-select"
-            value={activeVault.id}
-            onChange={(event) => switchVault(event.target.value)}
-            aria-label="Vault"
-          >
-            {vaults.map((vault) => (
-              <option key={vault.id} value={vault.id}>
-                {vault.name}
-              </option>
-            ))}
-          </select>
-          <button
-            className="icon-btn"
-            onClick={() => setConnectOpen(true)}
-            title="Подключить репозиторий"
-          >
-            <PlusIcon />
-          </button>
-        </div>
-
-        <span className="branch-chip" title="Текущая ветка">
-          <BranchIcon />
-          <span>{status?.branch ?? activeVault.defaultBranch}</span>
-          {status && (status.ahead > 0 || status.behind > 0) && (
-            <em>
-              ↑{status.ahead} ↓{status.behind}
-            </em>
-          )}
-        </span>
+        <ContextSwitcher
+          workspaces={workspaces}
+          workspaceId={workspaceId}
+          currentWorkspace={currentWorkspace}
+          vaults={vaults}
+          vaultId={activeVault.id}
+          branch={status?.branch ?? activeVault.defaultBranch}
+          ahead={status?.ahead ?? 0}
+          behind={status?.behind ?? 0}
+          onSwitchWorkspace={switchWorkspace}
+          onSwitchVault={switchVault}
+          onCreateOrganization={() => setCreateWorkspaceOpen(true)}
+          onOrganizations={() => setOrganizationsOpen(true)}
+          onAdmin={() => {
+            if (currentWorkspace) setMembersWorkspace(currentWorkspace);
+          }}
+          onConnect={() => setConnectOpen(true)}
+          onSync={() => void sync()}
+          onHistory={() => {
+            setHistoryPath(null);
+            setHistoryOpen(true);
+          }}
+          syncing={busy === 'sync'}
+        />
 
         <SearchBox
           vaultId={activeVault.id}
@@ -2149,25 +2115,6 @@ export function Workspace({
           onVaultSettings={() => setVaultSettingsOpen(true)}
           onFocusMode={() => setFocusMode((value) => !value)}
         />
-
-        <button
-          className="icon-btn"
-          onClick={() => void sync()}
-          disabled={busy === 'sync'}
-          title="Синхронизировать с remote"
-        >
-          {busy === 'sync' ? <IconSpinner className="spin" /> : <RefreshIcon />}
-        </button>
-        <button
-          className="icon-btn"
-          onClick={() => {
-            setHistoryPath(null);
-            setHistoryOpen(true);
-          }}
-          title="История коммитов"
-        >
-          <HistoryIcon />
-        </button>
 
         <div className="user-menu">
           <button
@@ -2585,6 +2532,8 @@ export function Workspace({
                 onDiscardDraft={discardRecoveredDraft}
                 onRevert={() => setRevertOpen(true)}
                 onRevealPath={revealInTree}
+                accessLabel={accessLabel}
+                onOpenAccess={() => setVaultSettingsOpen(true)}
                 onCopyToOrganization={
                   currentWorkspace?.kind === 'personal' &&
                   organizationWorkspaces.length > 0 &&

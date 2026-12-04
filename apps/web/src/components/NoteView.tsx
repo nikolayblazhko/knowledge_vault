@@ -75,6 +75,8 @@ type Props = {
   panelOpen?: boolean;
   onTogglePanel?: () => void;
   onCopyToOrganization?: () => void;
+  accessLabel?: string;
+  onOpenAccess?: () => void;
   saveError?: string | null;
   onRetrySave?: () => void;
   onClose?: () => void;
@@ -128,6 +130,8 @@ export function NoteView({
   panelOpen,
   onTogglePanel,
   onCopyToOrganization,
+  accessLabel,
+  onOpenAccess,
   saveError,
   onRetrySave,
   onClose,
@@ -688,6 +692,17 @@ export function NoteView({
             <span>Обновлено {formatDateTime(note.updatedAt)}</span>
             <span className="dot">·</span>
             <span>{words} слов</span>
+            {accessLabel && (
+              <button
+                className="note-access-chip"
+                onClick={onOpenAccess}
+                disabled={!onOpenAccess}
+                title="Кто видит этот репозиторий"
+              >
+                <span aria-hidden="true">♙</span>
+                {accessLabel}
+              </button>
+            )}
           </div>
 
           {mode === 'reading' ? (
