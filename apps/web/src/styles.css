@@ -7778,3 +7778,29 @@ body.resizing * {
   border-color: var(--accent-line);
   color: var(--accent);
 }
+
+/* Match the 1440px design canvas on large desktop screens: the reading
+   column starts at the left edge of the note pane instead of floating in
+   the middle of a 2K viewport. Mobile and laptop layouts are unchanged. */
+@media (min-width: 1500px) {
+  .app {
+    grid-template-rows: 52px minmax(0, 1fr) 26px;
+  }
+
+  .note-wrap {
+    max-width: 1180px;
+    margin-left: 0;
+    margin-right: auto;
+    padding: 30px 40px 90px;
+  }
+
+  .markdown p,
+  .markdown li,
+  .markdown blockquote {
+    max-width: 78ch;
+  }
+
+  .context-head {
+    height: 44px;
+  }
+}
