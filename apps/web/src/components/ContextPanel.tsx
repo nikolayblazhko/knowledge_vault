@@ -17,6 +17,7 @@ type Props = {
   content: string;
   mode: 'reading' | 'live' | 'source';
   onOpenNote: (path: string, line?: number) => void;
+  instructions?: { path: string; title: string }[];
   onClose: () => void;
   onResizeStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onResizeReset: () => void;
@@ -83,6 +84,7 @@ export function ContextPanel({
   content,
   mode,
   onOpenNote,
+  instructions = [],
   onClose,
   onResizeStart,
   onResizeReset,
@@ -212,8 +214,10 @@ export function ContextPanel({
           aria-selected={tab === 'links'}
         >
           <LinkIcon /> Связи
-          {backlinks.length + mentions.length > 0 && (
-            <span className="context-count">{backlinks.length + mentions.length}</span>
+          {backlinks.length + mentions.length + instructions.length > 0 && (
+            <span className="context-count">
+              {backlinks.length + mentions.length + instructions.length}
+            </span>
           )}
         </button>
       </div>
@@ -227,6 +231,24 @@ export function ContextPanel({
 
             {notePath && (
               <>
+                {instructions.length > 0 && (
+                  <section className="context-section">
+                    <h4>
+                      Входит в инструкции <span>{instructions.length}</span>
+                    </h4>
+                    {instructions.map((item) => (
+                      <button
+                        key={item.path}
+                        className="context-item context-instruction"
+                        onClick={() => onOpenNote(item.path)}
+                        title={item.path}
+                      >
+                        <span className="context-item-title">{item.title}</span>
+                        <span className="context-item-path">{item.path}</span>
+                      </button>
+                    ))}
+                  </section>
+                )}
                 <section className="context-section">
                   <h4>
                     Обратные ссылки <span>{backlinks.length}</span>

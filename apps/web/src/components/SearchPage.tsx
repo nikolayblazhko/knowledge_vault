@@ -35,6 +35,7 @@ function Snippet({ text }: { text: string }) {
 export function SearchPage({ vaultId, folders, onOpen }: Props) {
   const [query, setQuery] = useState('');
   const [folder, setFolder] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'note' | 'instruction'>('all');
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -135,31 +136,84 @@ export function SearchPage({ vaultId, folders, onOpen }: Props) {
           <p>Попробуйте другой запрос или снимите фильтр по папке.</p>
         </div>
       ) : results ? (
-        <>
-          <div className="search-page-count">
-            Найдено: {results.length}
-            {folder ? ` · папка «${folder}»` : ''}
-          </div>
-          <div className="search-page-results">
-            {results.map((result) => (
-              <button className="search-page-result" key={result.path} onClick={() => onOpen(result.path)}>
-                <span className="search-page-result-icon">
-                  <PagesIcon />
-                </span>
-                <span className="search-page-result-body">
-                  <strong>{result.title || pageName(result.path)}</strong>
-                  <small>{result.path}</small>
-                  {result.snippet && (
-                    <span className="search-page-snippet">
-                      <Snippet text={result.snippet} />
-                    </span>
-                  )}
-                </span>
-              </button>
-            ))}
-          </div>
-        </>
+        <SearchResults
+          results={results}
+          folder={folder}
+          typeFilter={typeFilter}
+          onTypeFilter={setTypeFilter}
+          onOpen={onOpen}
+        />
       ) : null}
     </div>
+  );
+}
+
+function SearchResults({
+  results,
+  folder,
+  typeFilter,
+  onTypeFilter,
+  onOpen,
+}: {
+  results: SearchResult[];
+  folder: string;
+  typeFilter: 'all' | 'note' | 'instruction';
+  onTypeFilter: (value: 'all' | 'note' | 'instruction') => void;
+  onOpen: (path: string) => void;
+}) {
+  const filtered = results.filter((result) => {
+    const isInstruction = result.type === 'instruction' || result.type === 'route';
+    if (typeFilter === 'instruction') return isInstruction;
+    if (typeFilter === 'note') return !isInstruction;
+    return true;
+  });
+
+  return (
+    <>
+      <div className="search-page-type-filter">
+        <button className={typeFilter === 'all' ? 'filter-chip active' : 'filter-chip'} onClick={() => onTypeFilter('all')}>
+          Все
+        </button>
+        <button className={typeFilter === 'note' ? 'filter-chip active' : 'filter-chip'} onClick={() => onTypeFilter('note')}>
+          Заметки
+        </button>
+        <button
+          className={typeFilter === 'instruction' ? 'filter-chip active' : 'filter-chip'}
+          onClick={() => onTypeFilter('instruction')}
+        >
+          Инструкции
+        </button>
+      </div>
+      <div className="search-page-count">
+        Найдено: {filtered.length}
+        {folder ? ` · папка «${folder}»` : ''}
+      </div>
+      {filtered.length === 0 ? (
+        <div className="search-page-empty">
+          <SearchIcon />
+          <strong>В этом типе ничего не найдено</strong>
+          <p>Снимите фильтр типа или измените запрос.</p>
+        </div>
+      ) : (
+        <div className="search-page-results">
+          {filtered.map((result) => (
+            <button className="search-page-result" key={result.path} onClick={() => onOpen(result.path)}>
+              <span className="search-page-result-icon">
+                <PagesIcon />
+              </span>
+              <span className="search-page-result-body">
+                <strong>{result.title || pageName(result.path)}</strong>
+                <small>{result.path}</small>
+                {result.snippet && (
+                  <span className="search-page-snippet">
+                    <Snippet text={result.snippet} />
+                  </span>
+                )}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

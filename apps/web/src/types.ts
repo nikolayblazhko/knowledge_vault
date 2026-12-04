@@ -58,6 +58,7 @@ export type SearchResult = {
   path: string;
   title: string;
   snippet: string | null;
+  type: string | null;
 };
 
 export type Tab = { path: string; title: string; dirty?: boolean };

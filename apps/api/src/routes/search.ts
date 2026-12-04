@@ -8,6 +8,7 @@ type SearchRow = {
   title: string;
   snippet: string | null;
   rank: number;
+  type: string | null;
 };
 
 export default async function searchRoutes(app: FastifyInstance): Promise<void> {
@@ -35,7 +36,8 @@ export default async function searchRoutes(app: FastifyInstance): Promise<void> 
                 q.tsq,
                 'MaxFragments=1,MinWords=2,MaxWords=22,StartSel=<<,StopSel=>>'
               ) as snippet,
-              ts_rank_cd(n.search_vector, q.tsq) as rank
+              ts_rank_cd(n.search_vector, q.tsq) as rank,
+              n.frontmatter->>'type' as type
          from notes n, q
         where n.vault_id = $1
           and (n.search_vector @@ q.tsq or n.title ilike '%' || $2 || '%')
@@ -49,6 +51,7 @@ export default async function searchRoutes(app: FastifyInstance): Promise<void> 
         path: row.path,
         title: row.title,
         snippet: row.snippet?.trim() ? row.snippet.replace(/\s+/g, ' ') : null,
+        type: row.type,
       })),
       query: raw,
       folder,

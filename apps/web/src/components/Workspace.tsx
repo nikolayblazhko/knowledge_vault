@@ -653,7 +653,7 @@ export function Workspace({
     if (!currentId) return;
     if (mainView === 'health') void loadHealth(currentId);
     if (mainView === 'activity') void loadActivity(currentId);
-    if (mainView === 'instructions') void loadInstructions(currentId);
+    void loadInstructions(currentId);
   }, [currentId, mainView, loadHealth, loadActivity, loadInstructions]);
 
   const collections = useMemo<CollectionSummary[]>(() => {
@@ -688,6 +688,13 @@ export function Workspace({
     () => pages.filter((page) => favorites.includes(page.path)),
     [pages, favorites],
   );
+
+  const noteInstructions = useMemo(() => {
+    if (!activePath) return [];
+    return instructions
+      .filter((instruction) => instruction.steps.some((step) => step.path === activePath))
+      .map((instruction) => ({ path: instruction.path, title: instruction.title }));
+  }, [instructions, activePath]);
 
   const hasNotes = useMemo(() => hasAnyNote(tree), [tree]);
   const visibleTree = useMemo(() => filterTree(tree, notesOnly), [tree, notesOnly]);
@@ -2369,6 +2376,7 @@ export function Workspace({
                 content={dirty ? draft : (note?.content ?? '')}
                 mode={mode}
                 onOpenNote={openNote}
+                instructions={noteInstructions}
                 onClose={() => setPanelOpen(false)}
                 onResizeStart={startResize('panel')}
                 onResizeReset={() => setPanelWidth(300)}

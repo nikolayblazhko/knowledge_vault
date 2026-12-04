@@ -6111,3 +6111,23 @@ body.resizing * {
   color: var(--muted);
   font-size: 10.5px;
 }
+
+.all-pages-types {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+
+.context-instruction .context-item-title {
+  color: var(--warn);
+}
+
+.search-page-type-filter {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.all-pages-toolbar {
+  flex-wrap: wrap;
+}

@@ -31,15 +31,19 @@ export function AllPagesPage({
   onCreate,
 }: Props) {
   const [query, setQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'note' | 'instruction'>('all');
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return pages.filter((page) => {
       if (folder && page.path !== folder && !page.path.startsWith(`${folder}/`)) return false;
+      const isInstruction = page.type === 'instruction' || page.type === 'route';
+      if (typeFilter === 'instruction' && !isInstruction) return false;
+      if (typeFilter === 'note' && isInstruction) return false;
       if (!needle) return true;
       return page.path.toLowerCase().includes(needle) || page.title.toLowerCase().includes(needle);
     });
-  }, [pages, folder, query]);
+  }, [pages, folder, query, typeFilter]);
 
   return (
     <div className="knowledge-page all-pages-page">
@@ -71,6 +75,26 @@ export function AllPagesPage({
             placeholder="Фильтр по названию или пути…"
           />
         </label>
+        <div className="all-pages-types">
+          <button
+            className={typeFilter === 'all' ? 'filter-chip active' : 'filter-chip'}
+            onClick={() => setTypeFilter('all')}
+          >
+            Все
+          </button>
+          <button
+            className={typeFilter === 'note' ? 'filter-chip active' : 'filter-chip'}
+            onClick={() => setTypeFilter('note')}
+          >
+            Заметки
+          </button>
+          <button
+            className={typeFilter === 'instruction' ? 'filter-chip active' : 'filter-chip'}
+            onClick={() => setTypeFilter('instruction')}
+          >
+            Инструкции
+          </button>
+        </div>
         <div className="all-pages-folders">
           <button
             className={folder === '' ? 'filter-chip active' : 'filter-chip'}
