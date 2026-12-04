@@ -7,6 +7,9 @@ import type {
   AdminOverview,
   AdminUser,
   AdminWorkspace,
+  Department,
+  DepartmentMember,
+  VaultAccessInfo,
   HealthReport,
   PageSummary,
   InstructionSummary,
@@ -135,6 +138,68 @@ export const api = {
 
   deleteWorkspace: (workspaceId: string) =>
     request<{ workspaces: Workspace[] }>(`/workspaces/${workspaceId}`, {
+      method: 'DELETE',
+    }),
+
+  vaultAccess: (vaultId: string) =>
+    request<VaultAccessInfo>(`/vaults/${vaultId}/access`),
+
+  saveVaultAccess: (
+    vaultId: string,
+    payload: {
+      accessMode: 'workspace' | 'restricted';
+      departmentId: string | null;
+      members: Array<{ userId: string; role: 'admin' | 'editor' | 'commenter' | 'viewer' }>;
+    },
+  ) =>
+    request<{ ok: true }>(`/vaults/${vaultId}/access`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  workspaceDepartments: (workspaceId: string) =>
+    request<{ departments: Department[] }>(`/workspaces/${workspaceId}/departments`),
+
+  createDepartment: (workspaceId: string, name: string, description = '') =>
+    request<{ department: Department }>(`/workspaces/${workspaceId}/departments`, {
+      method: 'POST',
+      body: JSON.stringify({ name, description }),
+    }),
+
+  updateDepartment: (departmentId: string, name: string, description = '') =>
+    request<{ department: Department }>(`/departments/${departmentId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name, description }),
+    }),
+
+  deleteDepartment: (departmentId: string) =>
+    request<{ ok: true }>(`/departments/${departmentId}`, { method: 'DELETE' }),
+
+  departmentMembers: (departmentId: string) =>
+    request<{ members: DepartmentMember[] }>(`/departments/${departmentId}/members`),
+
+  addDepartmentMember: (
+    departmentId: string,
+    userId: string,
+    role: 'head' | 'editor' | 'viewer',
+  ) =>
+    request<{ ok: true }>(`/departments/${departmentId}/members`, {
+      method: 'POST',
+      body: JSON.stringify({ userId, role }),
+    }),
+
+  updateDepartmentMember: (
+    departmentId: string,
+    userId: string,
+    role: 'head' | 'editor' | 'viewer',
+  ) =>
+    request<{ ok: true }>(`/departments/${departmentId}/members/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    }),
+
+  removeDepartmentMember: (departmentId: string, userId: string) =>
+    request<{ ok: true }>(`/departments/${departmentId}/members/${userId}`, {
       method: 'DELETE',
     }),
 

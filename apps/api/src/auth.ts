@@ -139,22 +139,34 @@ export async function requireVaultAccess(
   vaultId: string,
   minRole: Role,
 ): Promise<VaultAccess> {
-  const row = await one<VaultAccess & { role: Role }>(
+  const row = await one<VaultAccess & { role: Role | null }>(
     `select v.id as "vaultId", v.workspace_id as "workspaceId", v.name, v.repo_url as "repoUrl",
             v.provider, v.default_branch as "defaultBranch", v.token_enc as "tokenEnc",
             v.ssh_public_key as "sshPublicKey", v.ssh_private_enc as "sshPrivateEnc",
             v.ssh_fingerprint as "sshFingerprint",
-            v.sync_state as "syncState", m.role
+            v.sync_state as "syncState",
+            coalesce(
+              case when wm.role in ('owner', 'admin') then wm.role end,
+              case when v.access_mode = 'workspace' then wm.role end,
+              vm.role,
+              case dm.role
+                when 'head' then 'admin'
+                when 'editor' then 'editor'
+                when 'viewer' then 'viewer'
+              end
+            ) as role
        from vaults v
-       join memberships m on m.workspace_id = v.workspace_id
-      where v.id = $1 and m.user_id = $2`,
+       join memberships wm on wm.workspace_id = v.workspace_id
+       left join vault_members vm on vm.vault_id = v.id and vm.user_id = $2
+       left join department_members dm on dm.department_id = v.department_id and dm.user_id = $2
+      where v.id = $1 and wm.user_id = $2`,
     [vaultId, userId],
   );
-  if (!row) throw new HttpError(404, 'Vault не найден', 'vault_not_found');
+  if (!row || !row.role) throw new HttpError(404, 'Vault не найден', 'vault_not_found');
   if (ROLE_WEIGHT[row.role] < ROLE_WEIGHT[minRole]) {
     throw new HttpError(403, 'Недостаточно прав для этого действия', 'forbidden');
   }
-  return row;
+  return row as VaultAccess & { role: Role };
 }
 
 export function acceptsRole(role: Role, minRole: Role): boolean {
@@ -184,4 +196,46 @@ export async function logAudit(
   ).catch((error) => {
     request.log.warn({ err: error }, 'audit log write failed');
   });
+}
+
+
+export type DepartmentRole = 'head' | 'editor' | 'viewer';
+
+const DEPARTMENT_WEIGHT: Record<DepartmentRole, number> = {
+  viewer: 1,
+  editor: 2,
+  head: 3,
+};
+
+export async function requireDepartmentRole(
+  userId: string,
+  departmentId: string,
+  minRole: DepartmentRole,
+): Promise<{ workspaceId: string; role: DepartmentRole }> {
+  const row = await one<{
+    workspaceId: string;
+    workspaceRole: Role;
+    departmentRole: DepartmentRole | null;
+  }>(
+    `select d.workspace_id as "workspaceId", wm.role as "workspaceRole",
+            dm.role as "departmentRole"
+       from departments d
+       join memberships wm on wm.workspace_id = d.workspace_id and wm.user_id = $2
+       left join department_members dm
+         on dm.department_id = d.id and dm.user_id = $2
+      where d.id = $1`,
+    [departmentId, userId],
+  );
+  if (!row) throw new HttpError(404, 'Отдел не найден', 'department_not_found');
+  const role: DepartmentRole =
+    row.workspaceRole === 'owner' || row.workspaceRole === 'admin'
+      ? 'head'
+      : row.departmentRole ?? 'viewer';
+  if (!row.departmentRole && row.workspaceRole !== 'owner' && row.workspaceRole !== 'admin') {
+    throw new HttpError(404, 'Отдел не найден', 'department_not_found');
+  }
+  if (DEPARTMENT_WEIGHT[role] < DEPARTMENT_WEIGHT[minRole]) {
+    throw new HttpError(403, 'Недостаточно прав для этого действия', 'forbidden');
+  }
+  return { workspaceId: row.workspaceId, role };
 }

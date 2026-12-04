@@ -3,6 +3,7 @@ import { api, describeError } from '../api';
 import type { Vault, VaultSettingsInfo } from '../types';
 import { IconSpinner, XIcon } from '../icons';
 import { ProviderLogo } from './ProviderLogo';
+import { VaultAccessDialog } from './VaultAccessDialog';
 
 type Props = {
   vault: Vault;
@@ -37,6 +38,8 @@ export function VaultSettingsDialog({
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [accessOpen, setAccessOpen] = useState(false);
+  const [accessMode, setAccessMode] = useState<'workspace' | 'restricted'>(vault.accessMode);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,6 +49,7 @@ export function VaultSettingsDialog({
         if (cancelled) return;
         setInfo(response);
         setName(response.vault.name);
+        setAccessMode(response.vault.accessMode);
         setNotesOnlyDefault(response.settings.notesOnlyDefault);
       } catch (err) {
         if (!cancelled) setError(describeError(err));
@@ -126,6 +130,7 @@ export function VaultSettingsDialog({
   }
 
   return (
+    <>
     <div
       className="modal-scrim"
       onMouseDown={(event) => {
@@ -201,6 +206,40 @@ export function VaultSettingsDialog({
                 <span>По умолчанию показывать только `.md`</span>
               </label>
 
+              <h3 className="settings-subhead">Доступ</h3>
+              <div className="settings-row">
+                <div>
+                  <strong>
+                    {info?.vault.workspaceKind === 'personal'
+                      ? 'Личное пространство'
+                      : accessMode === 'workspace'
+                        ? 'Вся организация'
+                        : 'Только выбранные'}
+                  </strong>
+                  <p className="settings-hint">
+                    {info?.vault.workspaceKind === 'personal'
+                      ? 'Доступ к личному vault есть только у владельца.'
+                      : accessMode === 'workspace'
+                        ? 'Vault видят все участники организации по своим ролям.'
+                        : 'Доступ получают участники отдела и приглашённые в vault.'}
+                  </p>
+                </div>
+                {info?.vault.workspaceKind === 'organization' && (
+                  <button
+                    className="btn"
+                    onClick={() => setAccessOpen(true)}
+                    disabled={!info?.canManageAccess}
+                    title={
+                      info?.canManageAccess
+                        ? 'Настроить доступ'
+                        : 'Нужны права администратора vault'
+                    }
+                  >
+                    Настроить доступ
+                  </button>
+                )}
+              </div>
+
               {info?.vault.sshPublicKey && (
                 <>
                   <h3 className="settings-subhead">SSH-ключ</h3>
@@ -274,5 +313,13 @@ export function VaultSettingsDialog({
         </div>
       </div>
     </div>
+    {accessOpen && (
+      <VaultAccessDialog
+        vaultId={vault.id}
+        onClose={() => setAccessOpen(false)}
+        onSaved={setAccessMode}
+      />
+    )}
+    </>
   );
 }

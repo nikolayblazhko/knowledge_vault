@@ -143,6 +143,8 @@ type VaultRow = {
   syncState: string;
   sshPublicKey: string | null;
   sshFingerprint: string | null;
+  accessMode: 'workspace' | 'restricted';
+  workspaceKind: 'personal' | 'organization';
   settings: unknown;
 };
 
@@ -212,14 +214,16 @@ export default async function settingsRoutes(app: FastifyInstance) {
   app.get('/vaults/:vaultId/settings', async (request) => {
     const user = await requireUser(request);
     const { vaultId } = request.params as { vaultId: string };
-    await requireVaultAccess(user.id, vaultId, 'viewer');
+    const access = await requireVaultAccess(user.id, vaultId, 'viewer');
 
     const row = await one<VaultRow>(
       `select id, name, repo_url as "repoUrl", provider,
               default_branch as "defaultBranch", sync_state as "syncState",
               ssh_public_key as "sshPublicKey", ssh_fingerprint as "sshFingerprint",
-              settings
-         from vaults where id = $1`,
+              access_mode as "accessMode", w.kind as "workspaceKind", settings
+         from vaults v
+         join workspaces w on w.id = v.workspace_id
+        where v.id = $1`,
       [vaultId],
     );
     if (!row) throw new HttpError(404, 'Vault не найден', 'vault_not_found');
@@ -234,7 +238,10 @@ export default async function settingsRoutes(app: FastifyInstance) {
         syncState: row.syncState,
         sshPublicKey: row.sshPublicKey,
         sshFingerprint: row.sshFingerprint,
+        accessMode: row.accessMode,
+        workspaceKind: row.workspaceKind,
       },
+      canManageAccess: access.role === 'owner' || access.role === 'admin',
       settings: mergeVaultSettings(row.settings, null),
     };
   });

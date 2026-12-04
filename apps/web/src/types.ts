@@ -24,6 +24,8 @@ export type Vault = {
   provider: string;
   defaultBranch: string;
   syncState: string;
+  accessMode: 'workspace' | 'restricted';
+  departmentId: string | null;
   lastSyncedAt: string | null;
   createdAt: string;
   notesCount: number;
@@ -129,7 +131,10 @@ export type VaultSettingsInfo = {
     syncState: string;
     sshPublicKey: string | null;
     sshFingerprint: string | null;
+    accessMode: 'workspace' | 'restricted';
+    workspaceKind: 'personal' | 'organization';
   };
+  canManageAccess: boolean;
   settings: VaultSettings;
 };
 
@@ -246,4 +251,43 @@ export type AdminUser = {
   isSystemAdmin: boolean;
   createdAt: string;
   workspaces: number;
+};
+
+
+export type Department = {
+  id: string;
+  name: string;
+  description: string;
+  members: number;
+  vaults: number;
+  createdAt: string;
+};
+
+export type DepartmentMember = {
+  id: string;
+  name: string;
+  email: string;
+  role: 'head' | 'editor' | 'viewer';
+};
+
+export type VaultMember = {
+  userId: string;
+  name: string;
+  email: string;
+  role: 'admin' | 'editor' | 'commenter' | 'viewer';
+};
+
+export type VaultAccessInfo = {
+  vault: {
+    id: string;
+    name: string;
+    accessMode: 'workspace' | 'restricted';
+    departmentId: string | null;
+    workspaceId: string;
+    workspaceKind: 'personal' | 'organization';
+  };
+  workspaceMembers: WorkspaceMember[];
+  departments: Array<{ id: string; name: string }>;
+  members: VaultMember[];
+  canManageWorkspace: boolean;
 };

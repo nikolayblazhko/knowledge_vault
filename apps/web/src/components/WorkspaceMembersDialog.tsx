@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, describeError } from '../api';
 import type { Workspace, WorkspaceInvitation, WorkspaceMember } from '../types';
 import { IconSpinner, XIcon } from '../icons';
+import { DepartmentsPanel } from './DepartmentsPanel';
 
 type Props = {
   workspace: Workspace;
@@ -26,6 +27,7 @@ export function WorkspaceMembersDialog({ workspace, currentUserId, onClose, onDe
   const [inviteBusy, setInviteBusy] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [tab, setTab] = useState<'members' | 'departments'>('members');
 
   const canManage = workspace.role === 'owner' || workspace.role === 'admin';
   const inviteLink = invitation
@@ -127,6 +129,27 @@ export function WorkspaceMembersDialog({ workspace, currentUserId, onClose, onDe
 
         {error && <div className="form-error settings-error">{error}</div>}
 
+        <div className="org-tabs" role="tablist" aria-label="Разделы организации">
+          <button
+            role="tab"
+            aria-selected={tab === 'members'}
+            className={tab === 'members' ? 'active' : ''}
+            onClick={() => setTab('members')}
+          >
+            Участники
+          </button>
+          <button
+            role="tab"
+            aria-selected={tab === 'departments'}
+            className={tab === 'departments' ? 'active' : ''}
+            onClick={() => setTab('departments')}
+          >
+            Отделы
+          </button>
+        </div>
+
+        {tab === 'members' && (
+          <>
         {canManage && (
           <section className="members-invite">
             <div className="members-section-title">Пригласить по ссылке</div>
@@ -196,8 +219,14 @@ export function WorkspaceMembersDialog({ workspace, currentUserId, onClose, onDe
             ))
           )}
         </section>
+          </>
+        )}
 
-        {canManage && (
+        {tab === 'departments' && (
+          <DepartmentsPanel workspaceId={workspace.id} members={members} canManage={canManage} />
+        )}
+
+        {tab === 'members' && canManage && (
           <section className="org-danger">
             <div className="members-section-title">Удаление организации</div>
             <p>

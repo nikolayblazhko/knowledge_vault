@@ -6066,13 +6066,19 @@ body.resizing * {
 }
 
 .note-type-badge {
-  padding: 1px 6px;
-  border: 1px solid rgba(251, 191, 36, 0.35);
-  border-radius: 999px;
-  background: rgba(251, 191, 36, 0.08);
+  display: inline-flex;
+  align-items: center;
+  height: 21px;
+  padding: 0 8px;
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  border-radius: 5px;
+  background: rgba(251, 191, 36, 0.07);
   color: var(--warn);
-  font-size: 9px;
-  letter-spacing: 0.04em;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.015em;
+  white-space: nowrap;
 }
 
 .route-card .collection-card-icon {
@@ -6181,10 +6187,17 @@ body.resizing * {
 }
 
 .instruction-context-label {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid rgba(251, 191, 36, 0.24);
+  border-radius: 4px;
+  background: rgba(251, 191, 36, 0.08);
   color: var(--warn);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  font-size: 8.5px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
 .instruction-context strong {
@@ -6959,4 +6972,218 @@ body.resizing * {
   .markdown > h1 + p {
     font-size: 15px;
   }
+}
+
+/* ---------- organization departments ---------- */
+.org-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border-soft);
+  padding-bottom: 9px;
+}
+
+.org-tabs button {
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10.5px;
+}
+
+.org-tabs button.active {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.department-create {
+  display: flex;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.department-create input,
+.department-add select,
+.access-select {
+  height: 30px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-input);
+  color: var(--text);
+  font: inherit;
+  font-size: 10.5px;
+}
+
+.department-create input {
+  flex: 1;
+}
+
+.department-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 430px;
+  overflow: auto;
+}
+
+.department-card {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-input);
+  overflow: hidden;
+}
+
+.department-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 7px;
+}
+
+.department-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 9px 10px;
+  color: var(--text-2);
+  text-align: left;
+}
+
+.department-toggle > span {
+  color: var(--faint);
+  font-size: 9px;
+}
+
+.department-toggle strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.department-toggle small {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 8.5px;
+  white-space: nowrap;
+}
+
+.department-body {
+  padding: 4px 10px 10px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.department-add {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.department-add select {
+  flex: 1;
+  min-width: 0;
+}
+
+.department-add select + select {
+  flex: 0 0 118px;
+}
+
+/* ---------- vault access ---------- */
+.vault-access-scrim {
+  z-index: 60;
+}
+
+.vault-access {
+  width: min(660px, calc(100vw - 24px));
+  max-width: 660px;
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+}
+
+.access-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.access-choice button {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 11px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-input);
+  color: var(--text-2);
+  text-align: left;
+  font: inherit;
+}
+
+.access-choice button strong {
+  font-size: 11px;
+  color: var(--text);
+}
+
+.access-choice button span {
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+.access-choice button.active {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.access-choice button.active strong {
+  color: var(--accent);
+}
+
+.access-choice button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.access-select {
+  width: 100%;
+  margin: 8px 0 4px;
+}
+
+.vault-access-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.vault-access-actions .settings-hint {
+  flex: 1;
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  .access-choice { grid-template-columns: 1fr; }
+  .department-add { flex-wrap: wrap; }
+  .department-add select { flex: 1 1 100%; }
+  .department-add select + select { flex: 1 1 100%; }
+}
+
+.access-warning {
+  margin: 8px 0 0;
+  padding: 7px 8px;
+  border-left: 2px solid var(--warn);
+  background: var(--amber-soft);
+  color: var(--muted);
+  font-size: 9px;
 }

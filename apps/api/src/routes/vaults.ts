@@ -47,6 +47,8 @@ export type VaultView = {
   provider: string;
   defaultBranch: string;
   syncState: string;
+  accessMode: 'workspace' | 'restricted';
+  departmentId: string | null;
   lastSyncedAt: string | null;
   createdAt: string;
   notesCount: number;
@@ -55,6 +57,7 @@ export type VaultView = {
 const VAULT_SELECT = `
   select v.id, v.workspace_id as "workspaceId", v.name, v.repo_url as "repoUrl", v.provider,
          v.default_branch as "defaultBranch", v.sync_state as "syncState",
+         v.access_mode as "accessMode", v.department_id as "departmentId",
          v.last_synced_at as "lastSyncedAt", v.created_at as "createdAt",
          (select count(*)::int from notes n where n.vault_id = v.id) as "notesCount"
     from vaults v`;
@@ -104,10 +107,21 @@ export default async function vaultRoutes(app: FastifyInstance): Promise<void> {
 
     const result = await query<VaultView>(
       `${VAULT_SELECT}
+        join memberships m on m.workspace_id = v.workspace_id
+        left join vault_members vm on vm.vault_id = v.id and vm.user_id = $2
+        left join department_members dm
+          on dm.department_id = v.department_id and dm.user_id = $2
         where v.workspace_id = any($1::uuid[])
+          and m.user_id = $2
           and v.sync_state <> 'awaiting_key'
+          and (
+            m.role in ('owner', 'admin')
+            or v.access_mode = 'workspace'
+            or vm.user_id is not null
+            or dm.user_id is not null
+          )
         order by v.created_at asc`,
-      [ids],
+      [ids, user.id],
     );
     return { vaults: result.rows };
   });

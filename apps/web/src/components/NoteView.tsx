@@ -667,7 +667,12 @@ export function NoteView({
           )}
 
           <div className="note-meta">
-            {isInstruction && <span className="note-type-badge">Инструкция</span>}
+            {isInstruction && (
+              <>
+                <span className="note-type-badge">Инструкция</span>
+                <span className="dot">·</span>
+              </>
+            )}
             <span>Обновлено {formatDateTime(note.updatedAt)}</span>
             <span className="dot">·</span>
             <span>{words} слов</span>
