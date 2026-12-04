@@ -39,11 +39,16 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
     const userId = crypto.randomUUID();
     const workspaceId = crypto.randomUUID();
     const passwordHash = await hashPassword(body.password);
+    const existingAdmin = await one<{ id: string }>(
+      'select id from users where is_system_admin limit 1',
+    );
+    const isSystemAdmin = !existingAdmin;
 
     await withTransaction(async (client) => {
       await client.query(
-        'insert into users (id, email, name, password_hash) values ($1, $2, $3, $4)',
-        [userId, body.email, body.name, passwordHash],
+        `insert into users (id, email, name, password_hash, is_system_admin)
+         values ($1, $2, $3, $4, $5)`,
+        [userId, body.email, body.name, passwordHash, isSystemAdmin],
       );
       await client.query(
         "insert into workspaces (id, name, kind) values ($1, $2, 'personal')",
@@ -60,7 +65,12 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
     await logAudit(request, userId, 'user.register', 'user', { email: body.email }, workspaceId);
 
     return reply.status(201).send({
-      user: { id: userId, email: body.email, name: body.name },
+      user: {
+        id: userId,
+        email: body.email,
+        name: body.name,
+        isSystemAdmin,
+      },
       workspaces: await workspacesFor(userId),
     });
   });
@@ -73,7 +83,11 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
       email: string;
       name: string;
       password_hash: string;
-    }>('select id, email, name, password_hash from users where email = $1', [body.email]);
+      isSystemAdmin: boolean;
+    }>(
+      'select id, email, name, password_hash, is_system_admin as "isSystemAdmin" from users where email = $1',
+      [body.email],
+    );
 
     if (!user || !(await verifyPassword(body.password, user.password_hash))) {
       throw new HttpError(401, 'Неверный email или пароль', 'invalid_credentials');
@@ -84,7 +98,12 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
     await logAudit(request, user.id, 'user.login', 'user', { email: user.email });
 
     return {
-      user: { id: user.id, email: user.email, name: user.name },
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        isSystemAdmin: user.isSystemAdmin,
+      },
       workspaces: await workspacesFor(user.id),
     };
   });

@@ -10,6 +10,7 @@ type Props = {
   onOrganizations: () => void;
   onAdmin: (workspace: Workspace) => void;
   onConnect: () => void;
+  onSystemAdmin?: () => void;
   onLogout: () => void;
 };
 
@@ -22,6 +23,7 @@ export function WorkspaceEmpty({
   onOrganizations,
   onAdmin,
   onConnect,
+  onSystemAdmin,
   onLogout,
 }: Props) {
   const workspace =
@@ -78,6 +80,9 @@ export function WorkspaceEmpty({
         </div>
         <span className="grow" />
         <span className="onboard-user">{user.name}</span>
+        {onSystemAdmin && (
+          <button className="btn ghost" onClick={onSystemAdmin}>Система</button>
+        )}
         <button className="btn ghost" onClick={onLogout}>Выйти</button>
       </header>
 

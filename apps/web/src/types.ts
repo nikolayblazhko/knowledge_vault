@@ -1,4 +1,9 @@
-export type User = { id: string; email: string; name: string };
+export type User = {
+  id: string;
+  email: string;
+  name: string;
+  isSystemAdmin: boolean;
+};
 
 export type Workspace = {
   id: string;
@@ -212,4 +217,33 @@ export type WorkspaceInvitation = {
   path: string;
   role: 'admin' | 'editor' | 'viewer';
   expiresAt: string;
+};
+
+
+export type AdminOverview = {
+  users: number;
+  organizations: number;
+  personal: number;
+  vaults: number;
+  notes: number;
+};
+
+export type AdminWorkspace = {
+  id: string;
+  name: string;
+  kind: string;
+  createdAt: string;
+  members: number;
+  vaults: number;
+  ownerName: string | null;
+  ownerEmail: string | null;
+};
+
+export type AdminUser = {
+  id: string;
+  name: string;
+  email: string;
+  isSystemAdmin: boolean;
+  createdAt: string;
+  workspaces: number;
 };

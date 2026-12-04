@@ -6544,3 +6544,126 @@ body.resizing * {
   margin-top: 12px;
   border-top: 1px solid var(--border-soft);
 }
+
+/* ---------- system administration ---------- */
+.system-admin {
+  width: min(760px, calc(100vw - 24px));
+  max-width: 760px;
+}
+
+.system-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--border-soft);
+  margin-bottom: 12px;
+}
+
+.system-tabs button {
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10.5px;
+}
+
+.system-tabs button span {
+  color: var(--faint);
+}
+
+.system-tabs button.active {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.system-overview {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.system-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-input);
+}
+
+.system-stat strong {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -.04em;
+}
+
+.system-stat span {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.system-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 480px;
+  overflow: auto;
+}
+
+.system-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-input);
+}
+
+.system-row-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+  flex: 1;
+}
+
+.system-row-main strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 550;
+}
+
+.system-row-main small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.system-chip {
+  padding: 1px 5px;
+  border: 1px solid rgba(251, 191, 36, .3);
+  border-radius: 3px;
+  background: var(--amber-soft);
+  color: var(--warn);
+  font-size: 8px;
+  font-style: normal;
+  font-weight: 500;
+}
+
+@media (max-width: 700px) {
+  .system-overview { grid-template-columns: repeat(2, 1fr); }
+}

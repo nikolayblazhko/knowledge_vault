@@ -4,6 +4,9 @@ import type {
   Note,
   NoteLinks,
   ActivityCommit,
+  AdminOverview,
+  AdminUser,
+  AdminWorkspace,
   HealthReport,
   PageSummary,
   InstructionSummary,
@@ -113,6 +116,22 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ name }),
     }),
+
+  adminOverview: () => request<AdminOverview>('/admin/overview'),
+
+  adminWorkspaces: () =>
+    request<{ workspaces: AdminWorkspace[] }>('/admin/workspaces'),
+
+  adminUsers: () => request<{ users: AdminUser[] }>('/admin/users'),
+
+  setSystemAdmin: (userId: string, enabled: boolean) =>
+    request<{ ok: true }>(`/admin/users/${userId}/system-admin`, {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled }),
+    }),
+
+  adminDeleteWorkspace: (workspaceId: string) =>
+    request<{ ok: true }>(`/admin/workspaces/${workspaceId}`, { method: 'DELETE' }),
 
   deleteWorkspace: (workspaceId: string) =>
     request<{ workspaces: Workspace[] }>(`/workspaces/${workspaceId}`, {

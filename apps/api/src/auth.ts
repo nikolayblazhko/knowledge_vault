@@ -21,6 +21,7 @@ export type SessionUser = {
   id: string;
   email: string;
   name: string;
+  isSystemAdmin: boolean;
 };
 
 export type WorkspaceSummary = {
@@ -63,7 +64,7 @@ export async function currentUser(
   const token = request.cookies[SESSION_COOKIE];
   if (!token) return null;
   return one<SessionUser>(
-    `select u.id, u.email, u.name
+    `select u.id, u.email, u.name, u.is_system_admin as "isSystemAdmin"
        from sessions s
        join users u on u.id = s.user_id
       where s.token_hash = $1 and s.expires_at > now()`,
@@ -88,6 +89,16 @@ export async function workspacesFor(userId: string): Promise<WorkspaceSummary[]>
     [userId],
   );
   return result.rows;
+}
+
+export async function requireSystemAdmin(userId: string): Promise<void> {
+  const row = await one<{ isSystemAdmin: boolean }>(
+    'select is_system_admin as "isSystemAdmin" from users where id = $1',
+    [userId],
+  );
+  if (!row?.isSystemAdmin) {
+    throw new HttpError(403, 'Нужны права администратора системы', 'forbidden');
+  }
 }
 
 export async function requireWorkspaceRole(

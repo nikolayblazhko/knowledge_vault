@@ -81,6 +81,7 @@ import { HistoryPanel } from './HistoryPanel';
 import { NoteView, type ViewMode } from './NoteView';
 import { WorkspaceEmpty } from './WorkspaceEmpty';
 import { OrganizationsDialog } from './OrganizationsDialog';
+import { SystemAdminDialog } from './SystemAdminDialog';
 import { SearchBox } from './SearchBox';
 import { SettingsDialog } from './SettingsDialog';
 import { VaultSettingsDialog } from './VaultSettingsDialog';
@@ -193,6 +194,7 @@ export function Workspace({
   const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
   const [membersWorkspace, setMembersWorkspace] = useState<Workspace | null>(null);
   const [organizationsOpen, setOrganizationsOpen] = useState(false);
+  const [systemAdminOpen, setSystemAdminOpen] = useState(false);
 
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [treeLoading, setTreeLoading] = useState(false);
@@ -1947,6 +1949,7 @@ export function Workspace({
           onOrganizations={() => setOrganizationsOpen(true)}
           onAdmin={(workspace) => setMembersWorkspace(workspace)}
           onConnect={() => setConnectOpen(true)}
+          onSystemAdmin={session.user.isSystemAdmin ? () => setSystemAdminOpen(true) : undefined}
           onLogout={() => void onLogout()}
         />
         {connectOpen && (
@@ -1987,6 +1990,12 @@ export function Workspace({
             currentUserId={session.user.id}
             onClose={() => setMembersWorkspace(null)}
             onDeleted={handleWorkspaceDeleted}
+          />
+        )}
+        {systemAdminOpen && (
+          <SystemAdminDialog
+            currentUserId={session.user.id}
+            onClose={() => setSystemAdminOpen(false)}
           />
         )}
       </>
@@ -2182,6 +2191,18 @@ export function Workspace({
                   <MenuIcon />
                   Пространства и организации
                 </button>
+                {session.user.isSystemAdmin && (
+                  <button
+                    className="menu-item"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setSystemAdminOpen(true);
+                    }}
+                  >
+                    <GearIcon />
+                    Администрирование системы
+                  </button>
+                )}
                 <button
                   className="menu-item"
                   onClick={() => {
@@ -2814,6 +2835,12 @@ export function Workspace({
           currentUserId={session.user.id}
           onClose={() => setMembersWorkspace(null)}
           onDeleted={handleWorkspaceDeleted}
+        />
+      )}
+      {systemAdminOpen && (
+        <SystemAdminDialog
+          currentUserId={session.user.id}
+          onClose={() => setSystemAdminOpen(false)}
         />
       )}
       {instructionBuilderOpen && (
