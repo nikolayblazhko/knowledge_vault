@@ -6,9 +6,10 @@ import type { Vault } from '../types';
 type Props = {
   onClose: () => void;
   onConnected: (vault: Vault) => void;
+  workspaceId?: string;
 };
 
-export function ConnectDialog({ onClose, onConnected }: Props) {
+export function ConnectDialog({ onClose, onConnected, workspaceId }: Props) {
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -35,6 +36,7 @@ export function ConnectDialog({ onClose, onConnected }: Props) {
           </button>
         </div>
         <ConnectForm
+          workspaceId={workspaceId}
           onConnected={(vault) => {
             onConnected(vault);
             onClose();

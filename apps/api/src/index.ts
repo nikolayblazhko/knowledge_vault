@@ -6,6 +6,7 @@ import { migrate, pool, query } from './db.js';
 import { HttpError } from './http.js';
 import { initGit } from './git.js';
 import authRoutes from './routes/auth.js';
+import workspaceRoutes from './routes/workspaces.js';
 import vaultRoutes from './routes/vaults.js';
 import noteRoutes from './routes/notes.js';
 import searchRoutes from './routes/search.js';
@@ -94,6 +95,7 @@ app.setErrorHandler((error, request, reply) => {
 });
 
 await app.register(authRoutes, { prefix: '/api' });
+await app.register(workspaceRoutes, { prefix: '/api' });
 await app.register(vaultRoutes, { prefix: '/api' });
 await app.register(noteRoutes, { prefix: '/api' });
 await app.register(searchRoutes, { prefix: '/api' });

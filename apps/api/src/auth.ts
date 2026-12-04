@@ -27,6 +27,7 @@ export type WorkspaceSummary = {
   id: string;
   name: string;
   role: Role;
+  kind: 'personal' | 'organization';
 };
 
 export async function createSession(
@@ -77,7 +78,7 @@ export async function requireUser(request: FastifyRequest): Promise<SessionUser>
 
 export async function workspacesFor(userId: string): Promise<WorkspaceSummary[]> {
   const result = await query<WorkspaceSummary>(
-    `select w.id, w.name, m.role
+    `select w.id, w.name, m.role, w.kind
        from memberships m
        join workspaces w on w.id = m.workspace_id
       where m.user_id = $1

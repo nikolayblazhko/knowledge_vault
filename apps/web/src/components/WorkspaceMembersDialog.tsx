@@ -1,0 +1,184 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api, describeError } from '../api';
+import type { Workspace, WorkspaceInvitation, WorkspaceMember } from '../types';
+import { IconSpinner, XIcon } from '../icons';
+
+type Props = {
+  workspace: Workspace;
+  currentUserId: string;
+  onClose: () => void;
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  owner: 'Владелец',
+  admin: 'Администратор',
+  editor: 'Редактор',
+  viewer: 'Читатель',
+};
+
+export function WorkspaceMembersDialog({ workspace, currentUserId, onClose }: Props) {
+  const [members, setMembers] = useState<WorkspaceMember[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [inviteRole, setInviteRole] = useState<'admin' | 'editor' | 'viewer'>('editor');
+  const [invitation, setInvitation] = useState<WorkspaceInvitation | null>(null);
+  const [inviteBusy, setInviteBusy] = useState(false);
+
+  const canManage = workspace.role === 'owner' || workspace.role === 'admin';
+  const inviteLink = invitation
+    ? `${window.location.origin}${invitation.path}`
+    : '';
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await api.workspaceMembers(workspace.id);
+      setMembers(response.members);
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [workspace.id]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function createInvite() {
+    if (!canManage || inviteBusy) return;
+    setInviteBusy(true);
+    setError(null);
+    try {
+      setInvitation(await api.inviteToWorkspace(workspace.id, inviteRole));
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setInviteBusy(false);
+    }
+  }
+
+  async function copyLink() {
+    if (!invitation) return;
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+    } catch {
+      // Clipboard may be unavailable; the link remains selectable.
+    }
+  }
+
+  async function changeRole(member: WorkspaceMember, role: 'admin' | 'editor' | 'viewer') {
+    if (!canManage || member.role === 'owner') return;
+    setError(null);
+    try {
+      await api.updateWorkspaceMember(workspace.id, member.id, role);
+      await load();
+    } catch (err) {
+      setError(describeError(err));
+    }
+  }
+
+  async function removeMember(member: WorkspaceMember) {
+    if (!canManage || member.role === 'owner') return;
+    if (!window.confirm(`Удалить ${member.name} из организации?`)) return;
+    setError(null);
+    try {
+      await api.removeWorkspaceMember(workspace.id, member.id);
+      await load();
+    } catch (err) {
+      setError(describeError(err));
+    }
+  }
+
+  return (
+    <div
+      className="modal-scrim"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="modal workspace-members" role="dialog" aria-modal="true" aria-label="Участники организации">
+        <div className="modal-head">
+          <div>
+            <h2>Участники организации</h2>
+            <p>{workspace.name} · {members.length} участников</p>
+          </div>
+          <button className="icon-btn" onClick={onClose} aria-label="Закрыть"><XIcon /></button>
+        </div>
+
+        {error && <div className="form-error settings-error">{error}</div>}
+
+        {canManage && (
+          <section className="members-invite">
+            <div className="members-section-title">Пригласить по ссылке</div>
+            <div className="members-invite-row">
+              <select
+                value={inviteRole}
+                onChange={(event) => setInviteRole(event.target.value as typeof inviteRole)}
+              >
+                <option value="editor">Редактор</option>
+                <option value="viewer">Читатель</option>
+                <option value="admin">Администратор</option>
+              </select>
+              <button className="btn primary" onClick={() => void createInvite()} disabled={inviteBusy}>
+                {inviteBusy && <IconSpinner className="spin" />}
+                Создать ссылку
+              </button>
+            </div>
+            {invitation && (
+              <div className="members-link">
+                <input readOnly value={inviteLink} onFocus={(event) => event.target.select()} />
+                <button className="btn" onClick={() => void copyLink()}>Копировать</button>
+                <small>Одноразовая ссылка, действует 7 дней.</small>
+              </div>
+            )}
+          </section>
+        )}
+
+        <section className="members-list">
+          <div className="members-section-title">Состав</div>
+          {loading ? (
+            <div className="settings-loading"><IconSpinner className="spin" /> Загружаю…</div>
+          ) : (
+            members.map((member) => (
+              <div className="member-row" key={member.id}>
+                <span className="member-avatar">{member.name.slice(0, 2).toUpperCase()}</span>
+                <span className="member-main">
+                  <strong>{member.name}{member.id === currentUserId ? ' · вы' : ''}</strong>
+                  <small>{member.email}</small>
+                </span>
+                {canManage && member.role !== 'owner' ? (
+                  <select
+                    className="member-role"
+                    value={member.role}
+                    onChange={(event) =>
+                      void changeRole(member, event.target.value as 'admin' | 'editor' | 'viewer')
+                    }
+                    aria-label={`Роль ${member.name}`}
+                  >
+                    <option value="admin">Администратор</option>
+                    <option value="editor">Редактор</option>
+                    <option value="viewer">Читатель</option>
+                  </select>
+                ) : (
+                  <span className="member-role-label">{ROLE_LABELS[member.role] ?? member.role}</span>
+                )}
+                {canManage && member.role !== 'owner' && (
+                  <button
+                    className="icon-btn member-remove"
+                    onClick={() => void removeMember(member)}
+                    title="Удалить из организации"
+                    aria-label={`Удалить ${member.name}`}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            ))
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

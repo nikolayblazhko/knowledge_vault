@@ -40,6 +40,7 @@ import type {
   TreeNode,
   UserSettings,
   Vault,
+  Workspace,
 } from '../types';
 import {
   collectDirs,
@@ -54,6 +55,8 @@ import { initials, pluralNotes, relativeFilePath } from '../utils';
 import { clearDraft, readDraft, writeDraft, type StoredDraft } from '../drafts';
 import { readTabs, writeTabs } from '../tabs';
 import { ConnectDialog } from './ConnectDialog';
+import { CreateWorkspaceDialog } from './CreateWorkspaceDialog';
+import { WorkspaceMembersDialog } from './WorkspaceMembersDialog';
 import { UnsavedCloseDialog } from './UnsavedCloseDialog';
 import { CreateNoteDialog } from './CreateNoteDialog';
 import { RenameDialog } from './RenameDialog';
@@ -83,6 +86,7 @@ import { VaultSettingsDialog } from './VaultSettingsDialog';
 import { Sidebar } from './Sidebar';
 
 const LAST_VAULT = 'vault.lastVault';
+const LAST_WORKSPACE = 'vault.lastWorkspace';
 const lastNoteKey = (vaultId: string) => `vault.lastNote.${vaultId}`;
 const openDirsKey = (vaultId: string) => `vault.openDirs.${vaultId}`;
 
@@ -173,9 +177,20 @@ export function Workspace({
   session: AuthSession;
   onLogout: () => void | Promise<void>;
 }) {
+  const [workspaces, setWorkspaces] = useState<Workspace[]>(session.workspaces);
+  const [workspaceId, setWorkspaceId] = useState(() => {
+    const stored = localStorage.getItem(LAST_WORKSPACE);
+    return (
+      session.workspaces.find((workspace) => workspace.id === stored)?.id ??
+      session.workspaces[0]?.id ??
+      ''
+    );
+  });
   const [vaults, setVaults] = useState<Vault[]>([]);
   const [loadingVaults, setLoadingVaults] = useState(true);
   const [currentId, setCurrentId] = useState<string | null>(null);
+  const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
 
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [treeLoading, setTreeLoading] = useState(false);
@@ -414,10 +429,31 @@ export function Workspace({
   }, []);
 
   useEffect(() => {
+    setWorkspaces(session.workspaces);
+    setWorkspaceId((previous) => {
+      const stored = localStorage.getItem(LAST_WORKSPACE);
+      const preferred = session.workspaces.find((workspace) => workspace.id === stored)?.id;
+      if (preferred) return preferred;
+      return session.workspaces.some((workspace) => workspace.id === previous)
+        ? previous
+        : session.workspaces[0]?.id ?? '';
+    });
+  }, [session.workspaces]);
+
+  useEffect(() => {
+    if (!workspaceId) {
+      setVaults([]);
+      setLoadingVaults(false);
+      return;
+    }
+
     let cancelled = false;
+    setLoadingVaults(true);
+    setVaults([]);
+    setCurrentId(null);
     (async () => {
       try {
-        const response = await api.vaults();
+        const response = await api.vaults(workspaceId);
         if (cancelled) return;
         setVaults(response.vaults);
         const stored = localStorage.getItem(LAST_VAULT);
@@ -435,7 +471,7 @@ export function Workspace({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [workspaceId]);
 
   useEffect(() => {
     if (!currentId) {
@@ -1610,6 +1646,26 @@ export function Workspace({
     [currentId, loadNote],
   );
 
+  const switchWorkspace = useCallback(
+    (nextId: string) => {
+      if (nextId === workspaceId) return;
+      flushDraft();
+      localStorage.setItem(LAST_WORKSPACE, nextId);
+      setWorkspaceId(nextId);
+    },
+    [workspaceId, flushDraft],
+  );
+
+  const handleWorkspaceCreated = useCallback(
+    (workspace: Workspace, next: Workspace[]) => {
+      setWorkspaces(next);
+      localStorage.setItem(LAST_WORKSPACE, workspace.id);
+      setWorkspaceId(workspace.id);
+      setToast(`Организация «${workspace.name}» создана`);
+    },
+    [],
+  );
+
   const handleConnected = useCallback((vault: Vault) => {
     setVaults((previous) =>
       previous.some((item) => item.id === vault.id)
@@ -1858,6 +1914,9 @@ export function Workspace({
         user={session.user}
         onLogout={() => void onLogout()}
         onConnected={handleConnected}
+        workspaces={workspaces}
+        workspaceId={workspaceId}
+        onSwitchWorkspace={switchWorkspace}
       />
     );
   }
@@ -1872,6 +1931,8 @@ export function Workspace({
     );
   }
 
+  const currentWorkspace =
+    workspaces.find((workspace) => workspace.id === workspaceId) ?? workspaces[0] ?? null;
   const syncState = activeVault.syncState;
   const syncLabel = SYNC_LABELS[syncState] ?? 'Синхронизировано';
 
@@ -1905,6 +1966,40 @@ export function Workspace({
         >
           <MenuIcon />
         </button>
+
+        <div className="workspace-switcher">
+          <select
+            className="workspace-select"
+            value={workspaceId}
+            onChange={(event) => switchWorkspace(event.target.value)}
+            aria-label="Организация или личное пространство"
+          >
+            {workspaces.map((workspace) => (
+              <option key={workspace.id} value={workspace.id}>
+                {workspace.kind === 'organization' ? workspace.name : 'Личное пространство'}
+              </option>
+            ))}
+          </select>
+          <button
+            className="icon-btn"
+            onClick={() => setCreateWorkspaceOpen(true)}
+            title="Создать организацию"
+            aria-label="Создать организацию"
+          >
+            <PlusIcon />
+          </button>
+          {currentWorkspace?.kind === 'organization' &&
+            (currentWorkspace.role === 'owner' || currentWorkspace.role === 'admin') && (
+              <button
+                className="icon-btn"
+                onClick={() => setMembersOpen(true)}
+                title="Участники организации"
+                aria-label="Участники организации"
+              >
+                <GearIcon />
+              </button>
+            )}
+        </div>
 
         <div className="vault-switcher">
           <select
@@ -2606,6 +2701,20 @@ export function Workspace({
         <ConnectDialog
           onClose={() => setConnectOpen(false)}
           onConnected={handleConnected}
+          workspaceId={workspaceId}
+        />
+      )}
+      {createWorkspaceOpen && (
+        <CreateWorkspaceDialog
+          onClose={() => setCreateWorkspaceOpen(false)}
+          onCreated={handleWorkspaceCreated}
+        />
+      )}
+      {membersOpen && currentWorkspace && currentWorkspace.kind === 'organization' && (
+        <WorkspaceMembersDialog
+          workspace={currentWorkspace}
+          currentUserId={session.user.id}
+          onClose={() => setMembersOpen(false)}
         />
       )}
       {instructionBuilderOpen && (

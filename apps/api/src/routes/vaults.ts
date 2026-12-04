@@ -41,6 +41,7 @@ import {
 
 export type VaultView = {
   id: string;
+  workspaceId: string;
   name: string;
   repoUrl: string | null;
   provider: string;
@@ -52,7 +53,7 @@ export type VaultView = {
 };
 
 const VAULT_SELECT = `
-  select v.id, v.name, v.repo_url as "repoUrl", v.provider,
+  select v.id, v.workspace_id as "workspaceId", v.name, v.repo_url as "repoUrl", v.provider,
          v.default_branch as "defaultBranch", v.sync_state as "syncState",
          v.last_synced_at as "lastSyncedAt", v.created_at as "createdAt",
          (select count(*)::int from notes n where n.vault_id = v.id) as "notesCount"
@@ -93,12 +94,20 @@ export default async function vaultRoutes(app: FastifyInstance): Promise<void> {
     const spaces = await workspacesFor(user.id);
     if (!spaces.length) return { vaults: [] };
 
+    const requested = String((request.query as { workspaceId?: string }).workspaceId ?? '').trim();
+    const ids = requested
+      ? spaces.some((space) => space.id === requested)
+        ? [requested]
+        : []
+      : spaces.map((space) => space.id);
+    if (ids.length === 0) return { vaults: [] };
+
     const result = await query<VaultView>(
       `${VAULT_SELECT}
         where v.workspace_id = any($1::uuid[])
           and v.sync_state <> 'awaiting_key'
         order by v.created_at asc`,
-      [spaces.map((space) => space.id)],
+      [ids],
     );
     return { vaults: result.rows };
   });

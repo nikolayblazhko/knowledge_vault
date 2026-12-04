@@ -45,10 +45,10 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
         'insert into users (id, email, name, password_hash) values ($1, $2, $3, $4)',
         [userId, body.email, body.name, passwordHash],
       );
-      await client.query('insert into workspaces (id, name) values ($1, $2)', [
-        workspaceId,
-        'Личное пространство',
-      ]);
+      await client.query(
+        "insert into workspaces (id, name, kind) values ($1, $2, 'personal')",
+        [workspaceId, 'Личное пространство'],
+      );
       await client.query(
         'insert into memberships (workspace_id, user_id, role) values ($1, $2, $3)',
         [workspaceId, userId, 'owner'],

@@ -8,9 +8,15 @@ type Props = {
   onConnected: (vault: Vault) => void;
   autoFocus?: boolean;
   initialMode?: 'connect' | 'create';
+  workspaceId?: string;
 };
 
-export function ConnectForm({ onConnected, autoFocus = true, initialMode = 'connect' }: Props) {
+export function ConnectForm({
+  onConnected,
+  autoFocus = true,
+  initialMode = 'connect',
+  workspaceId,
+}: Props) {
   const [mode, setMode] = useState<'connect' | 'create'>(initialMode);
   const [repoUrl, setRepoUrl] = useState('');
   const [token, setToken] = useState('');
@@ -37,10 +43,12 @@ export function ConnectForm({ onConnected, autoFocus = true, initialMode = 'conn
               repoUrl: repoUrl.trim(),
               token: withToken && token.trim() ? token.trim() : undefined,
               name: name.trim() || undefined,
+              workspaceId,
             })
           : await api.createVault({
               create: true,
               name: name.trim() || undefined,
+              workspaceId,
             });
       if (result.needsKey && result.ssh) {
         setPending({ vault: result.vault, ssh: result.ssh });

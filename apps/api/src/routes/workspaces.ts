@@ -1,0 +1,229 @@
+import type { FastifyInstance } from 'fastify';
+import crypto from 'node:crypto';
+import { z } from 'zod';
+import { one, query, withTransaction } from '../db.js';
+import { HttpError, parseInput } from '../http.js';
+import {
+  logAudit,
+  requireUser,
+  requireWorkspaceRole,
+  workspacesFor,
+} from '../auth.js';
+import { newSessionToken, sha256 } from '../crypto.js';
+
+const createSchema = z.object({
+  name: z.string().trim().min(1, 'Укажите название').max(120),
+});
+
+const inviteSchema = z.object({
+  role: z.enum(['admin', 'editor', 'viewer']).default('editor'),
+});
+
+const memberRoleSchema = z.object({
+  role: z.enum(['admin', 'editor', 'viewer']),
+});
+
+type WorkspaceRow = { id: string; name: string; kind: 'personal' | 'organization' };
+
+async function organization(userId: string, workspaceId: string): Promise<WorkspaceRow> {
+  const workspace = await one<WorkspaceRow>(
+    'select id, name, kind from workspaces where id = $1',
+    [workspaceId],
+  );
+  if (!workspace) throw new HttpError(404, 'Пространство не найдено', 'workspace_not_found');
+  await requireWorkspaceRole(userId, workspaceId, 'viewer');
+  if (workspace.kind !== 'organization') {
+    throw new HttpError(400, 'Это личное пространство', 'not_organization');
+  }
+  return workspace;
+}
+
+export default async function workspaceRoutes(app: FastifyInstance): Promise<void> {
+  app.post('/workspaces', async (request, reply) => {
+    const user = await requireUser(request);
+    const body = parseInput(createSchema, request.body);
+    const workspaceId = crypto.randomUUID();
+
+    await withTransaction(async (client) => {
+      await client.query(
+        "insert into workspaces (id, name, kind) values ($1, $2, 'organization')",
+        [workspaceId, body.name],
+      );
+      await client.query(
+        'insert into memberships (workspace_id, user_id, role) values ($1, $2, $3)',
+        [workspaceId, user.id, 'owner'],
+      );
+    });
+
+    await logAudit(request, user.id, 'workspace.create', 'workspace', {
+      name: body.name,
+    }, workspaceId);
+
+    return reply.status(201).send({
+      workspace: { id: workspaceId, name: body.name, role: 'owner', kind: 'organization' },
+      workspaces: await workspacesFor(user.id),
+    });
+  });
+
+  app.get('/workspaces/:workspaceId/members', async (request) => {
+    const user = await requireUser(request);
+    const { workspaceId } = request.params as { workspaceId: string };
+    await organization(user.id, workspaceId);
+
+    const result = await query<{
+      id: string;
+      name: string;
+      email: string;
+      role: string;
+    }>(
+      `select u.id, u.name, u.email, m.role
+         from memberships m
+         join users u on u.id = m.user_id
+        where m.workspace_id = $1
+        order by
+          case m.role when 'owner' then 0 when 'admin' then 1 when 'editor' then 2 else 3 end,
+          u.name asc`,
+      [workspaceId],
+    );
+    return { members: result.rows };
+  });
+
+  app.post('/workspaces/:workspaceId/invitations', async (request, reply) => {
+    const user = await requireUser(request);
+    const { workspaceId } = request.params as { workspaceId: string };
+    await organization(user.id, workspaceId);
+    await requireWorkspaceRole(user.id, workspaceId, 'admin');
+    const body = parseInput(inviteSchema, request.body);
+    const token = newSessionToken();
+    const expiresAt = new Date(Date.now() + 7 * 86_400_000);
+
+    await query(
+      `insert into workspace_invitations
+         (id, workspace_id, token_hash, role, created_by, expires_at)
+       values ($1, $2, $3, $4, $5, $6)`,
+      [crypto.randomUUID(), workspaceId, sha256(token), body.role, user.id, expiresAt],
+    );
+    await logAudit(request, user.id, 'workspace.invite.create', 'workspace', {
+      role: body.role,
+    }, workspaceId);
+
+    return reply.status(201).send({
+      token,
+      role: body.role,
+      expiresAt: expiresAt.toISOString(),
+      path: `/invite/${token}`,
+    });
+  });
+
+  app.post('/invitations/:token/accept', async (request) => {
+    const user = await requireUser(request);
+    const { token } = request.params as { token: string };
+    if (!token || token.length > 200) {
+      throw new HttpError(400, 'Некорректное приглашение', 'invalid_invitation');
+    }
+
+    const invitation = await one<{
+      id: string;
+      workspaceId: string;
+      role: 'admin' | 'editor' | 'viewer';
+      acceptedAt: string | null;
+      expiresAt: string;
+    }>(
+      `select id, workspace_id as "workspaceId", role, accepted_at as "acceptedAt",
+              expires_at as "expiresAt"
+         from workspace_invitations
+        where token_hash = $1`,
+      [sha256(token)],
+    );
+    if (!invitation) throw new HttpError(404, 'Приглашение не найдено', 'invitation_not_found');
+    if (invitation.acceptedAt) {
+      throw new HttpError(409, 'Приглашение уже использовано', 'invitation_used');
+    }
+    if (new Date(invitation.expiresAt).getTime() < Date.now()) {
+      throw new HttpError(410, 'Приглашение истекло', 'invitation_expired');
+    }
+
+    await withTransaction(async (client) => {
+      const existing = await client.query<{ role: string }>(
+        'select role from memberships where workspace_id = $1 and user_id = $2',
+        [invitation.workspaceId, user.id],
+      );
+      if (existing.rows.length === 0) {
+        await client.query(
+          'insert into memberships (workspace_id, user_id, role) values ($1, $2, $3)',
+          [invitation.workspaceId, user.id, invitation.role],
+        );
+      }
+      await client.query(
+        'update workspace_invitations set accepted_at = now(), accepted_by = $1 where id = $2',
+        [user.id, invitation.id],
+      );
+    });
+    await logAudit(request, user.id, 'workspace.invite.accept', 'workspace', {
+      role: invitation.role,
+    }, invitation.workspaceId);
+
+    const workspace = await one<WorkspaceRow>(
+      'select id, name, kind from workspaces where id = $1',
+      [invitation.workspaceId],
+    );
+    return {
+      workspace: workspace
+        ? { ...workspace, role: invitation.role }
+        : null,
+      workspaces: await workspacesFor(user.id),
+    };
+  });
+
+  app.patch('/workspaces/:workspaceId/members/:userId', async (request) => {
+    const user = await requireUser(request);
+    const { workspaceId, userId } = request.params as { workspaceId: string; userId: string };
+    await organization(user.id, workspaceId);
+    await requireWorkspaceRole(user.id, workspaceId, 'admin');
+    const body = parseInput(memberRoleSchema, request.body);
+
+    const target = await one<{ role: string }>(
+      'select role from memberships where workspace_id = $1 and user_id = $2',
+      [workspaceId, userId],
+    );
+    if (!target) throw new HttpError(404, 'Участник не найден', 'member_not_found');
+    if (target.role === 'owner') {
+      throw new HttpError(403, 'Владельца нельзя изменить', 'owner_immutable');
+    }
+
+    await query(
+      'update memberships set role = $1 where workspace_id = $2 and user_id = $3',
+      [body.role, workspaceId, userId],
+    );
+    await logAudit(request, user.id, 'workspace.member.role', 'member', {
+      userId,
+      role: body.role,
+    }, workspaceId);
+    return { ok: true };
+  });
+
+  app.delete('/workspaces/:workspaceId/members/:userId', async (request) => {
+    const user = await requireUser(request);
+    const { workspaceId, userId } = request.params as { workspaceId: string; userId: string };
+    await organization(user.id, workspaceId);
+    await requireWorkspaceRole(user.id, workspaceId, 'admin');
+
+    const target = await one<{ role: string }>(
+      'select role from memberships where workspace_id = $1 and user_id = $2',
+      [workspaceId, userId],
+    );
+    if (!target) throw new HttpError(404, 'Участник не найден', 'member_not_found');
+    if (target.role === 'owner') {
+      throw new HttpError(403, 'Владельца нельзя удалить', 'owner_immutable');
+    }
+
+    await query('delete from memberships where workspace_id = $1 and user_id = $2', [
+      workspaceId,
+      userId,
+    ]);
+    await logAudit(request, user.id, 'workspace.member.remove', 'member', {
+      userId,
+    }, workspaceId);
+    return { ok: true };
+  });
+}

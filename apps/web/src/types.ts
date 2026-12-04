@@ -1,12 +1,18 @@
 export type User = { id: string; email: string; name: string };
 
-export type Workspace = { id: string; name: string; role: string };
+export type Workspace = {
+  id: string;
+  name: string;
+  role: string;
+  kind: 'personal' | 'organization';
+};
 
 export type Session = { user: User | null; workspaces: Workspace[] };
 export type AuthSession = { user: User; workspaces: Workspace[] };
 
 export type Vault = {
   id: string;
+  workspaceId: string;
   name: string;
   repoUrl: string | null;
   provider: string;
@@ -190,4 +196,19 @@ export type InstructionSummary = {
   description: string | null;
   steps: InstructionStep[];
   missing: { target: string; label: string | null }[];
+};
+
+
+export type WorkspaceMember = {
+  id: string;
+  name: string;
+  email: string;
+  role: 'owner' | 'admin' | 'editor' | 'viewer';
+};
+
+export type WorkspaceInvitation = {
+  token: string;
+  path: string;
+  role: 'admin' | 'editor' | 'viewer';
+  expiresAt: string;
 };

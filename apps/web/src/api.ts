@@ -17,6 +17,9 @@ import type {
   VaultSettings,
   VaultSettingsInfo,
   PathPreview,
+  Workspace,
+  WorkspaceInvitation,
+  WorkspaceMember,
 } from './types';
 
 export class ApiError extends Error {
@@ -105,6 +108,38 @@ export type CreateNoteResult = {
 export const api = {
   me: () => request<Session>('/me'),
 
+  createWorkspace: (name: string) =>
+    request<{ workspace: Workspace; workspaces: Workspace[] }>('/workspaces', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+
+  workspaceMembers: (workspaceId: string) =>
+    request<{ members: WorkspaceMember[] }>(`/workspaces/${workspaceId}/members`),
+
+  inviteToWorkspace: (workspaceId: string, role: 'admin' | 'editor' | 'viewer') =>
+    request<WorkspaceInvitation>(`/workspaces/${workspaceId}/invitations`, {
+      method: 'POST',
+      body: JSON.stringify({ role }),
+    }),
+
+  acceptInvitation: (token: string) =>
+    request<{ workspace: Workspace | null; workspaces: Workspace[] }>(
+      `/invitations/${encodeURIComponent(token)}/accept`,
+      { method: 'POST' },
+    ),
+
+  updateWorkspaceMember: (workspaceId: string, userId: string, role: 'admin' | 'editor' | 'viewer') =>
+    request<{ ok: true }>(`/workspaces/${workspaceId}/members/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    }),
+
+  removeWorkspaceMember: (workspaceId: string, userId: string) =>
+    request<{ ok: true }>(`/workspaces/${workspaceId}/members/${userId}`, {
+      method: 'DELETE',
+    }),
+
   login: (email: string, password: string) =>
     request<Session>('/auth/login', {
       method: 'POST',
@@ -119,7 +154,10 @@ export const api = {
 
   logout: () => request<{ ok: boolean }>('/auth/logout', { method: 'POST', body: '{}' }),
 
-  vaults: () => request<{ vaults: Vault[] }>('/vaults'),
+  vaults: (workspaceId?: string) =>
+    request<{ vaults: Vault[] }>(
+      workspaceId ? `/vaults?workspaceId=${encodeURIComponent(workspaceId)}` : '/vaults',
+    ),
 
   vault: (vaultId: string) =>
     request<{ vault: Vault; status: RepoStatus | null; commits: Commit[] }>(
@@ -131,6 +169,7 @@ export const api = {
     token?: string;
     name?: string;
     create?: boolean;
+    workspaceId?: string;
   }) =>
     request<CreateVaultResult>('/vaults', {
       method: 'POST',
