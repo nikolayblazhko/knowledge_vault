@@ -5468,3 +5468,57 @@ body.resizing * {
   border-color: var(--accent-line);
   color: var(--accent);
 }
+
+.activity-page-row {
+  flex-wrap: wrap;
+}
+
+.activity-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: 100%;
+  padding: 0 0 2px 35px;
+}
+
+.activity-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--bg-input);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 9px;
+}
+
+.activity-file span {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.activity-file.deleted {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.activity-file:disabled {
+  cursor: default;
+}
+
+.activity-file:not(:disabled):hover {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.activity-more {
+  align-self: center;
+  color: var(--faint);
+  font-size: 9px;
+}

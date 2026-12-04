@@ -164,4 +164,5 @@ export type ActivityCommit = {
   email: string;
   date: string;
   subject: string;
+  files: { status: string; path: string }[];
 };

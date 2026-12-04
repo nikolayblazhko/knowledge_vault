@@ -5,11 +5,20 @@ import { formatDateTime, initials } from '../utils';
 type Props = {
   commits: ActivityCommit[];
   loading: boolean;
+  onOpen: (path: string) => void;
   onRefresh: () => void;
   onOpenHistory: () => void;
 };
 
-export function ActivityPage({ commits, loading, onRefresh, onOpenHistory }: Props) {
+const STATUS_LABELS: Record<string, string> = {
+  A: 'добавлен',
+  M: 'изменён',
+  D: 'удалён',
+  R: 'переименован',
+  C: 'скопирован',
+};
+
+export function ActivityPage({ commits, loading, onOpen, onRefresh, onOpenHistory }: Props) {
   return (
     <div className="knowledge-page">
       <div className="knowledge-head">
@@ -48,6 +57,23 @@ export function ActivityPage({ commits, loading, onRefresh, onOpenHistory }: Pro
                 </small>
               </span>
               <span className="activity-sha mono">{commit.short}</span>
+              {commit.files.length > 0 && (
+                <div className="activity-files">
+                  {commit.files.slice(0, 6).map((file) => (
+                    <button
+                      key={`${file.status}:${file.path}`}
+                      className={file.status === 'D' ? 'activity-file deleted' : 'activity-file'}
+                      onClick={() => onOpen(file.path)}
+                      disabled={file.status === 'D' || !/\.md$/i.test(file.path)}
+                      title={`${STATUS_LABELS[file.status] ?? file.status}: ${file.path}`}
+                    >
+                      <span>{file.status}</span>
+                      {file.path.split('/').pop()}
+                    </button>
+                  ))}
+                  {commit.files.length > 6 && <span className="activity-more">+{commit.files.length - 6}</span>}
+                </div>
+              )}
             </div>
           ))}
         </div>

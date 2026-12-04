@@ -21,6 +21,7 @@ import {
   currentBranch,
   diffCommit,
   logRepo,
+  logRepoWithFiles,
   lsRemote,
   normalizeRepoUrl,
   pullRepo,
@@ -614,7 +615,9 @@ function markdownFileLinks(body: string): { target: string; image: boolean }[] {
     const { vaultId } = request.params as { vaultId: string };
     await requireVaultAccess(user.id, vaultId, 'viewer');
     const limit = Math.min(Number((request.query as { limit?: string }).limit ?? 30), 100);
-    return { commits: await logRepo(vaultDir(vaultId), Number.isFinite(limit) ? limit : 30) };
+    return {
+      commits: await logRepoWithFiles(vaultDir(vaultId), Number.isFinite(limit) ? limit : 30),
+    };
   });
 
   app.get('/vaults/:vaultId/tree', async (request) => {
@@ -659,7 +662,9 @@ function markdownFileLinks(body: string): { target: string; image: boolean }[] {
     await requireVaultAccess(user.id, vaultId, 'viewer');
 
     const limit = Math.min(200, Math.max(1, Number((request.query as { limit?: string }).limit ?? 30)));
-    return { commits: await logRepo(vaultDir(vaultId), Number.isFinite(limit) ? limit : 30) };
+    return {
+      commits: await logRepoWithFiles(vaultDir(vaultId), Number.isFinite(limit) ? limit : 30),
+    };
   });
 
   app.get('/vaults/:vaultId/commits/:sha', async (request) => {

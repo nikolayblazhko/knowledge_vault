@@ -406,6 +406,53 @@ export async function logRepo(
     });
 }
 
+
+export type CommitFileChange = {
+  status: string;
+  path: string;
+};
+
+export type CommitWithFiles = CommitInfo & {
+  files: CommitFileChange[];
+};
+
+export async function logRepoWithFiles(dir: string, limit = 30): Promise<CommitWithFiles[]> {
+  const result = await runGit(
+    [
+      'log',
+      `-n${Math.max(1, Math.min(100, limit))}`,
+      '--name-status',
+      '--no-renames',
+      '--pretty=format:%x1e%H%x1f%h%x1f%an%x1f%ae%x1f%at%x1f%s',
+    ],
+    { cwd: dir, allowFailure: true },
+  );
+  if (result.failed || !result.stdout) return [];
+
+  return result.stdout
+    .split('\x1e')
+    .map((chunk) => chunk.trim())
+    .filter(Boolean)
+    .map((chunk) => {
+      const lines = chunk.split('\n');
+      const [sha, short, author, email, at, subject] = (lines[0] ?? '').split('\x1f');
+      const files: CommitFileChange[] = [];
+      for (const line of lines.slice(1)) {
+        const match = /^([A-Z?])\t(.+)$/.exec(line.trim());
+        if (match) files.push({ status: match[1], path: match[2] });
+      }
+      return {
+        sha: sha ?? '',
+        short: short ?? '',
+        author: author ?? '',
+        email: email ?? '',
+        date: new Date(Number(at ?? 0) * 1000).toISOString(),
+        subject: subject ?? '',
+        files,
+      };
+    });
+}
+
 export type RepoStatus = {
   branch: string;
   ahead: number;

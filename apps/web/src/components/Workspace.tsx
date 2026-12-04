@@ -2329,6 +2329,7 @@ export function Workspace({
             <ActivityPage
               commits={activity}
               loading={activityLoading}
+              onOpen={openNote}
               onRefresh={() => {
                 if (currentId) void loadActivity(currentId);
               }}
