@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { InstructionSummary } from '../types';
-import { RefreshIcon, RouteIcon } from '../icons';
+import { PencilIcon, RefreshIcon, RouteIcon } from '../icons';
 
 type Props = {
   instructions: InstructionSummary[];

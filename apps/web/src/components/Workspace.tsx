@@ -686,6 +686,24 @@ export function Workspace({
     [instructions, activePath],
   );
 
+  const instructionNav = useMemo(() => {
+    if (!activePath) return null;
+    for (const instruction of instructions) {
+      const index = instruction.steps.findIndex((step) => step.path === activePath);
+      if (index < 0) continue;
+      const previous = instruction.steps[index - 1];
+      const next = instruction.steps[index + 1];
+      return {
+        title: instruction.title,
+        previous: previous
+          ? { path: previous.path, title: previous.label || previous.title }
+          : null,
+        next: next ? { path: next.path, title: next.label || next.title } : null,
+      };
+    }
+    return null;
+  }, [instructions, activePath]);
+
   const noteInstructions = useMemo(() => {
     if (!activePath) return [];
     return instructions
@@ -2354,6 +2372,7 @@ export function Workspace({
                 }}
                 onMakeInstruction={makeCurrentInstruction}
                 onEditInstruction={editActiveInstruction}
+                instructionNav={instructionNav}
               />
             </div>
 

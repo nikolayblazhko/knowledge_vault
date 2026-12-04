@@ -20,6 +20,7 @@ import {
   MoreIcon,
   PanelIcon,
   PaperclipIcon,
+  PencilIcon,
   RouteIcon,
   StarIcon,
   XIcon,
@@ -82,6 +83,11 @@ type Props = {
   onToggleFavorite?: () => void;
   onMakeInstruction?: () => void;
   onEditInstruction?: () => void;
+  instructionNav?: {
+    title: string;
+    previous: { path: string; title: string } | null;
+    next: { path: string; title: string } | null;
+  } | null;
 };
 
 export function NoteView({
@@ -129,6 +135,7 @@ export function NoteView({
   onToggleFavorite,
   onMakeInstruction,
   onEditInstruction,
+  instructionNav,
 }: Props) {
   // Render Markdown only when it is actually visible. In Live/Source the
   // editor is the only view, so re-parsing the whole note on every keystroke
@@ -408,7 +415,7 @@ export function NoteView({
               title="Редактировать инструкцию"
               aria-label="Редактировать инструкцию"
             >
-              <RouteIcon />
+              <PencilIcon />
             </button>
           ) : (
             onMakeInstruction && (
@@ -611,6 +618,25 @@ export function NoteView({
         >
           {dragActive && <div className="attach-overlay">Отпустите файл, чтобы прикрепить</div>}
           {uploading && <div className="attach-overlay">Загружаю вложение…</div>}
+          {instructionNav && (
+            <div className="instruction-context">
+              <span className="instruction-context-label">Инструкция</span>
+              <strong>{instructionNav.title}</strong>
+              <div className="instruction-context-nav">
+                {instructionNav.previous && (
+                  <button onClick={() => onOpenNote(instructionNav.previous!.path)}>
+                    ← {instructionNav.previous.title}
+                  </button>
+                )}
+                {instructionNav.next && (
+                  <button onClick={() => onOpenNote(instructionNav.next!.path)}>
+                    {instructionNav.next.title} →
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="note-meta">
             {isInstruction && <span className="note-type-badge">Инструкция</span>}
             <span>Обновлено {formatDateTime(note.updatedAt)}</span>
