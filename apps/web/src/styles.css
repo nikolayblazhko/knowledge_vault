@@ -4821,9 +4821,9 @@ body.resizing * {
 
 .health-summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 9px;
-  max-width: 760px;
+  max-width: 900px;
   margin-bottom: 24px;
 }
 
@@ -5068,7 +5068,7 @@ body.resizing * {
 }
 
 @media (max-width: 900px) {
-  .health-summary { grid-template-columns: repeat(3, 1fr); }
+  .health-summary { grid-template-columns: repeat(2, 1fr); }
   .health-grid { grid-template-columns: 1fr; }
 }
 
@@ -5461,4 +5461,10 @@ body.resizing * {
   .side-nav {
     display: none;
   }
+}
+
+
+.health-sources .health-create {
+  border-color: var(--accent-line);
+  color: var(--accent);
 }

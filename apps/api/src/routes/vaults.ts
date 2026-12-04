@@ -27,7 +27,7 @@ import {
   statusRepo,
 } from '../git.js';
 import { indexVault, titlesForVault } from '../indexer.js';
-import { mimeFor, readTree, resolveInside } from '../files.js';
+import { mimeFor, readTree, resolveInside, walkFiles } from '../files.js';
 import { tokenUsername, vaultDir } from '../storage.js';
 import { withVaultLock } from '../locks.js';
 import { enqueuePush } from '../jobs.js';
@@ -466,6 +466,25 @@ function resolveHealthTarget(
   return null;
 }
 
+function markdownFileLinks(body: string): { target: string; image: boolean }[] {
+  const links: { target: string; image: boolean }[] = [];
+  let inCode = false;
+  for (const line of body.split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      inCode = !inCode;
+      continue;
+    }
+    if (inCode) continue;
+    const matcher = /(!?)\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+    let match: RegExpExecArray | null;
+    while ((match = matcher.exec(line)) !== null) {
+      const target = match[2]?.split('#')[0]?.split('?')[0]?.trim();
+      if (target) links.push({ target, image: match[1] === '!' });
+    }
+  }
+  return links;
+}
+
   app.get('/vaults/:vaultId/pages', async (request) => {
     const user = await requireUser(request);
     const { vaultId } = request.params as { vaultId: string };
@@ -493,8 +512,8 @@ function resolveHealthTarget(
     await requireVaultAccess(user.id, vaultId, 'viewer');
 
     const [notesResult, linksResult] = await Promise.all([
-      query<{ path: string; title: string }>(
-        'select path, title from notes where vault_id = $1 order by path asc',
+      query<{ path: string; title: string; body: string }>(
+        'select path, title, body from notes where vault_id = $1 order by path asc',
         [vaultId],
       ),
       query<{ srcPath: string; targetPath: string }>(
@@ -534,6 +553,36 @@ function resolveHealthTarget(
       incoming.set(resolved, sources);
     }
 
+    const diskFiles = new Set(await walkFiles(vaultDir(vaultId)));
+    const notePaths = new Set(notesResult.rows.map((note) => note.path));
+    const missingFiles = new Map<string, { target: string; kind: 'attachment' | 'note'; sources: Set<string> }>();
+    for (const note of notesResult.rows) {
+      for (const link of markdownFileLinks(note.body)) {
+        if (/^(?:[a-z][a-z0-9+.-]*:|#|\/)/i.test(link.target)) continue;
+        let decoded = link.target;
+        try {
+          decoded = decodeURIComponent(link.target);
+        } catch {
+          // Keep the raw target when it is not valid percent-encoding.
+        }
+        const resolved = path.posix.normalize(
+          path.posix.join(path.posix.dirname(note.path), decoded),
+        ).replace(/^\.\//, '');
+        const exists = /\.md$/i.test(resolved)
+          ? notePaths.has(resolved)
+          : diskFiles.has(resolved);
+        if (exists) continue;
+        const kind: 'attachment' | 'note' = /\.md$/i.test(resolved) ? 'note' : 'attachment';
+        const entry = missingFiles.get(resolved) ?? {
+          target: resolved,
+          kind,
+          sources: new Set<string>(),
+        };
+        entry.sources.add(note.path);
+        missingFiles.set(resolved, entry);
+      }
+    }
+
     const orphans = notesResult.rows
       .filter((note) => (incoming.get(note.path)?.size ?? 0) === 0)
       .map((note) => ({ path: note.path, title: note.title }));
@@ -545,9 +594,15 @@ function resolveHealthTarget(
     return {
       notes: notesResult.rows.length,
       brokenLinks,
+      missingFiles: [...missingFiles.values()].map((item) => ({
+        target: item.target,
+        kind: item.kind,
+        sources: [...item.sources].sort(),
+      })),
       orphans,
       counts: {
         broken: brokenLinks.length,
+        missingFiles: missingFiles.size,
         orphans: orphans.length,
         notes: notesResult.rows.length,
       },

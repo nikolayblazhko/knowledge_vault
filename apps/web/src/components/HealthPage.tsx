@@ -5,12 +5,14 @@ type Props = {
   health: HealthReport | null;
   loading: boolean;
   onOpen: (path: string) => void;
+  onCreate: (target: string) => void;
   onRefresh: () => void;
 };
 
-export function HealthPage({ health, loading, onOpen, onRefresh }: Props) {
+export function HealthPage({ health, loading, onOpen, onCreate, onRefresh }: Props) {
   const counts = health?.counts;
-  const totalIssues = (counts?.broken ?? 0) + (counts?.orphans ?? 0);
+  const totalIssues =
+    (counts?.broken ?? 0) + (counts?.missingFiles ?? 0) + (counts?.orphans ?? 0);
 
   return (
     <div className="knowledge-page">
@@ -49,6 +51,10 @@ export function HealthPage({ health, loading, onOpen, onRefresh }: Props) {
               <strong>{counts?.broken ?? 0}</strong>
               <span>битых ссылок</span>
             </div>
+            <div className={`health-summary-card${(counts?.missingFiles ?? 0) > 0 ? ' warn' : ' good'}`}>
+              <strong>{counts?.missingFiles ?? 0}</strong>
+              <span>битых файлов</span>
+            </div>
             <div className={`health-summary-card${(counts?.orphans ?? 0) > 0 ? ' warn' : ' good'}`}>
               <strong>{counts?.orphans ?? 0}</strong>
               <span>страниц-сирот</span>
@@ -83,12 +89,43 @@ export function HealthPage({ health, loading, onOpen, onRefresh }: Props) {
                           </span>
                         </div>
                         <div className="health-sources">
-                          {item.sources.slice(0, 3).map((source) => (
+                          {item.sources.slice(0, 2).map((source) => (
                             <button key={source} onClick={() => onOpen(source)} title={source}>
                               {source.split('/').pop()?.replace(/\.md$/i, '')}
                             </button>
                           ))}
-                          {item.sources.length > 3 && <span>+{item.sources.length - 3}</span>}
+                          {item.sources.length > 2 && <span>+{item.sources.length - 2}</span>}
+                          <button className="health-create" onClick={() => onCreate(item.target)}>
+                            Создать
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section>
+                <div className="knowledge-section-head">
+                  <h2>Битые файлы и вложения</h2>
+                  <span>{counts?.missingFiles ?? 0}</span>
+                </div>
+                {health.missingFiles.length === 0 ? (
+                  <div className="knowledge-empty">Битых файлов нет.</div>
+                ) : (
+                  <div className="health-list">
+                    {health.missingFiles.map((item) => (
+                      <div className="health-row" key={item.target}>
+                        <div className="health-row-main">
+                          <strong className="health-target">{item.target}</strong>
+                          <span>{item.kind === 'note' ? 'относительная ссылка на заметку' : 'вложение'}</span>
+                        </div>
+                        <div className="health-sources">
+                          {item.sources.slice(0, 2).map((source) => (
+                            <button key={source} onClick={() => onOpen(source)} title={source}>
+                              {source.split('/').pop()?.replace(/\.md$/i, '')}
+                            </button>
+                          ))}
                         </div>
                       </div>
                     ))}

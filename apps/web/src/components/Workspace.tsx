@@ -2318,6 +2318,7 @@ export function Workspace({
               health={health}
               loading={healthLoading}
               onOpen={openNote}
+              onCreate={createFromWiki}
               onRefresh={() => {
                 if (currentId) void loadHealth(currentId);
               }}
