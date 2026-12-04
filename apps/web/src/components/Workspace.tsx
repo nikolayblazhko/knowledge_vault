@@ -2651,6 +2651,8 @@ export function Workspace({
                 onClose={() => setPanelOpen(false)}
                 onResizeStart={startResize('panel')}
                 onResizeReset={() => setPanelWidth(300)}
+                accessLabel={accessLabel}
+                onOpenAccess={() => setVaultSettingsOpen(true)}
               />
             )}
           </div>

@@ -21,6 +21,8 @@ type Props = {
   onClose: () => void;
   onResizeStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onResizeReset: () => void;
+  accessLabel?: string;
+  onOpenAccess?: () => void;
 };
 
 type Heading = { level: number; text: string; index: number };
@@ -88,6 +90,8 @@ export function ContextPanel({
   onClose,
   onResizeStart,
   onResizeReset,
+  accessLabel,
+  onOpenAccess,
 }: Props) {
   const [tab, setTab] = useState<'links' | 'outline'>('outline');
   const [activeHeading, setActiveHeading] = useState(0);
@@ -324,6 +328,22 @@ export function ContextPanel({
           </>
         )}
       </div>
+
+      {accessLabel && (
+        <div className="context-access">
+          <span className="context-access-label">Доступ</span>
+          <button
+            className="context-access-row"
+            onClick={onOpenAccess}
+            disabled={!onOpenAccess}
+            title="Кто видит этот репозиторий"
+          >
+            <span aria-hidden="true">♙</span>
+            <span>{accessLabel}</span>
+            <small>политика</small>
+          </button>
+        </div>
+      )}
     </aside>
   );
 }
