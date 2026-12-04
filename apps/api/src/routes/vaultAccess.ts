@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { one, query, withTransaction } from '../db.js';
 import { HttpError, parseInput } from '../http.js';
-import { logAudit, requireUser, requireVaultAccess } from '../auth.js';
+import { logAudit, requireUser, requireVaultAccess, requireWorkspaceRole } from '../auth.js';
 
 const accessSchema = z.object({
   accessMode: z.enum(['workspace', 'restricted']),
@@ -19,6 +19,30 @@ const accessSchema = z.object({
 });
 
 export default async function vaultAccessRoutes(app: FastifyInstance): Promise<void> {
+  app.get('/workspaces/:workspaceId/vault-access', async (request) => {
+    const user = await requireUser(request);
+    const { workspaceId } = request.params as { workspaceId: string };
+    await requireWorkspaceRole(user.id, workspaceId, 'admin');
+    const result = await query<{
+      id: string;
+      name: string;
+      accessMode: 'workspace' | 'restricted';
+      departmentId: string | null;
+      departmentName: string | null;
+      explicitMembers: number;
+    }>(
+      `select v.id, v.name, v.access_mode as "accessMode",
+              v.department_id as "departmentId", d.name as "departmentName",
+              (select count(*)::int from vault_members vm where vm.vault_id = v.id) as "explicitMembers"
+         from vaults v
+         left join departments d on d.id = v.department_id
+        where v.workspace_id = $1
+        order by v.name`,
+      [workspaceId],
+    );
+    return { vaults: result.rows };
+  });
+
   app.get('/vaults/:vaultId/access', async (request) => {
     const user = await requireUser(request);
     const { vaultId } = request.params as { vaultId: string };

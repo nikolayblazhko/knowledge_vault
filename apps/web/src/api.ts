@@ -12,6 +12,7 @@ import type {
   Department,
   DepartmentMember,
   VaultAccessInfo,
+  VaultAccessSummary,
   HealthReport,
   PageSummary,
   InstructionSummary,
@@ -142,6 +143,9 @@ export const api = {
     request<{ workspaces: Workspace[] }>(`/workspaces/${workspaceId}`, {
       method: 'DELETE',
     }),
+
+  workspaceVaultAccess: (workspaceId: string) =>
+    request<{ vaults: VaultAccessSummary[] }>(`/workspaces/${workspaceId}/vault-access`),
 
   vaultAccess: (vaultId: string) =>
     request<VaultAccessInfo>(`/vaults/${vaultId}/access`),

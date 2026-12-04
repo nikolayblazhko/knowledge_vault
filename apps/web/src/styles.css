@@ -7557,3 +7557,175 @@ body.resizing * {
 .org-list-main small {
   font-size: 9.5px;
 }
+
+/* ---------- organization administration page ---------- */
+.organization-admin-overlay {
+  position: fixed;
+  top: 53px;
+  left: calc(45px + var(--sidebar-width, 264px));
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  overflow: auto;
+  background: var(--bg-root);
+}
+
+.organization-admin-page {
+  width: min(1060px, 100%);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 22px 30px 42px;
+  background: var(--bg-root);
+}
+
+.organization-admin-page .modal-head {
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 13px;
+}
+
+.organization-admin-page .modal-head h2 {
+  font-size: 23px;
+}
+
+.organization-admin-page .modal {
+  max-width: none;
+}
+
+.access-policies {
+  padding-bottom: 14px;
+}
+
+.access-policy-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 13px;
+}
+
+.access-policy-stats > div {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-input);
+}
+
+.access-policy-stats strong {
+  display: block;
+  font-size: 20px;
+  letter-spacing: -.04em;
+  font-weight: 650;
+}
+
+.access-policy-stats span {
+  color: var(--muted);
+  font-size: 9.5px;
+}
+
+.access-policy-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 9px;
+}
+
+.access-policy-head h3 {
+  margin: 0 0 3px;
+  font-size: 14px;
+}
+
+.access-policy-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 9.5px;
+}
+
+.access-policy-table {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--panel);
+}
+
+.access-policy-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 1.4fr) minmax(150px, 1.25fr) 110px 86px;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.access-policy-row:last-child {
+  border-bottom: 0;
+}
+
+.access-policy-row.head {
+  min-height: 29px;
+  background: var(--bg-soft);
+  color: var(--faint);
+  font-size: 8px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.access-policy-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 550;
+}
+
+.policy-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.policy-pill.restricted {
+  border-color: rgba(196, 181, 253, .25);
+  background: rgba(196, 181, 253, .06);
+  color: var(--violet);
+}
+
+.access-policy-count {
+  color: var(--muted);
+  font-size: 9.5px;
+}
+
+@media (max-width: 900px) {
+  .organization-admin-overlay {
+    left: 0;
+  }
+
+  .organization-admin-page {
+    padding: 18px 15px 34px;
+  }
+
+  .access-policy-row {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+
+  .access-policy-row.head {
+    display: none;
+  }
+
+  .access-policy-stats {
+    grid-template-columns: 1fr;
+  }
+}

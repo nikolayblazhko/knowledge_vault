@@ -308,3 +308,13 @@ export type CopyFolderResult = {
   commit: { sha: string; short: string; empty: boolean };
   syncState: string;
 };
+
+
+export type VaultAccessSummary = {
+  id: string;
+  name: string;
+  accessMode: 'workspace' | 'restricted';
+  departmentId: string | null;
+  departmentName: string | null;
+  explicitMembers: number;
+};

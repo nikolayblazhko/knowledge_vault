@@ -3,12 +3,15 @@ import { api, describeError } from '../api';
 import type { Workspace, WorkspaceInvitation, WorkspaceMember } from '../types';
 import { IconSpinner, XIcon } from '../icons';
 import { DepartmentsPanel } from './DepartmentsPanel';
+import { AccessPoliciesPanel } from './AccessPoliciesPanel';
 
 type Props = {
   workspace: Workspace;
   currentUserId: string;
   onClose: () => void;
   onDeleted: (workspaces: Workspace[]) => void;
+  variant?: 'modal' | 'page';
+  onConnectVault?: () => void;
 };
 
 const ROLE_LABELS: Record<string, string> = {
@@ -18,7 +21,14 @@ const ROLE_LABELS: Record<string, string> = {
   viewer: 'Читатель',
 };
 
-export function WorkspaceMembersDialog({ workspace, currentUserId, onClose, onDeleted }: Props) {
+export function WorkspaceMembersDialog({
+  workspace,
+  currentUserId,
+  onClose,
+  onDeleted,
+  variant = 'modal',
+  onConnectVault,
+}: Props) {
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +37,7 @@ export function WorkspaceMembersDialog({ workspace, currentUserId, onClose, onDe
   const [inviteBusy, setInviteBusy] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const [tab, setTab] = useState<'members' | 'departments'>('members');
+  const [tab, setTab] = useState<'members' | 'departments' | 'access'>('members');
 
   const canManage = workspace.role === 'owner' || workspace.role === 'admin';
   const inviteLink = invitation
@@ -146,6 +156,14 @@ export function WorkspaceMembersDialog({ workspace, currentUserId, onClose, onDe
           >
             Отделы
           </button>
+          <button
+            role="tab"
+            aria-selected={tab === 'access'}
+            className={tab === 'access' ? 'active' : ''}
+            onClick={() => setTab('access')}
+          >
+            Доступ
+          </button>
         </div>
 
         {tab === 'members' && (
@@ -224,6 +242,16 @@ export function WorkspaceMembersDialog({ workspace, currentUserId, onClose, onDe
 
         {tab === 'departments' && (
           <DepartmentsPanel workspaceId={workspace.id} members={members} canManage={canManage} />
+        )}
+
+        {tab === 'access' && (
+          <AccessPoliciesPanel
+            workspaceId={workspace.id}
+            onConnectVault={() => {
+              onClose();
+              onConnectVault?.();
+            }}
+          />
         )}
 
         {tab === 'members' && canManage && (

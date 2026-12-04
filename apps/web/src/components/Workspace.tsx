@@ -2001,6 +2001,8 @@ export function Workspace({
             currentUserId={session.user.id}
             onClose={() => setMembersWorkspace(null)}
             onDeleted={handleWorkspaceDeleted}
+            variant="page"
+            onConnectVault={() => setConnectOpen(true)}
           />
         )}
         {systemAdminOpen && (
@@ -2839,6 +2841,8 @@ export function Workspace({
           currentUserId={session.user.id}
           onClose={() => setMembersWorkspace(null)}
           onDeleted={handleWorkspaceDeleted}
+          variant="page"
+          onConnectVault={() => setConnectOpen(true)}
         />
       )}
       {systemAdminOpen && (
