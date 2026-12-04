@@ -45,6 +45,14 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
   }, [vaultId]);
 
   useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [onClose]);
+
+  useEffect(() => {
     void load();
   }, [load]);
 

@@ -74,6 +74,7 @@ type Props = {
   splitActive?: boolean;
   panelOpen?: boolean;
   onTogglePanel?: () => void;
+  onCopyToOrganization?: () => void;
   saveError?: string | null;
   onRetrySave?: () => void;
   onClose?: () => void;
@@ -126,6 +127,7 @@ export function NoteView({
   splitActive,
   panelOpen,
   onTogglePanel,
+  onCopyToOrganization,
   saveError,
   onRetrySave,
   onClose,
@@ -506,6 +508,16 @@ export function NoteView({
             </button>
             {moreOpen && (
               <div className="note-more-menu">
+                {onCopyToOrganization && (
+                  <button
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onCopyToOrganization();
+                    }}
+                  >
+                    <BookIcon /> Скопировать в организацию
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     setMoreOpen(false);

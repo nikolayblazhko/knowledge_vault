@@ -291,3 +291,11 @@ export type VaultAccessInfo = {
   members: VaultMember[];
   canManageWorkspace: boolean;
 };
+
+
+export type CopyNoteResult = {
+  note: Note;
+  commit: { sha: string; short: string; empty: boolean };
+  copiedAttachments: number;
+  sourcePath: string;
+};

@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import { z } from 'zod';
-import { query } from '../db.js';
+import { one, query } from '../db.js';
 import { HttpError, parseInput } from '../http.js';
 import { logAudit, requireUser, requireVaultAccess, type SessionUser, type VaultAccess } from '../auth.js';
 import { publishCommit } from '../publish.js';
@@ -28,6 +29,12 @@ const createSchema = z.object({
 const restoreSchema = z.object({
   path: z.string().trim().min(1).max(1000),
   sha: z.string().trim().regex(/^[0-9a-f]{7,40}$/i, 'Некорректный хеш коммита'),
+});
+
+const copySchema = z.object({
+  path: z.string().trim().min(1).max(1000),
+  targetVaultId: z.string().uuid(),
+  targetPath: z.string().trim().min(1).max(1000).optional(),
 });
 
 type NoteRow = {
@@ -103,6 +110,41 @@ function slugToPath(title: string): string {
     .trim()
     .slice(0, 120);
   return `${base || 'Заметка'}.md`;
+}
+
+function attachmentPaths(content: string): string[] {
+  const paths = new Set<string>();
+  const pattern = /!?\[[^\]]*\]\(\s*([^)\s]+)(?:\s+["'][^"']*["'])?\s*\)/g;
+  for (const match of content.matchAll(pattern)) {
+    let target = match[1].trim().replace(/^<|>$/g, '');
+    if (!target || target.startsWith('#') || target.startsWith('/')) continue;
+    if (/^(https?:|mailto:|data:)/i.test(target)) continue;
+    target = target.split('#')[0].split('?')[0];
+    if (!target || target.startsWith('..') || /\.md$/i.test(target)) continue;
+    try {
+      paths.add(decodeURIComponent(target));
+    } catch {
+      paths.add(target);
+    }
+  }
+  return [...paths];
+}
+
+async function uniqueCopyPath(dir: string, desired: string): Promise<string> {
+  let candidate = desired;
+  let counter = 2;
+  while (true) {
+    const exists = await fs
+      .stat(resolveInside(dir, candidate))
+      .then(() => true)
+      .catch(() => false);
+    if (!exists) return candidate;
+    candidate = `${desired.replace(/\.md$/i, '')} ${counter}.md`;
+    counter += 1;
+    if (counter > 100) {
+      throw new HttpError(409, 'Не удалось подобрать имя файла', 'path_exists');
+    }
+  }
 }
 
 export default async function noteRoutes(app: FastifyInstance): Promise<void> {
@@ -190,6 +232,82 @@ export default async function noteRoutes(app: FastifyInstance): Promise<void> {
       await writeNote(dir, notePath, body.body ?? `# ${body.title}\n\n`);
       const result = await commitAfterWrite(request, vaultId, access, user, notePath);
       return reply.status(201).send(result);
+    });
+  });
+
+  app.post('/vaults/:vaultId/note/copy', async (request, reply) => {
+    const user = await requireUser(request);
+    const { vaultId: sourceVaultId } = request.params as { vaultId: string };
+    const body = parseInput(copySchema, request.body);
+
+    if (!/\.md$/i.test(body.path)) {
+      throw new HttpError(400, 'Копировать можно только markdown-файлы', 'not_markdown');
+    }
+    if (sourceVaultId === body.targetVaultId) {
+      throw new HttpError(400, 'Исходный и целевой vault совпадают', 'same_vault');
+    }
+
+    const sourceAccess = await requireVaultAccess(user.id, sourceVaultId, 'viewer');
+    const targetAccess = await requireVaultAccess(user.id, body.targetVaultId, 'editor');
+    const target = await one<{ workspaceKind: string }>(
+      `select w.kind as "workspaceKind"
+         from vaults v join workspaces w on w.id = v.workspace_id
+        where v.id = $1`,
+      [body.targetVaultId],
+    );
+    if (target?.workspaceKind !== 'organization') {
+      throw new HttpError(400, 'Копировать можно только в организацию', 'target_not_organization');
+    }
+
+    const sourceDir = vaultDir(sourceVaultId);
+    const targetDir = vaultDir(body.targetVaultId);
+    const sourceNote = await noteByPath(sourceVaultId, body.path);
+    if (!sourceNote) throw new HttpError(404, 'Заметка не найдена', 'not_found');
+    const content = await readFileInside(sourceDir, sourceNote.path);
+
+    return withVaultLock(body.targetVaultId, async () => {
+      const desired = body.targetPath?.trim() || body.path;
+      const targetPath = await uniqueCopyPath(
+        targetDir,
+        /\.md$/i.test(desired) ? desired : `${desired}.md`,
+      );
+
+      let copiedAttachments = 0;
+      for (const relativePath of attachmentPaths(content)) {
+        const sourceFile = resolveInside(sourceDir, relativePath);
+        const isFile = await fs
+          .stat(sourceFile)
+          .then((stat) => stat.isFile())
+          .catch(() => false);
+        if (!isFile) continue;
+        const targetFile = resolveInside(targetDir, relativePath);
+        const targetExists = await fs
+          .stat(targetFile)
+          .then(() => true)
+          .catch(() => false);
+        if (!targetExists) {
+          await fs.mkdir(path.dirname(targetFile), { recursive: true });
+          await fs.copyFile(sourceFile, targetFile);
+          copiedAttachments += 1;
+        }
+      }
+
+      await writeNote(targetDir, targetPath, content);
+      const result = await commitAfterWrite(request, body.targetVaultId, targetAccess, user, targetPath, {
+        message: `copy: ${sourceNote.path} → ${targetPath}`,
+        auditAction: 'note.copy',
+        auditMeta: {
+          sourceVaultId,
+          sourcePath: sourceNote.path,
+          sourceWorkspaceId: sourceAccess.workspaceId,
+          attachments: copiedAttachments,
+        },
+      });
+      return reply.status(201).send({
+        ...result,
+        copiedAttachments,
+        sourcePath: sourceNote.path,
+      });
     });
   });
 

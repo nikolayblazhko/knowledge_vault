@@ -81,6 +81,7 @@ import { HistoryPanel } from './HistoryPanel';
 import { NoteView, type ViewMode } from './NoteView';
 import { WorkspaceEmpty } from './WorkspaceEmpty';
 import { OrganizationsDialog } from './OrganizationsDialog';
+import { CopyNoteDialog } from './CopyNoteDialog';
 import { SystemAdminDialog } from './SystemAdminDialog';
 import { SearchBox } from './SearchBox';
 import { SettingsDialog } from './SettingsDialog';
@@ -195,6 +196,11 @@ export function Workspace({
   const [membersWorkspace, setMembersWorkspace] = useState<Workspace | null>(null);
   const [organizationsOpen, setOrganizationsOpen] = useState(false);
   const [systemAdminOpen, setSystemAdminOpen] = useState(false);
+  const [copySource, setCopySource] = useState<{
+    vaultId: string;
+    path: string;
+    title: string;
+  } | null>(null);
 
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [treeLoading, setTreeLoading] = useState(false);
@@ -1936,6 +1942,9 @@ export function Workspace({
 
   const currentWorkspace =
     workspaces.find((workspace) => workspace.id === workspaceId) ?? workspaces[0] ?? null;
+  const organizationWorkspaces = workspaces.filter(
+    (workspace) => workspace.kind === 'organization',
+  );
 
   if (!vaults.length) {
     return (
@@ -2558,6 +2567,20 @@ export function Workspace({
                 onDiscardDraft={discardRecoveredDraft}
                 onRevert={() => setRevertOpen(true)}
                 onRevealPath={revealInTree}
+                onCopyToOrganization={
+                  currentWorkspace?.kind === 'personal' &&
+                  organizationWorkspaces.length > 0 &&
+                  note
+                    ? async () => {
+                        if (dirty && !(await save())) return;
+                        setCopySource({
+                          vaultId: activeVault.id,
+                          path: note.path,
+                          title: note.title || note.path,
+                        });
+                      }
+                    : undefined
+                }
                 jumpLine={jumpLine}
                 onJumpHandled={() => setJumpLine(null)}
                 onSplit={toggleSplit}
@@ -2857,6 +2880,23 @@ export function Workspace({
           onCreateOrganization={() => {
             setSystemAdminOpen(false);
             setCreateWorkspaceOpen(true);
+          }}
+        />
+      )}
+      {copySource && (
+        <CopyNoteDialog
+          sourceVaultId={copySource.vaultId}
+          sourcePath={copySource.path}
+          sourceTitle={copySource.title}
+          organizations={organizationWorkspaces}
+          onClose={() => setCopySource(null)}
+          onCopied={(result) => {
+            setCopySource(null);
+            setToast(
+              result.copiedAttachments > 0
+                ? `Заметка скопирована · ${result.copiedAttachments} вложений`
+                : 'Заметка скопирована в организацию',
+            );
           }}
         />
       )}
