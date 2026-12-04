@@ -33,6 +33,6 @@ export const env = {
   maxRepoSizeMb: Number(process.env.MAX_REPO_SIZE_MB ?? 4096),
   vaultLockTimeoutMs: Number(process.env.VAULT_LOCK_TIMEOUT_MS ?? 15_000),
   gitPushTimeoutMs: Number(process.env.GIT_PUSH_TIMEOUT_MS ?? 60_000),
-  version: process.env.APP_VERSION ?? '0.6.1-beta.1',
+  version: process.env.APP_VERSION ?? '0.6.2-beta.1',
   gitSha: process.env.GIT_SHA ?? 'dev',
 };

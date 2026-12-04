@@ -137,7 +137,7 @@
           APP_PORT={{ app_port }}
           HTTPS_PORT={{ https_port }}
           VAULT_SITE_ADDRESS={{ vault_site_address }}
-          APP_VERSION=0.6.1-beta.1
+          APP_VERSION=0.6.2-beta.1
           GIT_SHA=dev
       when: not env_file.stat.exists
 
