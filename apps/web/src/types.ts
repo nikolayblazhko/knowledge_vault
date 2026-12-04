@@ -156,8 +156,15 @@ export type HealthReport = {
   notes: number;
   brokenLinks: { target: string; sources: string[] }[];
   missingFiles: { target: string; kind: 'attachment' | 'note'; sources: string[] }[];
+  instructionIssues: { path: string; title: string; issues: string[] }[];
   orphans: { path: string; title: string }[];
-  counts: { broken: number; missingFiles: number; orphans: number; notes: number };
+  counts: {
+    broken: number;
+    missingFiles: number;
+    instructionIssues: number;
+    orphans: number;
+    notes: number;
+  };
 };
 
 export type ActivityCommit = {

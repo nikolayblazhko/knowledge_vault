@@ -66,7 +66,11 @@ import { FavoritesPage } from './FavoritesPage';
 import { InstructionsPage } from './InstructionsPage';
 import { InstructionBuilderDialog } from './InstructionBuilderDialog';
 import { readFavorites, writeFavorites } from '../favorites';
-import { convertToInstruction, instructionSkeleton } from '../routeTemplate';
+import {
+  convertToInstruction,
+  instructionSkeleton,
+  updateInstructionContent,
+} from '../routeTemplate';
 import {
   readInstructionProgress,
   writeInstructionProgress,
@@ -254,6 +258,11 @@ export function Workspace({
   const [activityLoading, setActivityLoading] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [instructionBuilderOpen, setInstructionBuilderOpen] = useState(false);
+  const [instructionEditor, setInstructionEditor] = useState<{
+    summary: InstructionSummary;
+    content: string;
+    blobSha: string;
+  } | null>(null);
   const [instructions, setInstructions] = useState<InstructionSummary[]>([]);
   const [instructionsLoading, setInstructionsLoading] = useState(false);
   const [instructionProgress, setInstructionProgress] = useState<InstructionProgress>({});
@@ -688,6 +697,22 @@ export function Workspace({
     () => pages.filter((page) => favorites.includes(page.path)),
     [pages, favorites],
   );
+
+  const instructionInitialSteps = useMemo<PageSummary[]>(() => {
+    if (!instructionEditor) return [];
+    return instructionEditor.summary.steps.map((step) => {
+      const page = pages.find((item) => item.path === step.path);
+      return (
+        page ?? {
+          path: step.path,
+          title: step.title,
+          updatedAt: '',
+          words: 0,
+          type: null,
+        }
+      );
+    });
+  }, [instructionEditor, pages]);
 
   const noteInstructions = useMemo(() => {
     if (!activePath) return [];
@@ -1216,9 +1241,48 @@ export function Workspace({
     setToast('Каркас инструкции добавлен — замените ссылки на нужные страницы');
   }, [note, draft, changeDraft]);
 
+  const openInstructionEditor = useCallback(
+    async (instruction: InstructionSummary) => {
+      if (!currentId) return;
+      if (dirty && activePath === instruction.path) {
+        setToast('Сначала сохраните изменения в открытой странице');
+        return;
+      }
+      try {
+        const response = await api.note(currentId, instruction.path);
+        setInstructionEditor({
+          summary: instruction,
+          content: response.note.content,
+          blobSha: response.note.blobSha,
+        });
+        setInstructionBuilderOpen(true);
+      } catch (err) {
+        setError(describeError(err));
+      }
+    },
+    [currentId, dirty, activePath],
+  );
+
   const createInstruction = useCallback(
     async (title: string, description: string, steps: PageSummary[]) => {
       if (!currentId) throw new Error('Vault не выбран');
+      if (instructionEditor) {
+        const next = updateInstructionContent(instructionEditor.content, description, steps);
+        await api.saveNote(
+          currentId,
+          instructionEditor.summary.path,
+          next,
+          instructionEditor.blobSha,
+        );
+        await refreshTree(currentId);
+        if (activePath === instructionEditor.summary.path) {
+          await loadNote(currentId, instructionEditor.summary.path);
+        }
+        void loadPages(currentId);
+        void loadInstructions(currentId);
+        setToast('Инструкция обновлена');
+        return;
+      }
       const body = instructionSkeleton(title, description, steps);
       const result = await api.createNote(currentId, title, selectedDir || undefined, body);
       setVaults((previous) =>
@@ -1233,7 +1297,16 @@ export function Workspace({
       void loadInstructions(currentId);
       setToast('Инструкция создана — добавьте выполнение шагов по ходу работы');
     },
-    [currentId, selectedDir, refreshTree, loadNote, loadPages, loadInstructions],
+    [
+      currentId,
+      selectedDir,
+      refreshTree,
+      loadNote,
+      loadPages,
+      loadInstructions,
+      instructionEditor,
+      activePath,
+    ],
   );
 
   const sync = useCallback(async () => {
@@ -2425,7 +2498,11 @@ export function Workspace({
               progress={instructionProgress}
               loading={instructionsLoading}
               onOpenPage={openNote}
-              onCreate={() => setInstructionBuilderOpen(true)}
+              onEdit={(instruction) => void openInstructionEditor(instruction)}
+              onCreate={() => {
+                setInstructionEditor(null);
+                setInstructionBuilderOpen(true);
+              }}
               onToggleStep={toggleInstructionStep}
               onReset={resetInstructionProgress}
               onRefresh={() => {
@@ -2541,7 +2618,14 @@ export function Workspace({
         <InstructionBuilderDialog
           pages={pages}
           folders={collections.map((collection) => collection.path)}
-          onClose={() => setInstructionBuilderOpen(false)}
+          editing={Boolean(instructionEditor)}
+          initialTitle={instructionEditor?.summary.title}
+          initialDescription={instructionEditor?.summary.description ?? ''}
+          initialSteps={instructionInitialSteps}
+          onClose={() => {
+            setInstructionBuilderOpen(false);
+            setInstructionEditor(null);
+          }}
           onCreate={createInstruction}
         />
       )}

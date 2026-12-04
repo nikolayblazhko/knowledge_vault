@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { InstructionSummary } from '../types';
 import type { InstructionProgress } from '../instructionProgress';
-import { PagesIcon, RefreshIcon, RouteIcon } from '../icons';
+import { RefreshIcon, RouteIcon } from '../icons';
 
 type Props = {
   instructions: InstructionSummary[];
   progress: InstructionProgress;
   loading: boolean;
   onOpenPage: (path: string) => void;
+  onEdit: (instruction: InstructionSummary) => void;
   onCreate: () => void;
   onToggleStep: (instructionPath: string, stepPath: string, done: boolean) => void;
   onReset: (instructionPath: string) => void;
@@ -28,6 +29,7 @@ export function InstructionsPage({
   progress,
   loading,
   onOpenPage,
+  onEdit,
   onCreate,
   onToggleStep,
   onReset,
@@ -68,7 +70,7 @@ export function InstructionsPage({
               ) : (
                 <span className="collection-done">Все шаги выполнены</span>
               )}
-              <button className="btn" onClick={() => onOpenPage(selected.path)}>
+              <button className="btn" onClick={() => onEdit(selected)}>
                 Редактировать инструкцию
               </button>
               <button className="btn" onClick={() => onReset(selected.path)}>
@@ -188,8 +190,8 @@ export function InstructionsPage({
                   <button className="btn primary" onClick={() => setSelectedPath(instruction.path)}>
                     Открыть инструкцию
                   </button>
-                  <button className="btn" onClick={() => onOpenPage(instruction.path)}>
-                    <PagesIcon /> Редактировать
+                  <button className="btn" onClick={() => onEdit(instruction)}>
+                    <RouteIcon /> Изменить шаги
                   </button>
                 </div>
               </div>

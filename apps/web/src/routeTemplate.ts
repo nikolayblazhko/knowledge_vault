@@ -79,3 +79,54 @@ export function convertToInstruction(content: string, title: string): Instructio
 
   return { content: next, changed: next !== content };
 }
+
+/**
+ * Rewrites the ordered `## Шаги` block and the optional description while
+ * preserving the rest of the instruction page.
+ */
+export function updateInstructionContent(
+  content: string,
+  description: string,
+  steps: PageSummary[],
+): string {
+  const links = steps.map((page, index) => linkStep(page, index)).join('\n');
+  const block = `## Шаги\n\n${links}`.split('\n');
+
+  let next = content;
+  const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(next);
+  if (frontmatter) {
+    let header = frontmatter[1] ?? '';
+    const descriptionLine = `description: ${JSON.stringify(description)}`;
+    if (/^description:.*$/m.test(header)) {
+      header = header.replace(/^description:.*$/m, descriptionLine);
+    } else {
+      header = `${header.replace(/\s*$/, '')}\n${descriptionLine}`;
+    }
+    next = `${next.slice(0, frontmatter.index)}---\n${header}\n---${next.slice(
+      frontmatter.index + frontmatter[0].length,
+    )}`;
+  }
+
+  const lines = next.split('\n');
+  const start = lines.findIndex((line) => /^##\s+Шаги\s*$/i.test(line));
+  if (start < 0) {
+    return `${next.replace(/\s*$/, '')}\n\n${block.join('\n')}\n`;
+  }
+
+  let end = lines.length;
+  for (let index = start + 1; index < lines.length; index += 1) {
+    if (/^##\s+/.test(lines[index])) {
+      end = index;
+      break;
+    }
+  }
+
+  const tail = lines.slice(end);
+  const result = [
+    ...lines.slice(0, start),
+    ...block,
+    '',
+    ...tail,
+  ];
+  return result.join('\n');
+}

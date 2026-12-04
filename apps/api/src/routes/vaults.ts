@@ -539,8 +539,8 @@ function routeLinkTargets(body: string): { target: string; label?: string }[] {
     await requireVaultAccess(user.id, vaultId, 'viewer');
 
     const [notesResult, linksResult] = await Promise.all([
-      query<{ path: string; title: string; body: string }>(
-        'select path, title, body from notes where vault_id = $1 order by path asc',
+      query<{ path: string; title: string; body: string; type: string | null }>(
+        "select path, title, body, frontmatter->>'type' as type from notes where vault_id = $1 order by path asc",
         [vaultId],
       ),
       query<{ srcPath: string; targetPath: string }>(
@@ -613,6 +613,29 @@ function routeLinkTargets(body: string): { target: string; label?: string }[] {
       }
     }
 
+    const instructionIssues: {
+      path: string;
+      title: string;
+      issues: string[];
+    }[] = [];
+    for (const note of notesResult.rows) {
+      if (note.type !== 'instruction' && note.type !== 'route') continue;
+      const links = routeLinkTargets(note.body);
+      const resolved = links
+        .map((link) => resolveHealthTarget(link.target, byPath, byBasename))
+        .filter((value): value is string => Boolean(value));
+      const issues: string[] = [];
+      if (links.length === 0) issues.push('Нет шагов');
+      else if (links.length === 1) issues.push('Только один шаг');
+      if (new Set(resolved).size !== resolved.length) issues.push('Повторяющиеся шаги');
+      if (resolved.some((target) => target === note.path)) issues.push('Ссылается на себя');
+      const missingSteps = links.length - resolved.length;
+      if (missingSteps > 0) issues.push(`Битых шагов: ${missingSteps}`);
+      if (issues.length > 0) {
+        instructionIssues.push({ path: note.path, title: note.title, issues });
+      }
+    }
+
     const orphans = notesResult.rows
       .filter((note) => (incoming.get(note.path)?.size ?? 0) === 0)
       .map((note) => ({ path: note.path, title: note.title }));
@@ -629,10 +652,12 @@ function routeLinkTargets(body: string): { target: string; label?: string }[] {
         kind: item.kind,
         sources: [...item.sources].sort(),
       })),
+      instructionIssues,
       orphans,
       counts: {
         broken: brokenLinks.length,
         missingFiles: missingFiles.size,
+        instructionIssues: instructionIssues.length,
         orphans: orphans.length,
         notes: notesResult.rows.length,
       },

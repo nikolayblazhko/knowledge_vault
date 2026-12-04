@@ -5,6 +5,10 @@ import { IconSpinner, PagesIcon, PlusIcon, SearchIcon, XIcon } from '../icons';
 type Props = {
   pages: PageSummary[];
   folders: string[];
+  editing?: boolean;
+  initialTitle?: string;
+  initialDescription?: string;
+  initialSteps?: PageSummary[];
   onClose: () => void;
   onCreate: (title: string, description: string, steps: PageSummary[]) => Promise<void>;
 };
@@ -13,12 +17,21 @@ function pageName(path: string): string {
   return (path.split('/').pop() ?? path).replace(/\.md$/i, '');
 }
 
-export function InstructionBuilderDialog({ pages, folders, onClose, onCreate }: Props) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+export function InstructionBuilderDialog({
+  pages,
+  folders,
+  editing = false,
+  initialTitle = '',
+  initialDescription = '',
+  initialSteps = [],
+  onClose,
+  onCreate,
+}: Props) {
+  const [title, setTitle] = useState(initialTitle);
+  const [description, setDescription] = useState(initialDescription);
   const [query, setQuery] = useState('');
   const [folder, setFolder] = useState('');
-  const [steps, setSteps] = useState<PageSummary[]>([]);
+  const [steps, setSteps] = useState<PageSummary[]>(initialSteps);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -80,8 +93,12 @@ export function InstructionBuilderDialog({ pages, folders, onClose, onCreate }: 
       <div className="modal instruction-builder" role="dialog" aria-modal="true" aria-label="Новая инструкция">
         <div className="modal-head">
           <div>
-            <h2>Новая инструкция</h2>
-            <p>Соберите шаги из существующих страниц и задайте порядок.</p>
+            <h2>{editing ? 'Редактировать инструкцию' : 'Новая инструкция'}</h2>
+            <p>
+              {editing
+                ? 'Измените порядок шагов и описание. Остальной текст страницы сохранится.'
+                : 'Соберите шаги из существующих страниц и задайте порядок.'}
+            </p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Закрыть">
             <XIcon />
@@ -97,7 +114,8 @@ export function InstructionBuilderDialog({ pages, folders, onClose, onCreate }: 
                 onChange={(event) => setTitle(event.target.value)}
                 placeholder="Например, Обновление UserGate до 7.4"
                 maxLength={120}
-                autoFocus
+                autoFocus={!editing}
+                disabled={editing}
                 required
               />
             </label>
@@ -195,7 +213,11 @@ export function InstructionBuilderDialog({ pages, folders, onClose, onCreate }: 
             </button>
             <button className="btn primary" disabled={busy || !title.trim() || steps.length === 0}>
               {busy && <IconSpinner className="spin" />}
-              {busy ? 'Создаю…' : `Создать инструкцию · ${steps.length}`}
+              {busy
+                ? 'Сохраняю…'
+                : editing
+                  ? `Сохранить · ${steps.length}`
+                  : `Создать инструкцию · ${steps.length}`}
             </button>
           </div>
         </form>
