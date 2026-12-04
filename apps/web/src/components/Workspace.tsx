@@ -1996,6 +1996,10 @@ export function Workspace({
           <SystemAdminDialog
             currentUserId={session.user.id}
             onClose={() => setSystemAdminOpen(false)}
+            onCreateOrganization={() => {
+              setSystemAdminOpen(false);
+              setCreateWorkspaceOpen(true);
+            }}
           />
         )}
       </>
@@ -2168,9 +2172,16 @@ export function Workspace({
               <div className="menu-backdrop" onClick={() => setMenuOpen(false)} />
               <div className="menu">
                 <div className="menu-user">
-                  <b>{displayName}</b>
-                  <span>{session.user.email}</span>
+                  <span className="menu-avatar">{initials(displayName)}</span>
+                  <span className="menu-user-text">
+                    <b>{displayName}</b>
+                    <span>{session.user.email}</span>
+                    {session.user.isSystemAdmin && (
+                      <em className="menu-role">Системный администратор</em>
+                    )}
+                  </span>
                 </div>
+                <div className="menu-sep" />
                 <button
                   className="menu-item"
                   onClick={() => {
@@ -2179,8 +2190,9 @@ export function Workspace({
                   }}
                 >
                   <GearIcon />
-                  Настройки
+                  Настройки профиля
                 </button>
+                <div className="menu-sep" />
                 <button
                   className="menu-item"
                   onClick={() => {
@@ -2193,7 +2205,7 @@ export function Workspace({
                 </button>
                 {session.user.isSystemAdmin && (
                   <button
-                    className="menu-item"
+                    className="menu-item menu-admin"
                     onClick={() => {
                       setMenuOpen(false);
                       setSystemAdminOpen(true);
@@ -2203,8 +2215,9 @@ export function Workspace({
                     Администрирование системы
                   </button>
                 )}
+                <div className="menu-sep" />
                 <button
-                  className="menu-item"
+                  className="menu-item menu-danger"
                   onClick={() => {
                     setMenuOpen(false);
                     void onLogout();
@@ -2841,6 +2854,10 @@ export function Workspace({
         <SystemAdminDialog
           currentUserId={session.user.id}
           onClose={() => setSystemAdminOpen(false)}
+          onCreateOrganization={() => {
+            setSystemAdminOpen(false);
+            setCreateWorkspaceOpen(true);
+          }}
         />
       )}
       {instructionBuilderOpen && (

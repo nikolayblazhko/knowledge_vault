@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, describeError } from '../api';
 import type { AdminOverview, AdminUser, AdminWorkspace } from '../types';
-import { IconSpinner, XIcon } from '../icons';
+import { IconSpinner, PlusIcon, XIcon } from '../icons';
+import { formatDateTime, pluralRu } from '../utils';
 
 type Props = {
   currentUserId: string;
   onClose: () => void;
+  onCreateOrganization: () => void;
 };
 
 type Tab = 'overview' | 'organizations' | 'users';
 
-export function SystemAdminDialog({ currentUserId, onClose }: Props) {
+export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization }: Props) {
   const [tab, setTab] = useState<Tab>('overview');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [organizations, setOrganizations] = useState<AdminWorkspace[]>([]);
@@ -78,6 +80,13 @@ export function SystemAdminDialog({ currentUserId, onClose }: Props) {
           <button className="icon-btn" onClick={onClose} aria-label="Закрыть"><XIcon /></button>
         </div>
 
+        <div className="system-admin-actions">
+          <button className="btn primary" onClick={onCreateOrganization}>
+            <PlusIcon /> Новая организация
+          </button>
+          <button className="btn" onClick={() => void load()} disabled={loading}>Обновить</button>
+        </div>
+
         <div className="system-tabs">
           <button className={tab === 'overview' ? 'active' : ''} onClick={() => setTab('overview')}>Обзор</button>
           <button className={tab === 'organizations' ? 'active' : ''} onClick={() => setTab('organizations')}>
@@ -93,16 +102,37 @@ export function SystemAdminDialog({ currentUserId, onClose }: Props) {
           <div className="settings-loading"><IconSpinner className="spin" /> Загружаю…</div>
         ) : tab === 'overview' && overview ? (
           <div className="system-overview">
-            <div className="system-stat"><strong>{overview.organizations}</strong><span>организаций</span></div>
-            <div className="system-stat"><strong>{overview.users}</strong><span>пользователей</span></div>
-            <div className="system-stat"><strong>{overview.vaults}</strong><span>репозиториев</span></div>
-            <div className="system-stat"><strong>{overview.notes}</strong><span>страниц</span></div>
-            <div className="system-stat"><strong>{overview.personal}</strong><span>личных пространств</span></div>
+            <button className="system-stat system-stat-link" onClick={() => setTab('organizations')}>
+              <strong>{overview.organizations}</strong>
+              <span>{pluralRu(overview.organizations, 'организация', 'организации', 'организаций')}</span>
+            </button>
+            <button className="system-stat system-stat-link" onClick={() => setTab('users')}>
+              <strong>{overview.users}</strong>
+              <span>{pluralRu(overview.users, 'пользователь', 'пользователя', 'пользователей')}</span>
+            </button>
+            <div className="system-stat">
+              <strong>{overview.vaults}</strong>
+              <span>{pluralRu(overview.vaults, 'репозиторий', 'репозитория', 'репозиториев')}</span>
+            </div>
+            <div className="system-stat">
+              <strong>{overview.notes}</strong>
+              <span>{pluralRu(overview.notes, 'страница', 'страницы', 'страниц')}</span>
+            </div>
+            <div className="system-stat">
+              <strong>{overview.personal}</strong>
+              <span>{pluralRu(overview.personal, 'личное пространство', 'личных пространства', 'личных пространств')}</span>
+            </div>
           </div>
         ) : tab === 'organizations' ? (
           <div className="system-list">
             {organizations.length === 0 ? (
-              <div className="knowledge-empty">Организаций пока нет.</div>
+              <div className="system-empty">
+                <strong>Организаций пока нет</strong>
+                <p>Создайте первую организацию и настройте её пространство.</p>
+                <button className="btn primary" onClick={onCreateOrganization}>
+                  <PlusIcon /> Создать организацию
+                </button>
+              </div>
             ) : (
               organizations.map((workspace) => (
                 <div className="system-row" key={workspace.id}>
@@ -110,8 +140,11 @@ export function SystemAdminDialog({ currentUserId, onClose }: Props) {
                   <span className="system-row-main">
                     <strong>{workspace.name}</strong>
                     <small>
-                      владелец: {workspace.ownerName ?? '—'} · {workspace.members} участников ·{' '}
-                      {workspace.vaults} репозиториев
+                      владелец: {workspace.ownerName ?? '—'} · {workspace.members}{' '}
+                      {pluralRu(workspace.members, 'участник', 'участника', 'участников')} ·{' '}
+                      {workspace.vaults}{' '}
+                      {pluralRu(workspace.vaults, 'репозиторий', 'репозитория', 'репозиториев')}
+                      {' · '}создана {formatDateTime(workspace.createdAt)}
                     </small>
                   </span>
                   <button
@@ -134,7 +167,11 @@ export function SystemAdminDialog({ currentUserId, onClose }: Props) {
                     {user.name}{user.id === currentUserId ? ' · вы' : ''}
                     {user.isSystemAdmin && <em className="system-chip">системный админ</em>}
                   </strong>
-                  <small>{user.email} · пространств: {user.workspaces}</small>
+                  <small>
+                    {user.email} · {user.workspaces}{' '}
+                    {pluralRu(user.workspaces, 'пространство', 'пространства', 'пространств')}
+                    {' · '}с {formatDateTime(user.createdAt)}
+                  </small>
                 </span>
                 <button className="btn" onClick={() => void toggleAdmin(user)}>
                   {user.isSystemAdmin ? 'Снять админа' : 'Сделать админом'}

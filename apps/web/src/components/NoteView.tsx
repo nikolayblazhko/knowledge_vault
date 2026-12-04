@@ -245,6 +245,24 @@ export function NoteView({
   }, [html, mode, wikiExists]);
 
   useEffect(() => {
+    if (mode !== 'reading') return;
+    const article = articleRef.current;
+    if (!article) return;
+    const items = Array.from(article.querySelectorAll('ul > li, ol > li'));
+    const linked = items.filter((item) =>
+      item.querySelector('a[data-wiki], a[data-note], a[href]:not([href="#"])'),
+    );
+    const prose = Array.from(article.querySelectorAll('p')).filter(
+      (paragraph) => (paragraph.textContent ?? '').trim().length > 80,
+    );
+    const isLinkIndex =
+      items.length >= 6 &&
+      linked.length / items.length >= 0.65 &&
+      prose.length <= 2;
+    article.classList.toggle('link-index', isLinkIndex);
+  }, [html, mode]);
+
+  useEffect(() => {
     if (!lightbox) return;
     const handler = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -406,6 +424,17 @@ export function NoteView({
           {dirty && (
             <button className="btn subtle" onClick={onRevert} title="Вернуть версию с сервера">
               Отменить
+            </button>
+          )}
+          {onTogglePanel && (
+            <button
+              className={panelOpen ? 'icon-btn context-toggle active' : 'icon-btn context-toggle'}
+              onClick={onTogglePanel}
+              title={panelOpen ? 'Скрыть контекст' : 'Показать контекст'}
+              aria-label={panelOpen ? 'Скрыть контекст' : 'Показать контекст'}
+              aria-pressed={panelOpen}
+            >
+              <PanelIcon />
             </button>
           )}
           {isInstruction && onEditInstruction ? (

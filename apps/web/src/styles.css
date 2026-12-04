@@ -3883,18 +3883,40 @@ body.resizing * {
 
 /* ---------- reading layout: long technical notes ---------- */
 .note-meta {
-  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 15px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-soft);
   color: var(--muted);
   font-size: 10.5px;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.015em;
 }
 
 .markdown h1 {
-  margin: 0 0 18px;
-  font-size: 36px;
-  line-height: 1.15;
+  margin: 0 0 20px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--border-soft);
+  font-size: 37px;
+  line-height: 1.12;
   font-weight: 680;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.04em;
+}
+
+.markdown > h1 + p {
+  color: var(--text-2);
+  font-size: 17px;
+  line-height: 1.65;
+  margin-bottom: 22px;
+}
+
+.markdown h1:not(:first-of-type) {
+  margin-top: 38px;
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-size: 29px;
 }
 
 .markdown h2 {
@@ -6038,11 +6060,6 @@ body.resizing * {
   .builder-columns { max-height: none; }
 }
 
-.tree-row.note-type-instruction .row-icon,
-.tree-row.note-type-route .row-icon {
-  color: var(--warn);
-}
-
 .all-pages-title.is-instruction > svg,
 .knowledge-recent-icon.is-instruction {
   color: var(--warn);
@@ -6666,4 +6683,280 @@ body.resizing * {
 
 @media (max-width: 700px) {
   .system-overview { grid-template-columns: repeat(2, 1fr); }
+}
+
+
+/* ---------- contextual panel toggle ---------- */
+.context-toggle {
+  width: 26px;
+  height: 26px;
+  color: var(--muted);
+}
+
+.context-toggle.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+.context-toggle svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* ---------- link-heavy index pages ---------- */
+.markdown.link-index > ul,
+.markdown.link-index > ol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0 22px;
+  padding: 0;
+  list-style: none;
+  counter-reset: index-item;
+}
+
+.markdown.link-index > ol > li {
+  counter-increment: index-item;
+}
+
+.markdown.link-index > ul > li,
+.markdown.link-index > ol > li {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  padding: 11px 12px 11px 34px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-panel);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.markdown.link-index > ul > li::before,
+.markdown.link-index > ol > li::before {
+  position: absolute;
+  left: 11px;
+  top: 11px;
+  width: 16px;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 650;
+  text-align: center;
+}
+
+.markdown.link-index > ul > li::before {
+  content: "→";
+}
+
+.markdown.link-index > ol > li::before {
+  content: counter(index-item);
+}
+
+.markdown.link-index > ul > li:hover,
+.markdown.link-index > ol > li:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.markdown.link-index > ul > li > a:first-child,
+.markdown.link-index > ol > li > a:first-child {
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.markdown.link-index > ul > li > a:first-child:hover,
+.markdown.link-index > ol > li > a:first-child:hover {
+  color: var(--accent);
+}
+
+.markdown.link-index > ul > li > ul,
+.markdown.link-index > ul > li > ol,
+.markdown.link-index > ol > li > ul,
+.markdown.link-index > ol > li > ol {
+  margin: 6px 0 0;
+  padding-left: 15px;
+  font-size: 11px;
+}
+
+@media (max-width: 900px) {
+  .markdown.link-index > ul,
+  .markdown.link-index > ol {
+    grid-template-columns: 1fr;
+  }
+}
+
+.system-admin-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+
+.system-admin-actions .btn:last-child {
+  margin-left: auto;
+}
+
+.system-stat {
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.system-stat-link {
+  cursor: pointer;
+}
+
+.system-stat-link:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.system-stat-link:hover strong {
+  color: var(--accent);
+}
+
+.system-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 34px 18px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.system-empty strong {
+  font-size: 13px;
+}
+
+.system-empty p {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+/* ---------- profile menu ---------- */
+.menu {
+  width: 252px;
+  padding: 7px;
+}
+
+.menu-user {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 7px 10px;
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+
+.menu-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.menu-user-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.menu-user-text b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+}
+
+.menu-user-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 9.5px;
+}
+
+.menu-role {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 1px 5px;
+  border: 1px solid rgba(251, 191, 36, .3);
+  border-radius: 3px;
+  background: var(--amber-soft);
+  color: var(--warn);
+  font-size: 8px;
+  font-style: normal;
+  font-weight: 550;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 5px 7px;
+  background: var(--border-soft);
+}
+
+.menu-item {
+  height: 31px;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.menu-item:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.menu-item svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+.menu-admin {
+  color: var(--accent);
+}
+
+.menu-admin svg {
+  color: var(--accent);
+}
+
+.menu-danger {
+  color: var(--danger);
+}
+
+.menu-danger svg {
+  color: var(--danger);
+}
+
+.menu-danger:hover {
+  background: rgba(248, 113, 113, .08);
+  color: var(--danger);
+}
+
+@media (max-width: 700px) {
+  .markdown h1 {
+    font-size: 29px;
+    line-height: 1.15;
+    padding-bottom: 12px;
+  }
+
+  .markdown > h1 + p {
+    font-size: 15px;
+  }
 }
