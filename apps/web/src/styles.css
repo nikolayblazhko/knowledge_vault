@@ -5522,3 +5522,115 @@ body.resizing * {
   color: var(--faint);
   font-size: 9px;
 }
+
+/* ---------- collections ---------- */
+.collections-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+  max-width: 900px;
+}
+
+.collection-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel);
+}
+
+.collection-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.collection-card-icon {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--accent);
+}
+
+.collection-card-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.collection-card-head > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.collection-card-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.collection-card-head small {
+  color: var(--muted);
+  font-size: 9.5px;
+}
+
+.collection-progress {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--border-soft);
+}
+
+.collection-progress span {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.collection-card-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--faint);
+  font-size: 9px;
+}
+
+.collection-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 1px;
+}
+
+.collection-card-actions .btn {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collection-card-actions .btn.primary {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+.collection-done {
+  color: var(--accent);
+  font-size: 9.5px;
+}
+
+@media (max-width: 900px) {
+  .collections-grid { grid-template-columns: 1fr; }
+}

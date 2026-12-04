@@ -50,9 +50,10 @@ type Props = {
   onResizeStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onResizeReset: () => void;
   onCollapseAll: () => void;
-  view: 'home' | 'all' | 'favorites' | 'search' | 'health' | 'activity' | 'note';
+  view: 'home' | 'all' | 'collections' | 'favorites' | 'search' | 'health' | 'activity' | 'note';
   onOpenHome: () => void;
   onOpenAll: () => void;
+  onOpenCollections: () => void;
   onOpenFavorites: () => void;
   favoritesCount: number;
   onOpenSearch: () => void;
@@ -90,6 +91,7 @@ export function Sidebar({
   view,
   onOpenHome,
   onOpenAll,
+  onOpenCollections,
   onOpenFavorites,
   favoritesCount,
   onOpenSearch,
@@ -165,6 +167,12 @@ export function Sidebar({
         <button className={view === 'all' ? 'side-nav-item active' : 'side-nav-item'} onClick={onOpenAll}>
           <PagesIcon /> Все страницы
           <span>{notesCount}</span>
+        </button>
+        <button
+          className={view === 'collections' ? 'side-nav-item active' : 'side-nav-item'}
+          onClick={onOpenCollections}
+        >
+          <FolderIcon /> Коллекции
         </button>
         <button
           className={view === 'favorites' ? 'side-nav-item active' : 'side-nav-item'}

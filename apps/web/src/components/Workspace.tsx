@@ -13,6 +13,7 @@ import {
   AlertIcon,
   BranchIcon,
   ClockIcon,
+  FolderIcon,
   GearIcon,
   HealthIcon,
   HistoryIcon,
@@ -55,14 +56,16 @@ import { ConnectDialog } from './ConnectDialog';
 import { UnsavedCloseDialog } from './UnsavedCloseDialog';
 import { CreateNoteDialog } from './CreateNoteDialog';
 import { RenameDialog } from './RenameDialog';
-import { KnowledgeHome, type CollectionSummary } from './KnowledgeHome';
+import { KnowledgeHome } from './KnowledgeHome';
 import { AllPagesPage } from './AllPagesPage';
 import { HealthPage } from './HealthPage';
 import { ActivityPage } from './ActivityPage';
 import { SearchPage } from './SearchPage';
 import { FavoritesPage } from './FavoritesPage';
+import { CollectionsPage, type CollectionItem } from './CollectionsPage';
 import { latestReadingPosition } from '../readingPosition';
 import { readFavorites, writeFavorites } from '../favorites';
+import { markVisited, readVisited } from '../visited';
 import { PathPreviewDialog } from './PathPreviewDialog';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ContextPanel } from './ContextPanel';
@@ -230,7 +233,7 @@ export function Workspace({
   const [connectOpen, setConnectOpen] = useState(false);
   const [createDialog, setCreateDialog] = useState<CreateDialog | null>(null);
   const [mainView, setMainView] = useState<
-    'home' | 'all' | 'favorites' | 'search' | 'health' | 'activity' | 'note'
+    'home' | 'all' | 'collections' | 'favorites' | 'search' | 'health' | 'activity' | 'note'
   >('home');
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [pagesLoading, setPagesLoading] = useState(false);
@@ -240,6 +243,7 @@ export function Workspace({
   const [activity, setActivity] = useState<ActivityCommit[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [visited, setVisited] = useState<string[]>([]);
   const [renameTarget, setRenameTarget] = useState<string | null>(null);
   const [moveRequest, setMoveRequest] = useState<{ from: string; to: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -328,6 +332,10 @@ export function Workspace({
       setLastSavedAt(response.note.updatedAt);
       setDraftSavedAt(null);
       setActivePath(notePath);
+      markVisited(vaultId, notePath);
+      setVisited((previous) =>
+        previous.includes(notePath) ? previous : [...previous, notePath],
+      );
 
       const storedDraft = readDraft(vaultId, notePath);
       if (storedDraft && storedDraft.content !== response.note.content) {
@@ -363,6 +371,10 @@ export function Workspace({
       setSplitLastSavedAt(response.note.updatedAt);
       setSplitDraftSavedAt(null);
       setSplitPath(notePath);
+      markVisited(vaultId, notePath);
+      setVisited((previous) =>
+        previous.includes(notePath) ? previous : [...previous, notePath],
+      );
 
       const storedDraft = readDraft(vaultId, notePath);
       if (storedDraft && storedDraft.content !== response.note.content) {
@@ -568,6 +580,7 @@ export function Workspace({
 
   useEffect(() => {
     setFavorites(currentId ? readFavorites(currentId) : []);
+    setVisited(currentId ? readVisited(currentId) : []);
   }, [currentId]);
 
   const toggleFavorite = useCallback(
@@ -590,19 +603,29 @@ export function Workspace({
     if (mainView === 'activity') void loadActivity(currentId);
   }, [currentId, mainView, loadHealth, loadActivity]);
 
-  const collections = useMemo<CollectionSummary[]>(() => {
-    const countNotes = (node: TreeNode): number => {
-      if (node.type === 'md') return 1;
-      return (node.children ?? []).reduce((sum, child) => sum + countNotes(child), 0);
-    };
+  const collections = useMemo<CollectionItem[]>(() => {
+    const visitedSet = new Set(visited);
     return tree
       .filter((node) => node.type === 'dir')
-      .map((node) => ({
-        path: node.path,
-        name: node.name,
-        count: countNotes(node),
-      }));
-  }, [tree]);
+      .map((node) => {
+        const folderPages = pages
+          .filter((page) => page.path.startsWith(`${node.path}/`))
+          .sort((left, right) => left.path.localeCompare(right.path, 'ru'));
+        const opened = folderPages.filter((page) => visitedSet.has(page.path));
+        const sortedByUpdated = [...folderPages].sort(
+          (left, right) =>
+            new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime(),
+        );
+        return {
+          path: node.path,
+          name: node.name,
+          count: folderPages.length,
+          visited: opened.length,
+          updatedAt: sortedByUpdated[0]?.updatedAt ?? null,
+          nextPage: folderPages.find((page) => !visitedSet.has(page.path)) ?? null,
+        };
+      });
+  }, [tree, pages, visited]);
 
   const pageOrder = useMemo(
     () => [...pages].sort((left, right) => left.path.localeCompare(right.path, 'ru')),
@@ -1867,6 +1890,14 @@ export function Workspace({
             <PagesIcon />
           </button>
           <button
+            className={mainView === 'collections' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
+            onClick={() => setMainView('collections')}
+            title="Коллекции"
+            aria-label="Коллекции"
+          >
+            <FolderIcon />
+          </button>
+          <button
             className={mainView === 'favorites' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
             onClick={() => setMainView('favorites')}
             title="Избранное"
@@ -1966,6 +1997,7 @@ export function Workspace({
             setMainView('all');
             setPageFolder('');
           }}
+          onOpenCollections={() => setMainView('collections')}
           onOpenFavorites={() => setMainView('favorites')}
           favoritesCount={favorites.length}
           onOpenSearch={() => setMainView('search')}
@@ -2293,6 +2325,18 @@ export function Workspace({
               onFolder={setPageFolder}
               onOpen={openNote}
               onCreate={() => setCreateDialog({ kind: 'note', dir: activeDir })}
+            />
+          )}
+
+          {mainView === 'collections' && (
+            <CollectionsPage
+              collections={collections}
+              loading={pagesLoading || treeLoading}
+              onOpenPage={openNote}
+              onOpenCollection={(folder) => {
+                setPageFolder(folder);
+                setMainView('all');
+              }}
             />
           )}
 
