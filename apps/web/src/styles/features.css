@@ -15,7 +15,6 @@
   background: var(--bg-elev);
   color: var(--text-2);
   font-size: var(--fs-sm);
-  outline: none;
   cursor: pointer;
 }
 

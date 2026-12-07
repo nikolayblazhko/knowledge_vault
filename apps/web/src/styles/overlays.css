@@ -80,7 +80,6 @@
 .search-input-row input {
   flex: 1;
   border: 0;
-  outline: none;
   background: transparent;
   color: var(--text);
   font-size: var(--fs-md);
