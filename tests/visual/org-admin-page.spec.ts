@@ -51,6 +51,7 @@ test('organization administration is a page with the mockup tabs', async ({ page
 
   await expect(page.locator('.org-admin-page')).toBeVisible();
   await expect(page.locator('.modal-scrim')).toHaveCount(0);
+  await expect(page.locator('.admin-tabs')).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Обзор' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Доступ' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Участники' })).toBeVisible();
@@ -59,4 +60,6 @@ test('organization administration is a page with the mockup tabs', async ({ page
   await expect(page.getByRole('button', { name: 'Пригласить' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Новый репозиторий' })).toBeVisible();
   await page.screenshot({ path: 'test-results/visual/08-org-admin-page.png' });
+  await page.getByRole('button', { name: /Закрыть Администрирование/ }).click();
+  await expect(page.locator('.org-admin-page')).toHaveCount(0);
 });

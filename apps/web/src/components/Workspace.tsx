@@ -76,6 +76,7 @@ import { WorkspaceStatusBar } from './WorkspaceStatusBar';
 import { WorkspaceOverlays } from './WorkspaceOverlays';
 import { WorkspaceTeamDialogs } from './WorkspaceTeamDialogs';
 import { SystemAdminDialog } from './SystemAdminDialog';
+import { AdminTabsBar, type AdminTab } from './AdminTabsBar';
 import { WorkspaceEditDialogs } from './WorkspaceEditDialogs';
 import { ContextSwitcher } from './ContextSwitcher';
 import { SearchBox } from './SearchBox';
@@ -168,6 +169,8 @@ export function Workspace({
   const [membersWorkspace, setMembersWorkspace] = useState<Workspace | null>(null);
   const [organizationsOpen, setOrganizationsOpen] = useState(false);
   const [systemAdminOpen, setSystemAdminOpen] = useState(false);
+  const [adminTabs, setAdminTabs] = useState<AdminTab[]>([]);
+  const [activeAdminId, setActiveAdminId] = useState<string | null>(null);
   const [copySource, setCopySource] = useState<{
     vaultId: string;
     path: string;
@@ -797,9 +800,81 @@ export function Workspace({
     }
   }, [currentId, activePath, note, draft, dirty]);
 
+  const openSystemAdmin = useCallback(() => {
+    const tab: AdminTab = {
+      id: 'system',
+      title: 'Администрирование системы',
+      kind: 'system',
+    };
+    setAdminTabs((previous) =>
+      previous.some((item) => item.id === tab.id) ? previous : [...previous, tab],
+    );
+    setActiveAdminId(tab.id);
+    setSystemAdminOpen(true);
+    setMembersWorkspace(null);
+  }, []);
+
+  const openOrganizationAdmin = useCallback((workspace: Workspace) => {
+    const tab: AdminTab = {
+      id: `org:${workspace.id}`,
+      title: `Администрирование · ${workspace.name}`,
+      kind: 'organization',
+      workspaceId: workspace.id,
+    };
+    setAdminTabs((previous) =>
+      previous.some((item) => item.id === tab.id) ? previous : [...previous, tab],
+    );
+    setActiveAdminId(tab.id);
+    setSystemAdminOpen(false);
+    setMembersWorkspace(workspace);
+  }, []);
+
+  const activateAdminTab = useCallback(
+    (tab: AdminTab) => {
+      setActiveAdminId(tab.id);
+      if (tab.kind === 'system') {
+        setSystemAdminOpen(true);
+        setMembersWorkspace(null);
+        return;
+      }
+      const workspace = workspaces.find((item) => item.id === tab.workspaceId) ?? null;
+      setSystemAdminOpen(false);
+      setMembersWorkspace(workspace);
+    },
+    [workspaces],
+  );
+
+  const closeAdminTab = useCallback(
+    (tab: AdminTab) => {
+      const remaining = adminTabs.filter((item) => item.id !== tab.id);
+      setAdminTabs(remaining);
+      if (activeAdminId !== tab.id) return;
+      const fallback = remaining[remaining.length - 1] ?? null;
+      setActiveAdminId(fallback?.id ?? null);
+      if (!fallback) {
+        setSystemAdminOpen(false);
+        setMembersWorkspace(null);
+        return;
+      }
+      if (fallback.kind === 'system') {
+        setSystemAdminOpen(true);
+        setMembersWorkspace(null);
+        return;
+      }
+      setSystemAdminOpen(false);
+      setMembersWorkspace(
+        workspaces.find((workspace) => workspace.id === fallback.workspaceId) ?? null,
+      );
+    },
+    [adminTabs, activeAdminId, workspaces],
+  );
+
   const openNote = useCallback(
     (notePath: string, line?: number) => {
       if (!currentId) return;
+      setSystemAdminOpen(false);
+      setMembersWorkspace(null);
+      setActiveAdminId(null);
       if (!/\.md$/i.test(notePath)) {
         window.open(
           `/api/vaults/${currentId}/raw?path=${encodeURIComponent(notePath)}`,
@@ -1831,11 +1906,28 @@ export function Workspace({
             <SystemAdminDialog
               variant="page"
               currentUserId={session.user.id}
-              onClose={() => setSystemAdminOpen(false)}
+              onClose={() => {
+                const tab = adminTabs.find((item) => item.id === 'system');
+                if (tab) closeAdminTab(tab);
+                else setSystemAdminOpen(false);
+              }}
               onCreateOrganization={() => {
-                setSystemAdminOpen(false);
+                const tab = adminTabs.find((item) => item.id === 'system');
+                if (tab) closeAdminTab(tab);
+                else setSystemAdminOpen(false);
                 setCreateWorkspaceOpen(true);
               }}
+            />
+          </div>
+        ) : membersWorkspace ? (
+          <div className="admin-page-standalone">
+            <WorkspaceMembersDialog
+              workspace={membersWorkspace}
+              currentUserId={session.user.id}
+              onClose={() => setMembersWorkspace(null)}
+              onDeleted={handleWorkspaceDeleted}
+              variant="page"
+              onConnectVault={() => setConnectOpen(true)}
             />
           </div>
         ) : (
@@ -1846,9 +1938,9 @@ export function Workspace({
             onSwitchWorkspace={switchWorkspace}
             onCreateWorkspace={() => setCreateWorkspaceOpen(true)}
             onOrganizations={() => setOrganizationsOpen(true)}
-            onAdmin={(workspace) => setMembersWorkspace(workspace)}
+            onAdmin={(workspace) => openOrganizationAdmin(workspace)}
             onConnect={() => setConnectOpen(true)}
-            onSystemAdmin={session.user.isSystemAdmin ? () => setSystemAdminOpen(true) : undefined}
+            onSystemAdmin={session.user.isSystemAdmin ? openSystemAdmin : undefined}
             onLogout={() => void onLogout()}
           />
         )}
@@ -1876,22 +1968,12 @@ export function Workspace({
             }}
             onAdmin={(workspace) => {
               setOrganizationsOpen(false);
-              setMembersWorkspace(workspace);
+              openOrganizationAdmin(workspace);
             }}
             onCreate={() => {
               setOrganizationsOpen(false);
               setCreateWorkspaceOpen(true);
             }}
-          />
-        )}
-        {membersWorkspace && (
-          <WorkspaceMembersDialog
-            workspace={membersWorkspace}
-            currentUserId={session.user.id}
-            onClose={() => setMembersWorkspace(null)}
-            onDeleted={handleWorkspaceDeleted}
-            variant="page"
-            onConnectVault={() => setConnectOpen(true)}
           />
         )}
       </>
@@ -1957,7 +2039,7 @@ export function Workspace({
             onCreateOrganization={() => setCreateWorkspaceOpen(true)}
             onOrganizations={() => setOrganizationsOpen(true)}
             onAdmin={() => {
-              if (currentWorkspace) setMembersWorkspace(currentWorkspace);
+              if (currentWorkspace) openOrganizationAdmin(currentWorkspace);
             }}
             onConnect={() => setConnectOpen(true)}
             onSync={() => void sync()}
@@ -2007,7 +2089,7 @@ export function Workspace({
         }}
         onSystemAdmin={() => {
           setMenuOpen(false);
-          setSystemAdminOpen(true);
+          openSystemAdmin();
         }}
         onLogout={() => {
           setMenuOpen(false);
@@ -2184,6 +2266,14 @@ export function Workspace({
         />
 
         <main className={panelOpen ? 'workspace has-panel' : 'workspace'}>
+          {(systemAdminOpen || membersWorkspace) && (
+            <AdminTabsBar
+              tabs={adminTabs}
+              activeId={activeAdminId}
+              onActivate={activateAdminTab}
+              onClose={closeAdminTab}
+            />
+          )}
           {systemAdminOpen ? (
             <SystemAdminDialog
               variant="page"
@@ -2199,7 +2289,11 @@ export function Workspace({
               variant="page"
               workspace={membersWorkspace}
               currentUserId={session.user.id}
-              onClose={() => setMembersWorkspace(null)}
+              onClose={() => {
+                const tab = adminTabs.find((item) => item.id === `org:${membersWorkspace.id}`);
+                if (tab) closeAdminTab(tab);
+                else setMembersWorkspace(null);
+              }}
               onDeleted={handleWorkspaceDeleted}
               onConnectVault={() => setConnectOpen(true)}
             />
@@ -2500,7 +2594,7 @@ export function Workspace({
         }}
         onAdminWorkspace={(workspace) => {
           setOrganizationsOpen(false);
-          setMembersWorkspace(workspace);
+          openOrganizationAdmin(workspace);
         }}
         onCreateOrganization={() => {
           setOrganizationsOpen(false);
