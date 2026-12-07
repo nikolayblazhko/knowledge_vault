@@ -10,11 +10,13 @@ type Props = {
   currentUserId: string;
   onClose: () => void;
   onCreateOrganization: () => void;
+  variant?: 'modal' | 'page';
 };
 
 type Tab = 'overview' | 'organizations' | 'users';
 
-export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization }: Props) {
+export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization, variant = 'modal' }: Props) {
+  const isPage = variant === 'page';
   const [tab, setTab] = useState<Tab>('overview');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [organizations, setOrganizations] = useState<AdminWorkspace[]>([]);
@@ -62,14 +64,18 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
     await load();
   }
 
-  return (
-    <Modal ariaLabel="Администрирование системы" onClose={onClose} className="system-admin">
-        <div className="modal-head">
+  const body = (
+    <>
+        <div className={isPage ? 'admin-page-head' : 'modal-head'}>
           <div>
             <h2>Администрирование системы</h2>
             <p>Все организации и пользователи инсталляции</p>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Закрыть"><XIcon /></button>
+          {isPage ? (
+            <button className="btn" onClick={onClose}>← Назад</button>
+          ) : (
+            <button className="icon-btn" onClick={onClose} aria-label="Закрыть"><XIcon /></button>
+          )}
         </div>
 
         <div className="system-admin-actions">
@@ -184,6 +190,16 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
           onConfirm={() => deleteOrganization(deleteTarget)}
         />
       )}
+    </>
+  );
+
+  if (isPage) {
+    return <section className="admin-page">{body}</section>;
+  }
+
+  return (
+    <Modal ariaLabel="Администрирование системы" onClose={onClose} className="system-admin">
+      {body}
     </Modal>
   );
 }

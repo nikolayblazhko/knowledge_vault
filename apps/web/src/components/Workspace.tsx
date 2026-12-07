@@ -75,9 +75,9 @@ import { TabsBar } from './TabsBar';
 import { WorkspaceStatusBar } from './WorkspaceStatusBar';
 import { WorkspaceOverlays } from './WorkspaceOverlays';
 import { WorkspaceTeamDialogs } from './WorkspaceTeamDialogs';
+import { SystemAdminDialog } from './SystemAdminDialog';
 import { WorkspaceEditDialogs } from './WorkspaceEditDialogs';
 import { ContextSwitcher } from './ContextSwitcher';
-import { SystemAdminDialog } from './SystemAdminDialog';
 import { SearchBox } from './SearchBox';
 import { Sidebar } from './Sidebar';
 
@@ -1826,18 +1826,32 @@ export function Workspace({
   if (!vaults.length) {
     return (
       <>
-        <WorkspaceEmpty
-          user={session.user}
-          workspaces={workspaces}
-          workspaceId={workspaceId}
-          onSwitchWorkspace={switchWorkspace}
-          onCreateWorkspace={() => setCreateWorkspaceOpen(true)}
-          onOrganizations={() => setOrganizationsOpen(true)}
-          onAdmin={(workspace) => setMembersWorkspace(workspace)}
-          onConnect={() => setConnectOpen(true)}
-          onSystemAdmin={session.user.isSystemAdmin ? () => setSystemAdminOpen(true) : undefined}
-          onLogout={() => void onLogout()}
-        />
+        {systemAdminOpen ? (
+          <div className="admin-page-standalone">
+            <SystemAdminDialog
+              variant="page"
+              currentUserId={session.user.id}
+              onClose={() => setSystemAdminOpen(false)}
+              onCreateOrganization={() => {
+                setSystemAdminOpen(false);
+                setCreateWorkspaceOpen(true);
+              }}
+            />
+          </div>
+        ) : (
+          <WorkspaceEmpty
+            user={session.user}
+            workspaces={workspaces}
+            workspaceId={workspaceId}
+            onSwitchWorkspace={switchWorkspace}
+            onCreateWorkspace={() => setCreateWorkspaceOpen(true)}
+            onOrganizations={() => setOrganizationsOpen(true)}
+            onAdmin={(workspace) => setMembersWorkspace(workspace)}
+            onConnect={() => setConnectOpen(true)}
+            onSystemAdmin={session.user.isSystemAdmin ? () => setSystemAdminOpen(true) : undefined}
+            onLogout={() => void onLogout()}
+          />
+        )}
         {connectOpen && (
           <ConnectDialog
             onClose={() => setConnectOpen(false)}
@@ -1878,16 +1892,6 @@ export function Workspace({
             onDeleted={handleWorkspaceDeleted}
             variant="page"
             onConnectVault={() => setConnectOpen(true)}
-          />
-        )}
-        {systemAdminOpen && (
-          <SystemAdminDialog
-            currentUserId={session.user.id}
-            onClose={() => setSystemAdminOpen(false)}
-            onCreateOrganization={() => {
-              setSystemAdminOpen(false);
-              setCreateWorkspaceOpen(true);
-            }}
           />
         )}
       </>
@@ -2180,6 +2184,18 @@ export function Workspace({
         />
 
         <main className={panelOpen ? 'workspace has-panel' : 'workspace'}>
+          {systemAdminOpen ? (
+            <SystemAdminDialog
+              variant="page"
+              currentUserId={session.user.id}
+              onClose={() => setSystemAdminOpen(false)}
+              onCreateOrganization={() => {
+                setSystemAdminOpen(false);
+                setCreateWorkspaceOpen(true);
+              }}
+            />
+          ) : (
+            <>
           {mainView === 'note' && (
           <>
           <TabsBar
@@ -2443,6 +2459,8 @@ export function Workspace({
               }}
             />
           )}
+            </>
+          )}
         </main>
       </div>
 
@@ -2484,12 +2502,6 @@ export function Workspace({
         onCloseMembers={() => setMembersWorkspace(null)}
         onWorkspaceDeleted={handleWorkspaceDeleted}
         onConnectVault={() => setConnectOpen(true)}
-        systemAdminOpen={systemAdminOpen}
-        onCloseSystemAdmin={() => setSystemAdminOpen(false)}
-        onCreateOrganizationFromAdmin={() => {
-          setSystemAdminOpen(false);
-          setCreateWorkspaceOpen(true);
-        }}
       />
       <WorkspaceEditDialogs
         copySource={copySource}

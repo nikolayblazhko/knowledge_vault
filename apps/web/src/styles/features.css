@@ -2055,3 +2055,57 @@ textarea:focus-visible,
   content-visibility: auto;
   contain-intrinsic-size: 48px;
 }
+
+/* System administration is a page, not a modal. */
+.admin-page {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 36px 56px;
+  overflow: auto;
+}
+
+.admin-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-page-head h2 {
+  margin: 0 0 5px;
+  font-size: 21px;
+  letter-spacing: -0.015em;
+}
+
+.admin-page-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.admin-page-head .btn {
+  flex: none;
+}
+
+@media (max-width: 700px) {
+  .admin-page {
+    padding: 18px 16px 40px;
+  }
+
+  .admin-page-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+.admin-page-standalone {
+  display: flex;
+  min-height: 100vh;
+  background: var(--bg);
+}

@@ -3,7 +3,6 @@ import { ConnectDialog } from './ConnectDialog';
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog';
 import { OrganizationsDialog } from './OrganizationsDialog';
 import { WorkspaceMembersDialog } from './WorkspaceMembersDialog';
-import { SystemAdminDialog } from './SystemAdminDialog';
 
 type Props = {
   connectOpen: boolean;
@@ -28,9 +27,6 @@ type Props = {
   onWorkspaceDeleted: (workspaces: Workspace[]) => void;
   onConnectVault: () => void;
 
-  systemAdminOpen: boolean;
-  onCloseSystemAdmin: () => void;
-  onCreateOrganizationFromAdmin: () => void;
 };
 
 export function WorkspaceTeamDialogs({
@@ -52,9 +48,6 @@ export function WorkspaceTeamDialogs({
   onCloseMembers,
   onWorkspaceDeleted,
   onConnectVault,
-  systemAdminOpen,
-  onCloseSystemAdmin,
-  onCreateOrganizationFromAdmin,
 }: Props) {
   return (
     <>
@@ -89,13 +82,6 @@ export function WorkspaceTeamDialogs({
           onDeleted={onWorkspaceDeleted}
           variant="page"
           onConnectVault={onConnectVault}
-        />
-      )}
-      {systemAdminOpen && (
-        <SystemAdminDialog
-          currentUserId={currentUserId}
-          onClose={onCloseSystemAdmin}
-          onCreateOrganization={onCreateOrganizationFromAdmin}
         />
       )}
     </>

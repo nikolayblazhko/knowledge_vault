@@ -1,0 +1,85 @@
+import { expect, test } from '@playwright/test';
+
+const email = process.env.VAULT_TEST_EMAIL;
+const password = process.env.VAULT_TEST_PASSWORD;
+
+test.skip(!email || !password, 'Set VAULT_TEST_EMAIL and VAULT_TEST_PASSWORD');
+
+test('system administration is a page, not a modal', async ({ page }) => {
+  await page.route('**/api/auth/login', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    if (body?.user) body.user.isSystemAdmin = true;
+    await route.fulfill({ response, json: body });
+  });
+
+  await page.route('**/api/me', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    if (body?.user) body.user.isSystemAdmin = true;
+    await route.fulfill({ response, json: body });
+  });
+
+  await page.route('**/api/admin/overview', (route) =>
+    route.fulfill({
+      json: {
+        organizations: 1,
+        users: 1,
+        vaults: 1,
+        notes: 2,
+        personal: 1,
+      },
+    }),
+  );
+  await page.route('**/api/admin/workspaces', (route) =>
+    route.fulfill({
+      json: {
+        workspaces: [
+          {
+            id: '00000000-0000-0000-0000-000000000001',
+            name: 'QA Organization',
+            kind: 'organization',
+            role: 'owner',
+            members: 1,
+            vaults: 1,
+            notes: 2,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      },
+    }),
+  );
+  await page.route('**/api/admin/users', (route) =>
+    route.fulfill({
+      json: {
+        users: [
+          {
+            id: '00000000-0000-0000-0000-000000000002',
+            name: 'QA Visual',
+            email,
+            isSystemAdmin: true,
+            workspaces: 1,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      },
+    }),
+  );
+
+  await page.goto('/');
+  await page.locator('input[type="email"]').fill(email!);
+  await page.locator('input[type="password"]').fill(password!);
+  await page.getByRole('button', { name: 'Войти' }).click();
+  await expect(page.locator('.app, .empty-workspace')).toBeVisible({ timeout: 15_000 });
+
+  await page.locator('.avatar').click();
+  await page.getByRole('button', { name: 'Администрирование системы' }).click();
+
+  await expect(page.locator('.admin-page')).toBeVisible();
+  await expect(page.locator('.modal-scrim')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '← Назад' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/visual/07-admin-page.png' });
+
+  await page.getByRole('button', { name: '← Назад' }).click();
+  await expect(page.locator('.admin-page')).toHaveCount(0);
+});
