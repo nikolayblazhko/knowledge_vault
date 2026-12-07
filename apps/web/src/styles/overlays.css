@@ -2322,7 +2322,7 @@ body.resizing * {
 
 .markdown a,
 .markdown a.extlink {
-  color: var(--reading-link, #5eead4);
+  color: var(--reading-link);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
@@ -2331,7 +2331,7 @@ body.resizing * {
 
 .markdown a:hover,
 .markdown a.extlink:hover {
-  color: var(--reading-link, #5eead4);
+  color: var(--reading-link);
   background: var(--accent-soft);
 }
 

@@ -54,6 +54,9 @@
   --reading-link: #5eead4;
   --accent-soft: rgba(45, 212, 191, 0.13);
   --accent-line: rgba(45, 212, 191, 0.45);
+  --accent-border: #1f5a55;
+  --accent-panel: #10211f;
+  --accent-panel-text: #9edbd3;
   --danger: #f87171;
   --warn: #fbbf24;
   --ok: #34d399;

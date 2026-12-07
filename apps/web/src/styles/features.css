@@ -2238,7 +2238,7 @@ textarea:focus-visible,
   flex: none;
   display: grid;
   place-items: center;
-  border: 1px solid #1f5a55;
+  border: 1px solid var(--accent-border);
   border-radius: 8px;
   background: var(--accent-soft);
   color: var(--accent);
@@ -2525,10 +2525,10 @@ textarea:focus-visible,
 .folder-toc-note {
   margin-top: 13px;
   padding: 9px;
-  border: 1px solid #1f5a55;
+  border: 1px solid var(--accent-border);
   border-radius: 5px;
-  background: #10211f;
-  color: #9edbd3;
+  background: var(--accent-panel);
+  color: var(--accent-panel-text);
   font-size: var(--fs-xs);
   line-height: 1.5;
 }
@@ -2598,7 +2598,7 @@ textarea:focus-visible,
 }
 
 .folder-toc-meta .chip.accent {
-  border-color: #1f5a55;
-  background: #102624;
+  border-color: var(--accent-border);
+  background: var(--accent-panel);
   color: var(--accent);
 }
