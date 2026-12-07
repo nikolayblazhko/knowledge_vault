@@ -11,6 +11,7 @@ import {
   workspacesFor,
 } from '../auth.js';
 import { newSessionToken, sha256 } from '../crypto.js';
+import { workspaceSlug } from '../slug.js';
 import { vaultDir } from '../storage.js';
 
 const createSchema = z.object({
@@ -25,11 +26,11 @@ const memberRoleSchema = z.object({
   role: z.enum(['admin', 'editor', 'viewer']),
 });
 
-type WorkspaceRow = { id: string; name: string; kind: 'personal' | 'organization' };
+type WorkspaceRow = { id: string; name: string; slug: string; kind: 'personal' | 'organization' };
 
 async function organization(userId: string, workspaceId: string): Promise<WorkspaceRow> {
   const workspace = await one<WorkspaceRow>(
-    'select id, name, kind from workspaces where id = $1',
+    'select id, name, slug, kind from workspaces where id = $1',
     [workspaceId],
   );
   if (!workspace) throw new HttpError(404, 'Пространство не найдено', 'workspace_not_found');
@@ -45,11 +46,12 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
     const user = await requireUser(request);
     const body = parseInput(createSchema, request.body);
     const workspaceId = crypto.randomUUID();
+    const slug = workspaceSlug(body.name, workspaceId);
 
     await withTransaction(async (client) => {
       await client.query(
-        "insert into workspaces (id, name, kind) values ($1, $2, 'organization')",
-        [workspaceId, body.name],
+        "insert into workspaces (id, name, slug, kind) values ($1, $2, $3, 'organization')",
+        [workspaceId, body.name, slug],
       );
       await client.query(
         'insert into memberships (workspace_id, user_id, role) values ($1, $2, $3)',
@@ -62,7 +64,7 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
     }, workspaceId);
 
     return reply.status(201).send({
-      workspace: { id: workspaceId, name: body.name, role: 'owner', kind: 'organization' },
+      workspace: { id: workspaceId, name: body.name, slug, role: 'owner', kind: 'organization' },
       workspaces: await workspacesFor(user.id),
     });
   });
@@ -194,7 +196,7 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
     }, invitation.workspaceId);
 
     const workspace = await one<WorkspaceRow>(
-      'select id, name, kind from workspaces where id = $1',
+      'select id, name, slug, kind from workspaces where id = $1',
       [invitation.workspaceId],
     );
     return {

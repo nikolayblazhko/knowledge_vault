@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { one, query, withTransaction } from '../db.js';
 import { hashPassword, sha256, verifyPassword } from '../crypto.js';
 import { HttpError, parseInput } from '../http.js';
+import { workspaceSlug } from '../slug.js';
 import {
   SESSION_COOKIE,
   createSession,
@@ -51,8 +52,8 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
         [userId, body.email, body.name, passwordHash, isSystemAdmin],
       );
       await client.query(
-        "insert into workspaces (id, name, kind) values ($1, $2, 'personal')",
-        [workspaceId, 'Личное пространство'],
+        "insert into workspaces (id, name, slug, kind) values ($1, $2, $3, 'personal')",
+        [workspaceId, 'Личное пространство', workspaceSlug('Личное пространство', workspaceId)],
       );
       await client.query(
         'insert into memberships (workspace_id, user_id, role) values ($1, $2, $3)',

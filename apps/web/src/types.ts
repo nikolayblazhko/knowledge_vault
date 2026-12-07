@@ -8,6 +8,7 @@ export type User = {
 export type Workspace = {
   id: string;
   name: string;
+  slug: string;
   role: string;
   kind: 'personal' | 'organization';
   vaultsCount?: number;
