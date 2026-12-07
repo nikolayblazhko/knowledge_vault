@@ -97,6 +97,8 @@ export type SearchResult = {
   title: string;
   snippet: string | null;
   type: string | null;
+  vaultId?: string;
+  vaultName?: string;
 };
 
 export type Tab = { path: string; title: string; dirty?: boolean };

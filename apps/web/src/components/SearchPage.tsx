@@ -1,15 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api, describeError } from '../api';
 import type { SearchResult } from '../types';
-import { PagesIcon, SearchIcon } from '../icons';
+import { BookIcon, PagesIcon, SearchIcon } from '../icons';
 import { TERMS } from '../i18n';
+
+type Scope = 'current' | 'organization';
 
 type Props = {
   vaultId: string;
+  vaultName: string;
+  workspaceId: string;
   folders: string[];
   query: string;
   onQueryChange: (query: string) => void;
-  onOpen: (path: string) => void;
+  onOpen: (vaultId: string, path: string) => void;
 };
 
 function pageName(path: string): string {
@@ -35,11 +39,27 @@ function Snippet({ text }: { text: string }) {
   return <>{nodes}</>;
 }
 
-export function SearchPage({ vaultId, folders, query, onQueryChange, onOpen }: Props) {
+export function SearchPage({
+  vaultId,
+  vaultName,
+  workspaceId,
+  folders,
+  query,
+  onQueryChange,
+  onOpen,
+}: Props) {
+  const [scope, setScope] = useState<Scope>('current');
   const [folder, setFolder] = useState('');
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setScope('current');
+    setFolder('');
+    setResults(null);
+    setError(null);
+  }, [vaultId]);
 
   useEffect(() => {
     const text = query.trim();
@@ -54,10 +74,20 @@ export function SearchPage({ vaultId, folders, query, onQueryChange, onOpen }: P
     setLoading(true);
     setError(null);
     const timer = window.setTimeout(() => {
-      api
-        .search(vaultId, text, folder)
+      const request =
+        scope === 'organization'
+          ? api.searchWorkspace(workspaceId, text)
+          : api.search(vaultId, text);
+      request
         .then((response) => {
-          if (!cancelled) setResults(response.results);
+          if (cancelled) return;
+          setResults(
+            response.results.map((result) =>
+              scope === 'organization'
+                ? result
+                : { ...result, vaultId, vaultName },
+            ),
+          );
         })
         .catch((err) => {
           if (!cancelled) {
@@ -74,7 +104,14 @@ export function SearchPage({ vaultId, folders, query, onQueryChange, onOpen }: P
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [vaultId, query, folder]);
+  }, [vaultId, vaultName, workspaceId, query, scope]);
+
+  const changeScope = (next: Scope) => {
+    if (next === scope) return;
+    setScope(next);
+    setResults(null);
+    setError(null);
+  };
 
   return (
     <div className="knowledge-page search-page">
@@ -85,9 +122,30 @@ export function SearchPage({ vaultId, folders, query, onQueryChange, onOpen }: P
         <div className="knowledge-title-row">
           <div>
             <h1>Поиск</h1>
-            <p>Поиск по заголовкам и тексту всех страниц текущего {TERMS.repositoryGenitive}.</p>
+            <p>
+              {scope === 'organization'
+                ? `Поиск по заголовкам и тексту всех ${TERMS.repositoryPluralGenitive} ${TERMS.organizationGenitive}.`
+                : `Поиск по заголовкам и тексту всех страниц текущего ${TERMS.repositoryGenitive}.`}
+            </p>
           </div>
         </div>
+      </div>
+
+      <div className="search-page-scope" role="group" aria-label="Область поиска">
+        <button
+          className={scope === 'current' ? 'filter-chip active' : 'filter-chip'}
+          aria-pressed={scope === 'current'}
+          onClick={() => changeScope('current')}
+        >
+          Текущий {TERMS.repositoryLower}
+        </button>
+        <button
+          className={scope === 'organization' ? 'filter-chip active' : 'filter-chip'}
+          aria-pressed={scope === 'organization'}
+          onClick={() => changeScope('organization')}
+        >
+          Вся {TERMS.organizationLower}
+        </button>
       </div>
 
       <div className="search-page-form">
@@ -101,23 +159,25 @@ export function SearchPage({ vaultId, folders, query, onQueryChange, onOpen }: P
           />
           {loading && <span className="search-page-spinner">…</span>}
         </label>
-        <div className="search-page-folders">
-          <button
-            className={folder === '' ? 'filter-chip active' : 'filter-chip'}
-            onClick={() => setFolder('')}
-          >
-            Везде
-          </button>
-          {folders.map((value) => (
+        {scope === 'current' && (
+          <div className="search-page-folders">
             <button
-              key={value}
-              className={folder === value ? 'filter-chip active' : 'filter-chip'}
-              onClick={() => setFolder(folder === value ? '' : value)}
+              className={folder === '' ? 'filter-chip active' : 'filter-chip'}
+              onClick={() => setFolder('')}
             >
-              {value}
+              Везде
             </button>
-          ))}
-        </div>
+            {folders.map((value) => (
+              <button
+                key={value}
+                className={folder === value ? 'filter-chip active' : 'filter-chip'}
+                onClick={() => setFolder(folder === value ? '' : value)}
+              >
+                {value}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {error && <div className="form-error">{error}</div>}
@@ -126,7 +186,11 @@ export function SearchPage({ vaultId, folders, query, onQueryChange, onOpen }: P
         <div className="search-page-empty">
           <SearchIcon />
           <strong>Введите минимум два символа</strong>
-          <p>Поиск идёт по заголовкам и тексту заметок. Можно ограничить папкой.</p>
+          <p>
+            {scope === 'organization'
+              ? `Поиск идёт по заголовкам и тексту заметок всех ${TERMS.repositoryPluralGenitive} ${TERMS.organizationGenitive}.`
+              : 'Поиск идёт по заголовкам и тексту заметок. Можно ограничить папкой.'}
+          </p>
         </div>
       ) : loading && results === null ? (
         <div className="knowledge-loading">Ищу по базе…</div>
@@ -134,10 +198,19 @@ export function SearchPage({ vaultId, folders, query, onQueryChange, onOpen }: P
         <div className="search-page-empty">
           <SearchIcon />
           <strong>Ничего не найдено</strong>
-          <p>Попробуйте другой запрос или снимите фильтр по папке.</p>
+          <p>
+            {scope === 'organization'
+              ? 'Попробуйте другой запрос.'
+              : 'Попробуйте другой запрос или снимите фильтр по папке.'}
+          </p>
         </div>
       ) : results ? (
-        <SearchResults results={results} folder={folder} onOpen={onOpen} />
+        <SearchResults
+          results={results}
+          scope={scope}
+          folder={folder}
+          onOpen={onOpen}
+        />
       ) : null}
     </div>
   );
@@ -145,44 +218,85 @@ export function SearchPage({ vaultId, folders, query, onQueryChange, onOpen }: P
 
 function SearchResults({
   results,
+  scope,
   folder,
   onOpen,
 }: {
   results: SearchResult[];
+  scope: Scope;
   folder: string;
-  onOpen: (path: string) => void;
+  onOpen: (vaultId: string, path: string) => void;
 }) {
+  const visible =
+    scope === 'current' && folder
+      ? results.filter(
+          (result) => result.path === folder || result.path.startsWith(`${folder}/`),
+        )
+      : results;
+
+  const groups: { vaultId: string; vaultName: string; items: SearchResult[] }[] = [];
+  for (const result of visible) {
+    const vaultId = result.vaultId ?? '';
+    const vaultName = result.vaultName ?? TERMS.repository;
+    let group = groups.find((entry) => entry.vaultId === vaultId);
+    if (!group) {
+      group = { vaultId, vaultName, items: [] };
+      groups.push(group);
+    }
+    group.items.push(result);
+  }
+
   return (
     <>
       <div className="search-page-count">
-        Найдено: {results.length}
+        Найдено: {visible.length}
         {folder ? ` · папка «${folder}»` : ''}
+        {scope === 'organization' && groups.length > 0
+          ? ` · ${TERMS.repositoryPluralGenitive}: ${groups.length}`
+          : ''}
       </div>
-      {results.length === 0 ? (
+      {visible.length === 0 ? (
         <div className="search-page-empty">
           <SearchIcon />
           <strong>Ничего не найдено</strong>
-          <p>Попробуйте другой запрос.</p>
+          <p>
+            {folder
+              ? 'В выбранной папке ничего не найдено. Снимите фильтр по папке.'
+              : 'Попробуйте другой запрос.'}
+          </p>
         </div>
       ) : (
-        <div className="search-page-results">
-          {results.map((result) => (
-            <button className="search-page-result" key={result.path} onClick={() => onOpen(result.path)}>
-              <span className="search-page-result-icon">
-                <PagesIcon />
-              </span>
-              <span className="search-page-result-body">
-                <strong>{result.title || pageName(result.path)}</strong>
-                <small>{result.path}</small>
-                {result.snippet && (
-                  <span className="search-page-snippet">
-                    <Snippet text={result.snippet} />
+        groups.map((group) => (
+          <div className="search-page-group" key={group.vaultId || group.vaultName}>
+            <div className="search-page-group-head">
+              <BookIcon />
+              <span>{group.vaultName}</span>
+              <span className="search-page-group-count">{group.items.length}</span>
+            </div>
+            <div className="search-page-results">
+              {group.items.map((result) => (
+                <button
+                  className="search-page-result"
+                  key={`${result.vaultId ?? ''}:${result.path}`}
+                  onClick={() => onOpen(result.vaultId ?? '', result.path)}
+                >
+                  <span className="search-page-result-icon">
+                    <PagesIcon />
                   </span>
-                )}
-              </span>
-            </button>
-          ))}
-        </div>
+                  <span className="search-page-result-body">
+                    <strong>{result.title || pageName(result.path)}</strong>
+                    <small>{result.path}</small>
+                    {result.snippet && (
+                      <span className="search-page-snippet">
+                        <Snippet text={result.snippet} />
+                      </span>
+                    )}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))
       )}
     </>
   );

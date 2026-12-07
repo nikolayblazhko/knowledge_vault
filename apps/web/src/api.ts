@@ -499,4 +499,12 @@ export const api = {
         folder ? `&folder=${encodeURIComponent(folder)}` : ''
       }`,
     ),
+
+  searchWorkspace: (workspaceId: string, query: string) =>
+    request<{
+      results: SearchResult[];
+      query: string;
+      scope: 'workspace' | 'vault';
+      vaultId: string | null;
+    }>(`/workspaces/${workspaceId}/search?q=${encodeURIComponent(query)}`),
 };

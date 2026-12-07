@@ -898,6 +898,12 @@
   .health-grid { grid-template-columns: 1fr; }
 }
 
+.search-page-scope {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
 .search-page-form {
   max-width: 900px;
   margin-bottom: 18px;
@@ -957,6 +963,34 @@
   margin-bottom: 8px;
   color: var(--muted);
   font-size: var(--fs-xs);
+}
+
+.search-page-group + .search-page-group {
+  margin-top: 16px;
+}
+
+.search-page-group-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 900px;
+  margin-bottom: 7px;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.search-page-group-head svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--muted);
+}
+
+.search-page-group-count {
+  margin-left: auto;
+  color: var(--faint);
+  font-weight: 400;
 }
 
 .search-page-results {

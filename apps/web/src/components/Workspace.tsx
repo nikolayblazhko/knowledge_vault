@@ -1025,6 +1025,58 @@ export function Workspace({
     [currentId, dirty, note, flushDraft, loadNote, navigate, workspaceId, workspaces],
   );
 
+  const openSearchResult = useCallback(
+    (targetVaultId: string, notePath: string) => {
+      const vaultId = targetVaultId || currentId;
+      if (!vaultId) return;
+      setSystemAdminOpen(false);
+      setMembersWorkspace(null);
+      setActiveAdminId(null);
+      setFolderTocPath(null);
+
+      const workspace = workspaces.find((item) => item.id === workspaceId);
+      if (workspace) {
+        navigate({
+          kind: 'note',
+          workspaceSlug: workspace.slug,
+          vaultId,
+          path: notePath,
+        });
+      }
+
+      if (!/\.md$/i.test(notePath)) {
+        window.open(
+          `/api/vaults/${vaultId}/raw?path=${encodeURIComponent(notePath)}`,
+          '_blank',
+          'noopener',
+        );
+        return;
+      }
+
+      if (vaultId !== currentId) {
+        flushDraft();
+        localStorage.setItem(LAST_VAULT, vaultId);
+        setCurrentId(vaultId);
+      }
+
+      setMainView('note');
+      setJumpLine(null);
+      if (vaultId === currentId && note?.path === notePath) return;
+      if (dirty && note && notePath !== note.path) flushDraft();
+      void loadNote(vaultId, notePath);
+    },
+    [
+      currentId,
+      dirty,
+      flushDraft,
+      loadNote,
+      navigate,
+      note,
+      workspaceId,
+      workspaces,
+    ],
+  );
+
   // Apply the URL to the workspace state. Every branch is idempotent: it only
   // touches state when the desired view differs from the current one.
   useEffect(() => {
@@ -2688,13 +2740,15 @@ export function Workspace({
           {mainView === 'search' && (
             <SearchPage
               vaultId={activeVault.id}
+              vaultName={activeVault.name}
+              workspaceId={activeVault.workspaceId}
               folders={collections.map((collection) => collection.path)}
               query={searchQuery}
               onQueryChange={(value) => {
                 setSearchQuery(value);
                 navigate({ kind: 'search', query: value }, { replace: true });
               }}
-              onOpen={openNote}
+              onOpen={openSearchResult}
             />
           )}
 
