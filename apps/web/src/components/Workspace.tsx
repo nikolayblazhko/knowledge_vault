@@ -80,6 +80,8 @@ import { OrganizationsDialog } from './OrganizationsDialog';
 import { CopyNoteDialog } from './CopyNoteDialog';
 import { Toast } from './Toast';
 import { WorkspaceTopbar } from './WorkspaceTopbar';
+import { TabsBar } from './TabsBar';
+import { WorkspaceStatusBar } from './WorkspaceStatusBar';
 import { ContextSwitcher } from './ContextSwitcher';
 import { SystemAdminDialog } from './SystemAdminDialog';
 import { SearchBox } from './SearchBox';
@@ -138,27 +140,6 @@ function relocatePath(path: string, from: string, to: string): string {
   if (path === from) return to;
   if (path.startsWith(`${from}/`)) return `${to}${path.slice(from.length)}`;
   return path;
-}
-
-function tabDropTarget(
-  clientX: number,
-  container: HTMLElement,
-): { path: string; side: 'before' | 'after' } | null {
-  const elements = Array.from(container.querySelectorAll<HTMLElement>('.tab'));
-  if (elements.length === 0) return null;
-
-  for (const element of elements) {
-    const path = element.dataset.tabPath;
-    if (!path) continue;
-    const rect = element.getBoundingClientRect();
-    if (clientX < rect.left + rect.width / 2) {
-      return { path, side: 'before' };
-    }
-  }
-
-  const last = elements[elements.length - 1];
-  const path = last?.dataset.tabPath;
-  return path ? { path, side: 'after' } : null;
 }
 
 function findTreeNode(nodes: TreeNode[], path: string): TreeNode | null {
@@ -2298,136 +2279,20 @@ export function Workspace({
         <main className={panelOpen ? 'workspace has-panel' : 'workspace'}>
           {mainView === 'note' && (
           <>
-          {tabs.length > 1 && (
-          <div
-            className="tabs"
-            role="tablist"
-            aria-label="Открытые заметки"
-            onDragOver={(event) => {
-              if (!dragTab) return;
-              if ((event.target as HTMLElement).closest('.tab')) return;
-              event.preventDefault();
-              const target = tabDropTarget(event.clientX, event.currentTarget);
-              if (target) setDropTarget(target);
-            }}
-            onDragLeave={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node)) {
-                setDropTarget(null);
-              }
-            }}
-            onDrop={(event) => {
-              if (!dragTab) return;
-              if ((event.target as HTMLElement).closest('.tab')) return;
-              event.preventDefault();
-              const target = tabDropTarget(event.clientX, event.currentTarget);
-              if (target) reorderTabs(dragTab, target.path, target.side);
-              setDragTab(null);
-              setDropTarget(null);
-            }}
-          >
-            {tabs.map((tab) => (
-              <div
-                key={tab.path}
-                ref={(element) => {
-                  if (element) tabElementsRef.current.set(tab.path, element);
-                  else tabElementsRef.current.delete(tab.path);
-                }}
-                className={[
-                  'tab',
-                  tab.path === activePath ? 'active' : '',
-                  dragTab === tab.path ? 'dragging' : '',
-                  dropTarget?.path === tab.path && dragTab !== tab.path
-                    ? `drop-${dropTarget.side}`
-                    : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                role="tab"
-                aria-selected={tab.path === activePath}
-                onClick={() => openNote(tab.path)}
-                onAuxClick={(event) => {
-                  if (event.button === 1) {
-                    event.preventDefault();
-                    closeTab(tab.path);
-                  }
-                }}
-                onContextMenu={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setTabMenu({
-                    path: tab.path,
-                    x: Math.min(event.clientX, window.innerWidth - 230),
-                    y: Math.min(event.clientY, window.innerHeight - 190),
-                  });
-                }}
-                draggable
-                onDragStart={(event) => {
-                  const snapshot = new Map<string, DOMRect>();
-                  for (const [path, element] of tabElementsRef.current) {
-                    snapshot.set(path, element.getBoundingClientRect());
-                  }
-                  flipSnapshotRef.current = snapshot;
-                  setDragTab(tab.path);
-                  event.dataTransfer.setData('text/plain', tab.path);
-                  event.dataTransfer.effectAllowed = 'move';
-                }}
-                onDragOver={(event) => {
-                  if (!dragTab || dragTab === tab.path) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  const side =
-                    event.clientX < rect.left + rect.width / 2 ? 'before' : 'after';
-                  setDropTarget({ path: tab.path, side });
-                }}
-                onDragLeave={(event) => {
-                  if (event.currentTarget.contains(event.relatedTarget as Node)) return;
-                  setDropTarget((current) =>
-                    current?.path === tab.path ? null : current,
-                  );
-                }}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  if (!dragTab || dragTab === tab.path) {
-                    flipSnapshotRef.current = null;
-                    setDragTab(null);
-                    setDropTarget(null);
-                    return;
-                  }
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  const side =
-                    event.clientX < rect.left + rect.width / 2 ? 'before' : 'after';
-                  reorderTabs(dragTab, tab.path, side);
-                  setDragTab(null);
-                  setDropTarget(null);
-                }}
-                onDragEnd={() => {
-                  setDragTab(null);
-                  setDropTarget(null);
-                  window.setTimeout(() => {
-                    flipSnapshotRef.current = null;
-                  }, 0);
-                }}
-                title={tab.path}
-                data-tab-path={tab.path}
-              >
-                <span className="tab-name">{tab.title}</span>
-                {tab.dirty && <span className="tab-dirty" />}
-                <button
-                  className="tab-close"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    closeTab(tab.path);
-                  }}
-                  aria-label="Закрыть вкладку"
-                >
-                  <XIcon width={12} height={12} />
-                </button>
-              </div>
-            ))}
-          </div>
-          )}
+          <TabsBar
+            tabs={tabs}
+            activePath={activePath}
+            dragTab={dragTab}
+            dropTarget={dropTarget}
+            tabElementsRef={tabElementsRef}
+            flipSnapshotRef={flipSnapshotRef}
+            onOpen={openNote}
+            onClose={closeTab}
+            onMenu={(path, x, y) => setTabMenu({ path, x, y })}
+            onDragTab={setDragTab}
+            onDropTarget={setDropTarget}
+            onReorder={reorderTabs}
+          />
 
           <div className={splitOpen ? 'workspace-body split-open' : 'workspace-body'}>
             <div className={splitOpen ? 'editor-pane split-pane' : 'editor-pane'}>
@@ -2693,45 +2558,15 @@ export function Workspace({
         </main>
       </div>
 
-      <footer className="statusbar">
-        <div className="sb-left">
-          <span className="sb-item">
-            <BranchIcon />
-            {status?.branch ?? activeVault.defaultBranch}
-          </span>
-          <span className="sb-sep" />
-          <span className="sb-item">
-            <span className={`state-dot ${syncState}`} />
-            {syncLabel}
-          </span>
-          <span className="sb-sep" />
-          <span className="sb-item">
-            {activeVault.notesCount} {pluralNotes(activeVault.notesCount)}
-          </span>
-        </div>
-        <div className="sb-right">
-          {note && (
-            <>
-              <span className="sb-item">{words} слов</span>
-              <span className="sb-sep" />
-            </>
-          )}
-          <span className="sb-item">Markdown</span>
-          {busy && (
-            <>
-              <span className="sb-sep" />
-              <span className="sb-item">
-                <IconSpinner className="spin" />
-                {busy === 'save'
-                  ? 'Сохраняю'
-                  : busy === 'sync'
-                    ? 'Синхронизирую'
-                    : 'Загружаю'}
-              </span>
-            </>
-          )}
-        </div>
-      </footer>
+      <WorkspaceStatusBar
+        branch={status?.branch ?? activeVault.defaultBranch}
+        syncState={syncState}
+        syncLabel={syncLabel}
+        notesCount={activeVault.notesCount}
+        hasNote={Boolean(note)}
+        words={words}
+        busy={busy}
+      />
 
       {historyOpen && (
         <HistoryPanel
