@@ -40,7 +40,7 @@ export type ViewMode = 'reading' | 'live' | 'source';
 
 type PageLink = { path: string; title: string };
 
-type Props = {
+export type NoteViewProps = {
   vaultId: string;
   note: Note | null;
   mode: ViewMode;
@@ -140,7 +140,7 @@ export function NoteView({
   onMakeInstruction,
   onEditInstruction,
   instructionNav,
-}: Props) {
+}: NoteViewProps) {
   // Render Markdown only when it is actually visible. In Live/Source the
   // editor is the only view, so re-parsing the whole note on every keystroke
   // just blocks typing.

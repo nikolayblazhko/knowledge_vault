@@ -10,7 +10,7 @@ import { api, describeError } from '../api';
 import type { Note, NoteLinks } from '../types';
 import { BookIcon, LinkIcon, XIcon } from '../icons';
 
-type Props = {
+export type ContextPanelProps = {
   vaultId: string;
   notePath: string | null;
   note: Note | null;
@@ -88,7 +88,7 @@ export function ContextPanel({
   onClose,
   onResizeStart,
   onResizeReset,
-}: Props) {
+}: ContextPanelProps) {
   const [tab, setTab] = useState<'links' | 'outline'>('outline');
   const [activeHeading, setActiveHeading] = useState(0);
   const [links, setLinks] = useState<NoteLinks | null>(null);

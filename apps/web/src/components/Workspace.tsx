@@ -72,9 +72,9 @@ import { readFavorites, writeFavorites } from '../favorites';
 import { instructionSkeleton, updateInstructionContent } from '../routeTemplate';
 import { PathPreviewDialog } from './PathPreviewDialog';
 import { ConfirmDialog } from './ConfirmDialog';
-import { ContextPanel } from './ContextPanel';
 import { HistoryPanel } from './HistoryPanel';
-import { NoteView, type ViewMode } from './NoteView';
+import type { ViewMode } from './NoteView';
+import { NoteArea } from './NoteArea';
 import { WorkspaceEmpty } from './WorkspaceEmpty';
 import { OrganizationsDialog } from './OrganizationsDialog';
 import { CopyNoteDialog } from './CopyNoteDialog';
@@ -2281,171 +2281,153 @@ export function Workspace({
             onReorder={reorderTabs}
           />
 
-          <div className={splitOpen ? 'workspace-body split-open' : 'workspace-body'}>
-            <div className={splitOpen ? 'editor-pane split-pane' : 'editor-pane'}>
-              {error && (
-                <div className="banner error">
-                  <AlertIcon />
-                  <span className="grow">{error}</span>
-                  <button className="icon-btn" onClick={() => setError(null)} aria-label="Скрыть">
-                    <XIcon />
-                  </button>
-                </div>
-              )}
-
-              <NoteView
-                vaultId={activeVault.id}
-                note={note}
-                mode={mode}
-                draft={draft}
-                dirty={dirty}
-                saving={busy === 'save'}
-                conflict={conflict}
-                hasNotes={hasNotes}
-                onMode={setMode}
-                onDraft={changeDraft}
-                onSave={(force) => void save(force)}
-                onReload={() => {
-                  if (currentId && note) void loadNote(currentId, note.path);
-                }}
-                onWiki={openWiki}
-                onOpenNote={openNote}
-                onHistory={() => {
-                  setHistoryPath(activePath);
-                  setHistoryOpen(true);
-                }}
-                onCreate={() => setCreateDialog({ kind: 'note', dir: activeDir })}
-                onAttach={attachFile}
-                wikiTargets={wikiTargets}
-                wikiExists={wikiExists}
-                spellcheck={userSettings?.editor.spellcheck ?? true}
-                wikiAutocomplete={userSettings?.editor.wikiAutocomplete ?? true}
-                savedAt={lastSavedAt}
-                draftSavedAt={draftSavedAt}
-                draftSaving={draftSaving}
-                recoveredDraft={recoveredDraft}
-                onRestoreDraft={restoreDraft}
-                onDiscardDraft={discardRecoveredDraft}
-                onRevert={() => setRevertOpen(true)}
-                onRevealPath={revealInTree}
-                onCopyToOrganization={
-                  currentWorkspace?.kind === 'personal' &&
-                  organizationWorkspaces.length > 0 &&
-                  note
-                    ? async () => {
-                        if (dirty && !(await save())) return;
-                        setCopySource({
-                          vaultId: activeVault.id,
-                          path: note.path,
-                          title: note.title || note.path,
-                          kind: 'note',
-                        });
-                      }
-                    : undefined
-                }
-                jumpLine={jumpLine}
-                onJumpHandled={() => setJumpLine(null)}
-                onSplit={toggleSplit}
-                splitActive={splitOpen}
-                panelOpen={panelOpen}
-                onTogglePanel={() => {
-                  if (splitOpen) setSplitOpen(false);
-                  setPanelOpen((value) => !value);
-                }}
-                saveError={saveError}
-                onRetrySave={() => void save()}
-                onClose={() => {
-                  if (activePath) closeTab(activePath);
-                }}
-                previousPage={previousPage}
-                nextPage={nextPage}
-                favorite={note ? favorites.includes(note.path) : false}
-                onToggleFavorite={() => {
-                  if (note) toggleFavorite(note.path);
-                }}
-                onMakeInstruction={makeCurrentInstruction}
-                onEditInstruction={editActiveInstruction}
-                instructionNav={instructionNav}
-              />
-            </div>
-
-            {splitOpen && (
-              <div
-                className="editor-pane split-pane split-secondary"
-                onKeyDownCapture={(event) => {
-                  const mod = event.metaKey || event.ctrlKey;
-                  if (mod && event.key.toLowerCase() === 's') {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    void saveSplit();
+          <NoteArea
+            splitOpen={splitOpen}
+            panelOpen={panelOpen}
+            error={error}
+            onDismissError={() => setError(null)}
+            onSaveSplit={() => void saveSplit()}
+            primary={{
+              vaultId: activeVault.id,
+              note,
+              mode,
+              draft,
+              dirty,
+              saving: busy === 'save',
+              conflict,
+              hasNotes,
+              onMode: setMode,
+              onDraft: changeDraft,
+              onSave: (force) => void save(force),
+              onReload: () => {
+                if (currentId && note) void loadNote(currentId, note.path);
+              },
+              onWiki: openWiki,
+              onOpenNote: openNote,
+              onHistory: () => {
+                setHistoryPath(activePath);
+                setHistoryOpen(true);
+              },
+              onCreate: () => setCreateDialog({ kind: 'note', dir: activeDir }),
+              onAttach: attachFile,
+              wikiTargets,
+              wikiExists,
+              spellcheck: userSettings?.editor.spellcheck ?? true,
+              wikiAutocomplete: userSettings?.editor.wikiAutocomplete ?? true,
+              savedAt: lastSavedAt,
+              draftSavedAt,
+              draftSaving,
+              recoveredDraft,
+              onRestoreDraft: restoreDraft,
+              onDiscardDraft: discardRecoveredDraft,
+              onRevert: () => setRevertOpen(true),
+              onRevealPath: revealInTree,
+              onCopyToOrganization:
+                currentWorkspace?.kind === 'personal' &&
+                organizationWorkspaces.length > 0 &&
+                note
+                  ? async () => {
+                      if (dirty && !(await save())) return;
+                      setCopySource({
+                        vaultId: activeVault.id,
+                        path: note.path,
+                        title: note.title || note.path,
+                        kind: 'note',
+                      });
+                    }
+                  : undefined,
+              jumpLine,
+              onJumpHandled: () => setJumpLine(null),
+              onSplit: toggleSplit,
+              splitActive: splitOpen,
+              panelOpen,
+              onTogglePanel: () => {
+                if (splitOpen) setSplitOpen(false);
+                setPanelOpen((value) => !value);
+              },
+              saveError,
+              onRetrySave: () => void save(),
+              onClose: () => {
+                if (activePath) closeTab(activePath);
+              },
+              previousPage,
+              nextPage,
+              favorite: note ? favorites.includes(note.path) : false,
+              onToggleFavorite: () => {
+                if (note) toggleFavorite(note.path);
+              },
+              onMakeInstruction: makeCurrentInstruction,
+              onEditInstruction: editActiveInstruction,
+              instructionNav,
+            }}
+            secondary={
+              splitOpen
+                ? {
+                    vaultId: activeVault.id,
+                    note: splitNote,
+                    mode: splitMode,
+                    draft: splitDraft,
+                    dirty: splitDirty,
+                    saving: splitSaving,
+                    conflict: splitConflict,
+                    hasNotes,
+                    onMode: setSplitMode,
+                    onDraft: (value) => {
+                      setSplitDraft(value);
+                      setSplitDirty(value !== (splitNote?.content ?? ''));
+                    },
+                    onSave: (force) => void saveSplit(force),
+                    onReload: () => {
+                      if (currentId && splitPath) void loadSplit(currentId, splitPath);
+                    },
+                    onWiki: openWikiInSplit,
+                    onOpenNote: openInSplit,
+                    onHistory: () => {
+                      setHistoryPath(splitPath);
+                      setHistoryOpen(true);
+                    },
+                    onCreate: () => setCreateDialog({ kind: 'note', dir: activeDir }),
+                    onAttach: attachSplitFile,
+                    wikiTargets,
+                    wikiExists,
+                    spellcheck: userSettings?.editor.spellcheck ?? true,
+                    wikiAutocomplete: userSettings?.editor.wikiAutocomplete ?? true,
+                    savedAt: splitLastSavedAt,
+                    draftSavedAt: splitDraftSavedAt,
+                    recoveredDraft: splitRecoveredDraft,
+                    onRestoreDraft: restoreSplitDraft,
+                    onDiscardDraft: discardSplitDraft,
+                    onRevert: revertSplit,
+                    onRevealPath: revealInTree,
+                    jumpLine: null,
+                    onJumpHandled: () => undefined,
+                    onSplit: () => closeSplit(),
+                    splitActive: true,
+                    panelOpen,
+                    onTogglePanel: () => {
+                      if (splitOpen) setSplitOpen(false);
+                      setPanelOpen((value) => !value);
+                    },
                   }
-                }}
-              >
-                <NoteView
-                  vaultId={activeVault.id}
-                  note={splitNote}
-                  mode={splitMode}
-                  draft={splitDraft}
-                  dirty={splitDirty}
-                  saving={splitSaving}
-                  conflict={splitConflict}
-                  hasNotes={hasNotes}
-                  onMode={setSplitMode}
-                  onDraft={(value) => {
-                    setSplitDraft(value);
-                    setSplitDirty(value !== (splitNote?.content ?? ''));
-                  }}
-                  onSave={(force) => void saveSplit(force)}
-                  onReload={() => {
-                    if (currentId && splitPath) void loadSplit(currentId, splitPath);
-                  }}
-                  onWiki={openWikiInSplit}
-                  onOpenNote={openInSplit}
-                  onHistory={() => {
-                    setHistoryPath(splitPath);
-                    setHistoryOpen(true);
-                  }}
-                  onCreate={() => setCreateDialog({ kind: 'note', dir: activeDir })}
-                  onAttach={attachSplitFile}
-                  wikiTargets={wikiTargets}
-                  wikiExists={wikiExists}
-                  spellcheck={userSettings?.editor.spellcheck ?? true}
-                  wikiAutocomplete={userSettings?.editor.wikiAutocomplete ?? true}
-                    savedAt={splitLastSavedAt}
-                  draftSavedAt={splitDraftSavedAt}
-                  recoveredDraft={splitRecoveredDraft}
-                  onRestoreDraft={restoreSplitDraft}
-                  onDiscardDraft={discardSplitDraft}
-                  onRevert={revertSplit}
-                  onRevealPath={revealInTree}
-                  jumpLine={null}
-                  onJumpHandled={() => undefined}
-                  onSplit={() => closeSplit()}
-                  splitActive
-                  panelOpen={panelOpen}
-                  onTogglePanel={() => {
-                    if (splitOpen) setSplitOpen(false);
-                    setPanelOpen((value) => !value);
-                  }}
-                />
-              </div>
-            )}
-
-            {panelOpen && !splitOpen && (
-              <ContextPanel
-                vaultId={activeVault.id}
-                notePath={activePath}
-                note={note}
-                content={dirty ? draft : (note?.content ?? '')}
-                mode={mode}
-                onOpenNote={openNote}
-                instructions={noteInstructions}
-                onClose={() => setPanelOpen(false)}
-                onResizeStart={startResize('panel')}
-                onResizeReset={() => setPanelWidth(300)}
-              />
-            )}
-          </div>
+                : null
+            }
+            context={
+              panelOpen && !splitOpen
+                ? {
+                    vaultId: activeVault.id,
+                    notePath: activePath,
+                    note,
+                    content: dirty ? draft : (note?.content ?? ''),
+                    mode,
+                    onOpenNote: openNote,
+                    instructions: noteInstructions,
+                    onClose: () => setPanelOpen(false),
+                    onResizeStart: startResize('panel'),
+                    onResizeReset: () => setPanelWidth(300),
+                  }
+                : null
+            }
+          />
           </>
           )}
 
