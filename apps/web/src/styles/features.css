@@ -155,7 +155,7 @@
 
 .member-remove {
   color: var(--muted);
-  font-size: 16px;
+  font-size: var(--fs-body);
 }
 
 .member-remove:hover {
@@ -240,7 +240,7 @@
 
 .empty-workspace-card h1 {
   margin: 9px 0 8px;
-  font-size: 25px;
+  font-size: var(--fs-h3);
   line-height: 1.2;
   letter-spacing: -.03em;
 }
@@ -394,7 +394,7 @@
 }
 
 .system-stat strong {
-  font-size: 20px;
+  font-size: var(--fs-xl);
   font-weight: 650;
   letter-spacing: -.04em;
 }
@@ -731,13 +731,13 @@
 
 @media (max-width: 700px) {
   .markdown h1 {
-    font-size: 29px;
+    font-size: var(--fs-2xl);
     line-height: 1.15;
     padding-bottom: 12px;
   }
 
   .markdown > h1 + p {
-    font-size: 15px;
+    font-size: var(--fs-lg);
   }
 }
 
@@ -1352,7 +1352,7 @@
 }
 
 .organization-admin-page .modal-head h2 {
-  font-size: 23px;
+  font-size: var(--fs-h3);
 }
 
 .organization-admin-page .modal {
@@ -1379,7 +1379,7 @@
 
 .access-policy-stats strong {
   display: block;
-  font-size: 20px;
+  font-size: var(--fs-xl);
   letter-spacing: -.04em;
   font-weight: 650;
 }
@@ -2059,7 +2059,7 @@ textarea:focus-visible,
 
 .admin-page-head h2 {
   margin: 0 0 5px;
-  font-size: 21px;
+  font-size: var(--fs-xl);
   letter-spacing: -0.015em;
 }
 
@@ -2112,7 +2112,7 @@ textarea:focus-visible,
 
 .org-admin-head h2 {
   margin: 0 0 5px;
-  font-size: 21px;
+  font-size: var(--fs-xl);
   letter-spacing: -0.015em;
 }
 
@@ -2156,7 +2156,7 @@ textarea:focus-visible,
 }
 
 .org-overview-stats strong {
-  font-size: 20px;
+  font-size: var(--fs-xl);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2251,7 +2251,7 @@ textarea:focus-visible,
 
 .folder-toc-title h1 {
   margin: 0;
-  font-size: 23px;
+  font-size: var(--fs-h3);
   letter-spacing: -0.02em;
 }
 
@@ -2274,7 +2274,7 @@ textarea:focus-visible,
 }
 
 .folder-toc-title-input {
-  font-size: 20px;
+  font-size: var(--fs-xl);
   font-weight: 650;
 }
 
@@ -2437,7 +2437,7 @@ textarea:focus-visible,
   border-radius: 4px;
   background: transparent;
   color: var(--accent);
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 
 .folder-toc-eye.off {

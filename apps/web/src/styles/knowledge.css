@@ -88,7 +88,7 @@
 
 .knowledge-title-row h1 {
   margin: 0 0 7px;
-  font-size: 32px;
+  font-size: var(--fs-h2);
   line-height: 1.15;
   letter-spacing: -0.035em;
   font-weight: 680;
@@ -172,7 +172,7 @@
 .knowledge-continue-arrow {
   margin-left: auto;
   color: var(--accent);
-  font-size: 16px;
+  font-size: var(--fs-body);
 }
 
 .knowledge-columns {
@@ -201,7 +201,7 @@
 
 .knowledge-section-head h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-lg);
   font-weight: 620;
   letter-spacing: -0.015em;
 }
@@ -383,7 +383,7 @@
 
 .knowledge-stat strong {
   color: var(--text);
-  font-size: 17px;
+  font-size: var(--fs-body);
   font-weight: 620;
   letter-spacing: -0.03em;
 }
@@ -666,7 +666,7 @@
 
 .health-summary-card strong {
   color: var(--text);
-  font-size: 22px;
+  font-size: var(--fs-h3);
   font-weight: 650;
   letter-spacing: -0.04em;
 }
@@ -944,7 +944,7 @@
 
 .search-page-spinner {
   color: var(--accent);
-  font-size: 16px;
+  font-size: var(--fs-body);
 }
 
 .search-page-folders {
