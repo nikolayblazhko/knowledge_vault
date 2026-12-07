@@ -4,6 +4,7 @@ import type { Workspace, WorkspaceInvitation, WorkspaceMember } from '../types';
 import { IconSpinner, XIcon } from '../icons';
 import { DepartmentsPanel } from './DepartmentsPanel';
 import { AccessPoliciesPanel } from './AccessPoliciesPanel';
+import { ConfirmDialog } from './ConfirmDialog';
 
 type Props = {
   workspace: Workspace;
@@ -38,6 +39,7 @@ export function WorkspaceMembersDialog({
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [tab, setTab] = useState<'members' | 'departments' | 'access'>('members');
+  const [removeTarget, setRemoveTarget] = useState<WorkspaceMember | null>(null);
 
   const canManage = workspace.role === 'owner' || workspace.role === 'admin';
   const inviteLink = invitation
@@ -111,14 +113,9 @@ export function WorkspaceMembersDialog({
 
   async function removeMember(member: WorkspaceMember) {
     if (!canManage || member.role === 'owner') return;
-    if (!window.confirm(`Удалить ${member.name} из организации?`)) return;
     setError(null);
-    try {
-      await api.removeWorkspaceMember(workspace.id, member.id);
-      await load();
-    } catch (err) {
-      setError(describeError(err));
-    }
+    await api.removeWorkspaceMember(workspace.id, member.id);
+    await load();
   }
 
   return (
@@ -226,7 +223,7 @@ export function WorkspaceMembersDialog({
                 {canManage && member.role !== 'owner' && (
                   <button
                     className="icon-btn member-remove"
-                    onClick={() => void removeMember(member)}
+                    onClick={() => setRemoveTarget(member)}
                     title="Удалить из организации"
                     aria-label={`Удалить ${member.name}`}
                   >
@@ -280,6 +277,17 @@ export function WorkspaceMembersDialog({
           </section>
         )}
       </div>
+
+      {removeTarget && (
+        <ConfirmDialog
+          title="Удалить участника?"
+          message={`${removeTarget.name} потеряет доступ к организации «${workspace.name}».`}
+          confirmLabel="Удалить участника"
+          danger
+          onClose={() => setRemoveTarget(null)}
+          onConfirm={() => removeMember(removeTarget)}
+        />
+      )}
     </div>
   );
 }

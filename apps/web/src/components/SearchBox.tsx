@@ -363,7 +363,7 @@ export function SearchBox({
       ? 'Команда…'
       : mode === 'quick'
         ? 'Перейти к заметке…'
-        : 'Поиск по vault…';
+        : 'Поиск по репозиторию…';
 
   const sectionTitle =
     mode === 'commands' ? 'Команды' : mode === 'quick' ? 'Заметки' : 'Поиск';

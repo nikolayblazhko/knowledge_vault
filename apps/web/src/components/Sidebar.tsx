@@ -519,6 +519,7 @@ function TreeItem({
   setDropDir,
   revealedPath,
 }: ItemProps) {
+  const [dragging, setDragging] = useState(false);
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'F2') {
       event.preventDefault();
@@ -529,9 +530,11 @@ function TreeItem({
   const dragProps = {
     draggable: true,
     onDragStart: (event: DragEvent<HTMLElement>) => {
+      setDragging(true);
       event.dataTransfer.setData('text/plain', node.path);
       event.dataTransfer.effectAllowed = 'move';
     },
+    onDragEnd: () => setDragging(false),
     onContextMenu: (event: MouseEvent) => onMenu(event, node),
   };
 
@@ -544,7 +547,7 @@ function TreeItem({
         <button
           className={`tree-row dir${isDropTarget ? ' drop-target' : ''}${
             activeDir === node.path ? ' selected' : ''
-          }${revealedPath === node.path ? ' revealed' : ''}`}
+          }${revealedPath === node.path ? ' revealed' : ''}${dragging ? ' dragging' : ''}`}
           style={{ paddingLeft: 6 + depth * 14 }}
           onClick={() => {
             onSelectDir(node.path);
@@ -610,7 +613,7 @@ function TreeItem({
     <button
       className={`tree-row file${active ? ' active' : ''}${
         revealedPath === node.path ? ' revealed' : ''
-      }${node.noteType ? ` note-type-${node.noteType}` : ''}`}
+      }${node.noteType ? ` note-type-${node.noteType}` : ''}${dragging ? ' dragging' : ''}`}
       style={{ paddingLeft: 6 + depth * 14 + 18 }}
       onClick={() => onOpen(node.path)}
       title={node.path}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, describeError } from '../api';
 import type { Department, DepartmentMember, WorkspaceMember } from '../types';
 import { IconSpinner, PlusIcon } from '../icons';
+import { ConfirmDialog } from './ConfirmDialog';
 import { pluralRu } from '../utils';
 
 type Props = {
@@ -27,6 +28,7 @@ export function DepartmentsPanel({ workspaceId, members, canManage }: Props) {
   const [membersLoading, setMembersLoading] = useState(false);
   const [addUserId, setAddUserId] = useState('');
   const [addRole, setAddRole] = useState<'head' | 'editor' | 'viewer'>('editor');
+  const [deleteTarget, setDeleteTarget] = useState<Department | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -77,17 +79,10 @@ export function DepartmentsPanel({ workspaceId, members, canManage }: Props) {
 
   async function removeDepartment(department: Department) {
     if (!canManage) return;
-    if (!window.confirm(`Удалить отдел «${department.name}»? Vault’ы останутся в организации.`)) {
-      return;
-    }
     setError(null);
-    try {
-      await api.deleteDepartment(department.id);
-      if (expanded === department.id) setExpanded(null);
-      await load();
-    } catch (err) {
-      setError(describeError(err));
-    }
+    await api.deleteDepartment(department.id);
+    if (expanded === department.id) setExpanded(null);
+    await load();
   }
 
   async function addMember() {
@@ -159,7 +154,7 @@ export function DepartmentsPanel({ workspaceId, members, canManage }: Props) {
       ) : departments.length === 0 ? (
         <div className="system-empty">
           <strong>Отделов пока нет</strong>
-          <p>Создайте отдел, чтобы группировать участников и приватные vault’ы.</p>
+          <p>Создайте отдел, чтобы группировать участников и приватные репозитории.</p>
         </div>
       ) : (
         <div className="department-list">
@@ -187,7 +182,7 @@ export function DepartmentsPanel({ workspaceId, members, canManage }: Props) {
                 {canManage && (
                   <button
                     className="icon-btn member-remove"
-                    onClick={() => void removeDepartment(department)}
+                    onClick={() => setDeleteTarget(department)}
                     title="Удалить отдел"
                     aria-label={`Удалить отдел ${department.name}`}
                   >
@@ -294,6 +289,17 @@ export function DepartmentsPanel({ workspaceId, members, canManage }: Props) {
             </div>
           ))}
         </div>
+      )}
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title="Удалить отдел?"
+          message={`Отдел «${deleteTarget.name}» будет удалён. Репозитории останутся в организации.`}
+          confirmLabel="Удалить отдел"
+          danger
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={() => removeDepartment(deleteTarget)}
+        />
       )}
     </section>
   );

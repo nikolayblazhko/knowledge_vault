@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, describeError } from '../api';
 import type { AdminOverview, AdminUser, AdminWorkspace } from '../types';
 import { IconSpinner, PlusIcon, XIcon } from '../icons';
+import { ConfirmDialog } from './ConfirmDialog';
 import { formatDateTime, pluralRu } from '../utils';
 
 type Props = {
@@ -19,6 +20,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminWorkspace | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -54,14 +56,9 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
   }
 
   async function deleteOrganization(workspace: AdminWorkspace) {
-    if (!window.confirm(`Удалить организацию «${workspace.name}» со всеми репозиториями?`)) return;
     setError(null);
-    try {
-      await api.adminDeleteWorkspace(workspace.id);
-      await load();
-    } catch (err) {
-      setError(describeError(err));
-    }
+    await api.adminDeleteWorkspace(workspace.id);
+    await load();
   }
 
   return (
@@ -149,7 +146,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
                   </span>
                   <button
                     className="btn danger"
-                    onClick={() => void deleteOrganization(workspace)}
+                    onClick={() => setDeleteTarget(workspace)}
                   >
                     Удалить
                   </button>
@@ -181,6 +178,18 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
           </div>
         )}
       </div>
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title="Удалить организацию?"
+          message={`Организация «${deleteTarget.name}» будет удалена вместе со всеми репозиториями и участниками. Это действие необратимо.`}
+          confirmLabel="Удалить организацию"
+          danger
+          confirmationText={deleteTarget.name}
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={() => deleteOrganization(deleteTarget)}
+        />
+      )}
     </div>
   );
 }

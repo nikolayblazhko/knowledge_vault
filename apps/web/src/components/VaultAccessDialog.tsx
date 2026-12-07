@@ -108,10 +108,10 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="modal vault-access" role="dialog" aria-modal="true" aria-label="Доступ к vault">
+      <div className="modal vault-access" role="dialog" aria-modal="true" aria-label="Доступ к репозиторию">
         <div className="modal-head">
           <div>
-            <h2>Доступ к vault</h2>
+            <h2>Доступ к репозиторию</h2>
             <p>{info?.vault.name ?? 'Настройки доступа'}</p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Закрыть"><XIcon /></button>
@@ -125,7 +125,7 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
         ) : info ? (
           <>
             <section className="settings-section">
-              <h3>Кто видит vault</h3>
+              <h3>Кто видит репозиторий</h3>
               {info.vault.workspaceKind === 'personal' ? (
                 <p className="settings-hint">
                   Это личное пространство. Доступ есть только у владельца.
@@ -147,13 +147,13 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
                   aria-pressed={accessMode === 'restricted'}
                 >
                   <strong>Только выбранные</strong>
-                  <span>Доступ получают участники отдела и приглашённые в vault.</span>
+                  <span>Доступ получают участники отдела и приглашённые в репозиторий.</span>
                 </button>
               </div>
               )}
               {!info.canManageWorkspace && (
                 <p className="settings-hint">
-                  Открыть vault всей организации может только администратор организации.
+                  Открыть репозиторий всей организации может только администратор организации.
                 </p>
               )}
             </section>
@@ -220,7 +220,7 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
 
                 {members.length === 0 && !departmentId && (
                   <p className="settings-hint access-warning">
-                    Vault будет доступен только администраторам организации. Добавьте себя или
+                    Репозиторий будет доступен только администраторам организации. Добавьте себя или
                     выберите отдел, чтобы не потерять доступ.
                   </p>
                 )}
@@ -245,7 +245,7 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
                         event.target.value as 'admin' | 'editor' | 'commenter' | 'viewer',
                       )
                     }
-                    aria-label="Роль в vault"
+                    aria-label="Роль в репозитории"
                   >
                     <option value="admin">Администратор</option>
                     <option value="editor">Редактор</option>

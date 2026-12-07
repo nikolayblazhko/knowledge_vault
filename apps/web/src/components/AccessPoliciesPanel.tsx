@@ -45,7 +45,7 @@ export function AccessPoliciesPanel({ workspaceId, onConnectVault }: Props) {
       </div>
 
       <div className="access-policy-head">
-        <div><h3>Политики репозиториев</h3><p>Кто видит каждый vault организации.</p></div>
+        <div><h3>Политики репозиториев</h3><p>Кто видит каждый репозиторий организации.</p></div>
         <button className="btn" onClick={onConnectVault}><PlusIcon /> Новый репозиторий</button>
       </div>
 

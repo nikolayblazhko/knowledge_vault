@@ -1297,7 +1297,7 @@ export function Workspace({
 
   const createInstruction = useCallback(
     async (title: string, description: string, steps: PageSummary[]) => {
-      if (!currentId) throw new Error('Vault не выбран');
+      if (!currentId) throw new Error('Репозиторий не выбран');
       if (instructionEditor) {
         const next = updateInstructionContent(instructionEditor.content, description, steps);
         await api.saveNote(
@@ -1383,7 +1383,7 @@ export function Workspace({
 
   const createEntry = useCallback(
     async (name: string) => {
-      if (!currentId || !createDialog) throw new Error('Vault не выбран');
+      if (!currentId || !createDialog) throw new Error('Репозиторий не выбран');
       const { kind, dir } = createDialog;
 
       if (kind === 'note') {
@@ -2013,7 +2013,7 @@ export function Workspace({
     return (
       <div className="splash">
         <IconSpinner className="spin" />
-        <span>Выбор vault…</span>
+        <span>Выбор репозитория…</span>
       </div>
     );
   }

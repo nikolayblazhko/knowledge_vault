@@ -158,7 +158,7 @@ export function VaultSettingsDialog({
 
         {loading ? (
           <div className="settings-loading">
-            <IconSpinner className="spin" /> Загружаю vault…
+            <IconSpinner className="spin" /> Загружаю репозиторий…
           </div>
         ) : (
           <div className="vault-settings-body">
@@ -166,7 +166,7 @@ export function VaultSettingsDialog({
               <h3>Репозиторий</h3>
 
               <label className="field">
-                <span>Название vault</span>
+                <span>Название репозитория</span>
                 <input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} />
               </label>
 
@@ -218,10 +218,10 @@ export function VaultSettingsDialog({
                   </strong>
                   <p className="settings-hint">
                     {info?.vault.workspaceKind === 'personal'
-                      ? 'Доступ к личному vault есть только у владельца.'
+                      ? 'Доступ к личному репозиторию есть только у владельца.'
                       : accessMode === 'workspace'
-                        ? 'Vault видят все участники организации по своим ролям.'
-                        : 'Доступ получают участники отдела и приглашённые в vault.'}
+                        ? 'Репозиторий видят все участники организации по своим ролям.'
+                        : 'Доступ получают участники отдела и приглашённые в репозиторий.'}
                   </p>
                 </div>
                 {info?.vault.workspaceKind === 'organization' && (
@@ -232,7 +232,7 @@ export function VaultSettingsDialog({
                     title={
                       info?.canManageAccess
                         ? 'Настроить доступ'
-                        : 'Нужны права администратора vault'
+                        : 'Нужны права администратора репозитория'
                     }
                   >
                     Настроить доступ
@@ -276,7 +276,7 @@ export function VaultSettingsDialog({
 
               <div className="danger-row">
                 <div>
-                  <strong>Удалить vault</strong>
+                  <strong>Удалить репозиторий</strong>
                   <p className="settings-hint">
                     База и рабочая копия удаляются. Введите имя «{serverName}» для
                     подтверждения.
@@ -295,7 +295,7 @@ export function VaultSettingsDialog({
                   disabled={deleteBusy || deleteConfirm.trim() !== serverName}
                 >
                   {deleteBusy && <IconSpinner className="spin" />}
-                  Удалить vault
+                  Удалить репозиторий
                 </button>
               </div>
             </section>

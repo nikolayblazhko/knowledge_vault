@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, describeError } from '../api';
+import { MODE_LABELS } from '../i18n';
 import type { UserSettings } from '../types';
 import { IconSpinner, XIcon } from '../icons';
 
@@ -398,9 +399,9 @@ export function SettingsDialog({ userName, userEmail, onClose, onPreview, onSave
                         )
                       }
                     >
-                      <option value="reading">Read</option>
-                      <option value="live">Live preview</option>
-                      <option value="source">Source</option>
+                      <option value="reading">{MODE_LABELS.reading}</option>
+                      <option value="live">{MODE_LABELS.live}</option>
+                      <option value="source">{MODE_LABELS.source}</option>
                     </select>
                   </label>
 

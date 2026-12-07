@@ -26,6 +26,7 @@ import {
   XIcon,
 } from '../icons';
 import { formatDateTime } from '../utils';
+import { MODE_LABELS } from '../i18n';
 import { formatDraftTime, type StoredDraft } from '../drafts';
 import type { MarkdownEditorHandle } from '../editor/MarkdownEditor';
 import type { MarkdownAction } from '../editor/formatActions';
@@ -445,7 +446,7 @@ export function NoteView({
               aria-pressed={mode === 'reading'}
               onClick={() => onMode('reading')}
             >
-              Read
+              {MODE_LABELS.reading}
             </button>
             <button
               className={mode === 'live' ? 'active' : ''}
@@ -460,7 +461,7 @@ export function NoteView({
               aria-pressed={mode === 'source'}
               onClick={() => onMode('source')}
             >
-              Source
+              {MODE_LABELS.source}
             </button>
           </div>
 
@@ -718,7 +719,7 @@ export function NoteView({
 
           <div className="editor-hint">
             {mode === 'reading'
-              ? 'Переключитесь в Live или Source, чтобы править Markdown'
+              ? 'Переключитесь в Live или «Код», чтобы править Markdown'
               : mode === 'live'
                 ? 'Ctrl+S — сохранить · вставьте изображение из буфера · выделите текст для форматирования'
                 : 'Ctrl+S — сохранить · Ctrl+V — вставить изображение · Esc — закрыть панели'}
