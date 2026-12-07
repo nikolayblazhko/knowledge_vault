@@ -1,3 +1,4 @@
+import { Modal } from './Modal';
 import { useState, type FormEvent } from 'react';
 import { describeError } from '../api';
 import { IconSpinner, XIcon } from '../icons';
@@ -38,18 +39,11 @@ export function CreateNoteDialog({
   }
 
   return (
-    <div
-      className="modal-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <Modal
+      ariaLabel={kind === 'folder' ? 'Новая папка' : 'Новая заметка'}
+      onClose={onClose}
+      className="narrow"
     >
-      <div
-        className="modal narrow"
-        role="dialog"
-        aria-modal="true"
-        aria-label={kind === 'folder' ? 'Новая папка' : 'Новая заметка'}
-      >
         <div className="modal-head">
           <div>
             <h2>{kind === 'folder' ? 'Новая папка' : 'Новая заметка'}</h2>
@@ -89,7 +83,6 @@ export function CreateNoteDialog({
             {busy ? 'Создаю…' : kind === 'folder' ? 'Создать папку' : 'Создать заметку'}
           </button>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

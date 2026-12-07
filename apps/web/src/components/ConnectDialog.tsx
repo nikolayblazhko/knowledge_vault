@@ -1,3 +1,4 @@
+import { Modal } from './Modal';
 import { useEffect } from 'react';
 import { ConnectForm } from './ConnectForm';
 import { XIcon } from '../icons';
@@ -19,13 +20,7 @@ export function ConnectDialog({ onClose, onConnected, workspaceId }: Props) {
   }, [onClose]);
 
   return (
-    <div
-      className="modal-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="modal" role="dialog" aria-modal="true" aria-label="Подключить репозиторий">
+    <Modal ariaLabel="Подключить репозиторий" onClose={onClose}>
         <div className="modal-head">
           <div>
             <h2>Подключить репозиторий</h2>
@@ -42,7 +37,6 @@ export function ConnectDialog({ onClose, onConnected, workspaceId }: Props) {
             onClose();
           }}
         />
-      </div>
-    </div>
+    </Modal>
   );
 }

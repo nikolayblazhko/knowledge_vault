@@ -1,3 +1,4 @@
+import { Modal } from './Modal';
 import { useEffect, useState } from 'react';
 import { api, describeError } from '../api';
 import type { PathPreview } from '../types';
@@ -55,18 +56,11 @@ export function PathPreviewDialog({ vaultId, from, to, onClose, onConfirm, onDon
   }
 
   return (
-    <div
-      className="modal-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <Modal
+      ariaLabel="Предпросмотр перемещения"
+      onClose={onClose}
+      className="narrow path-preview"
     >
-      <div
-        className="modal narrow path-preview"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Предпросмотр перемещения"
-      >
         <div className="modal-head">
           <div>
             <h2>{preview?.type === 'dir' ? 'Переместить папку?' : 'Переместить заметку?'}</h2>
@@ -111,8 +105,7 @@ export function PathPreviewDialog({ vaultId, from, to, onClose, onConfirm, onDon
             {busy ? 'Перемещаю…' : 'Переместить'}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 

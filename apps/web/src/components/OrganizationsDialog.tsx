@@ -1,4 +1,5 @@
 import type { Workspace } from '../types';
+import { Modal } from './Modal';
 import { GearIcon, PlusIcon, XIcon } from '../icons';
 
 type Props = {
@@ -26,13 +27,7 @@ export function OrganizationsDialog({
   onCreate,
 }: Props) {
   return (
-    <div
-      className="modal-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="modal organizations-dialog" role="dialog" aria-modal="true" aria-label="Организации">
+    <Modal ariaLabel="Пространства" onClose={onClose} className="organizations-dialog">
         <div className="modal-head">
           <div>
             <h2>Пространства</h2>
@@ -88,7 +83,6 @@ export function OrganizationsDialog({
           </button>
           <button className="btn" onClick={onClose}>Закрыть</button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

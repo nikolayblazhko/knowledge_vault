@@ -1,3 +1,4 @@
+import { Modal } from './Modal';
 import { IconSpinner, XIcon } from '../icons';
 
 type Props = {
@@ -10,18 +11,13 @@ type Props = {
 
 export function UnsavedCloseDialog({ path, busy, onCancel, onSave, onDiscard }: Props) {
   return (
-    <div
-      className="modal-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !busy) onCancel();
+    <Modal
+      ariaLabel="Несохранённые изменения"
+      onClose={() => {
+        if (!busy) onCancel();
       }}
+      className="narrow"
     >
-      <div
-        className="modal narrow"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Несохранённые изменения"
-      >
         <div className="modal-head">
           <div>
             <h2>Несохранённые изменения</h2>
@@ -49,7 +45,6 @@ export function UnsavedCloseDialog({ path, busy, onCancel, onSave, onDiscard }: 
             {busy ? 'Сохраняю…' : 'Сохранить и закрыть'}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

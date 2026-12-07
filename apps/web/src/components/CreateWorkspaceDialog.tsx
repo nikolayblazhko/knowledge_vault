@@ -3,6 +3,7 @@ import { api, describeError } from '../api';
 import type { Vault, Workspace } from '../types';
 import { IconSpinner, XIcon } from '../icons';
 import { ConnectForm } from './ConnectForm';
+import { Modal } from './Modal';
 
 type Props = {
   onClose: () => void;
@@ -44,13 +45,7 @@ export function CreateWorkspaceDialog({ onClose, onCreated }: Props) {
 
   if (workspace) {
     return (
-      <div
-        className="modal-scrim"
-        onMouseDown={(event) => {
-          if (event.target === event.currentTarget) finish();
-        }}
-      >
-        <div className="modal workspace-create" role="dialog" aria-modal="true" aria-label="Репозиторий организации">
+      <Modal ariaLabel="Репозиторий организации" onClose={finish} className="workspace-create">
           <div className="modal-head">
             <div>
               <h2>Репозиторий организации</h2>
@@ -72,19 +67,12 @@ export function CreateWorkspaceDialog({ onClose, onCreated }: Props) {
           <button className="btn block workspace-skip" onClick={() => finish()}>
             Пропустить и настроить позже
           </button>
-        </div>
-      </div>
+      </Modal>
     );
   }
 
   return (
-    <div
-      className="modal-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="modal narrow" role="dialog" aria-modal="true" aria-label="Новая организация">
+    <Modal ariaLabel="Новая организация" onClose={onClose} className="narrow">
         <div className="modal-head">
           <div>
             <h2>Новая организация</h2>
@@ -116,7 +104,6 @@ export function CreateWorkspaceDialog({ onClose, onCreated }: Props) {
             {busy ? 'Создаю…' : 'Продолжить'}
           </button>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

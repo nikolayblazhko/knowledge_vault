@@ -1,3 +1,4 @@
+import { Modal } from './Modal';
 import { useMemo, useState, type FormEvent } from 'react';
 import type { PageSummary } from '../types';
 import { IconSpinner, PagesIcon, PlusIcon, SearchIcon, XIcon } from '../icons';
@@ -97,13 +98,7 @@ export function InstructionBuilderDialog({
   }
 
   return (
-    <div
-      className="modal-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="modal instruction-builder" role="dialog" aria-modal="true" aria-label="Новая инструкция">
+    <Modal ariaLabel="Конструктор инструкции" onClose={onClose} className="instruction-builder">
         <div className="modal-head">
           <div>
             <h2>{editing ? 'Редактировать инструкцию' : 'Новая инструкция'}</h2>
@@ -264,7 +259,6 @@ export function InstructionBuilderDialog({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

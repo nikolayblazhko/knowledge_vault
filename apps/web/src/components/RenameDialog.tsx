@@ -1,3 +1,4 @@
+import { Modal } from './Modal';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { describeError } from '../api';
 import { IconSpinner, XIcon } from '../icons';
@@ -77,13 +78,7 @@ export function RenameDialog({
   }
 
   return (
-    <div
-      className="modal-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="modal narrow" role="dialog" aria-modal="true" aria-label="Переименовать">
+    <Modal ariaLabel="Переименовать" onClose={onClose} className="narrow">
         <div className="modal-head">
           <div>
             <h2>Переименовать</h2>
@@ -127,7 +122,6 @@ export function RenameDialog({
             {busy ? 'Переименовываю…' : 'Переименовать'}
           </button>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }
