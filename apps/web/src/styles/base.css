@@ -1,4 +1,40 @@
 :root {
+  /* typography */
+  --fs-xs: 0.6875rem; /* 11px */
+  --fs-sm: 0.75rem; /* 12px */
+  --fs-md: 0.8125rem; /* 13px */
+  --fs-lg: 0.9375rem; /* 15px */
+  --fs-body: 1rem; /* 16px */
+  --fs-xl: 1.25rem; /* 20px */
+  --fs-2xl: 1.75rem; /* 28px */
+  --fs-h1: 2.3125rem; /* 37px */
+  --fs-h2: 2rem; /* 32px */
+  --fs-h3: 1.4375rem; /* 23px */
+
+  /* spacing */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+
+  /* radii */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  /* stacking */
+  --z-base: 1;
+  --z-sticky: 10;
+  --z-dropdown: 20;
+  --z-overlay: 40;
+  --z-modal: 50;
+  --z-popover: 60;
+  --z-toast: 70;
+  --z-tooltip: 80;
+
+  /* colors */
   --bg-root: #14171b;
   --bg-topbar: #171b20;
   --bg-panel: #181c21;
@@ -11,7 +47,7 @@
   --text: #d7dee8;
   --text-2: #aeb8c6;
   --muted: #8b96a5;
-  --faint: #69737f;
+  --faint: #8792a0;
   --accent: #2dd4bf;
   --link: #7dd3fc;
   --wiki-link: #5eead4;
