@@ -866,7 +866,7 @@
 
 /* ---------- vault access ---------- */
 .vault-access-scrim {
-  z-index: 60;
+  z-index: var(--z-popover);
 }
 
 .vault-access {
@@ -1088,7 +1088,7 @@
 
 .space-menu {
   position: absolute;
-  z-index: 60;
+  z-index: var(--z-popover);
   top: 38px;
   left: 0;
   width: 300px;
@@ -1332,7 +1332,7 @@
   left: calc(45px + var(--sidebar-width, 264px));
   right: 0;
   bottom: 0;
-  z-index: 40;
+  z-index: var(--z-overlay);
   overflow: auto;
   background: var(--bg-root);
 }
