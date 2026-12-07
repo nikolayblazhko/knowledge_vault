@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import type { TreeNode } from '../types';
 import {
   ChevronIcon,
@@ -111,26 +111,6 @@ function TreeItem({
           <FolderIcon className="row-icon" />
           <span className="row-name">{node.name}</span>
         </button>
-        {open && node.children?.map((child) => (
-          <TreeItem
-            key={child.path}
-            node={child}
-            depth={depth + 1}
-            openDirs={openDirs}
-            activePath={activePath}
-            activeDir={activeDir}
-            onSelectDir={onSelectDir}
-            onToggle={onToggle}
-            onOpen={onOpen}
-            onMenu={onMenu}
-            onRename={onRename}
-            onDelete={onDelete}
-            onMove={onMove}
-            dropDir={dropDir}
-            setDropDir={setDropDir}
-            revealedPath={revealedPath}
-          />
-        ))}
       </div>
     );
   }
@@ -159,6 +139,19 @@ function TreeItem({
   );
 }
 
+type Row = { node: TreeNode; depth: number };
+
+function flattenTree(nodes: TreeNode[], openDirs: Set<string>, depth = 0): Row[] {
+  const rows: Row[] = [];
+  for (const node of nodes) {
+    rows.push({ node, depth });
+    if (node.type === 'dir' && openDirs.has(node.path) && node.children?.length) {
+      rows.push(...flattenTree(node.children, openDirs, depth + 1));
+    }
+  }
+  return rows;
+}
+
 export function FileTree({
   tree,
   openDirs,
@@ -178,6 +171,34 @@ export function FileTree({
   onDelete,
   onMove,
 }: Props) {
+  const rows = useMemo(() => flattenTree(tree, openDirs), [tree, openDirs]);
+  const [visibleCount, setVisibleCount] = useState(200);
+  const moreRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    setVisibleCount(200);
+  }, [tree, notesOnly]);
+
+  const forceAll = Boolean(revealedPath);
+  const visibleRows = forceAll ? rows : rows.slice(0, visibleCount);
+  const hidden = rows.length - visibleRows.length;
+
+  useEffect(() => {
+    const element = moreRef.current;
+    if (!element || hidden <= 0) return;
+    const root = element.closest('.tree');
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleCount((count) => count + 200);
+        }
+      },
+      { root, rootMargin: '120px' },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hidden]);
+
   function handleRootDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
     event.stopPropagation();
@@ -216,26 +237,37 @@ export function FileTree({
           {notesOnly ? 'В репозитории нет .md-заметок' : 'В репозитории пока нет файлов'}
         </div>
       ) : (
-        tree.map((node) => (
-          <TreeItem
-            key={node.path}
-            node={node}
-            depth={0}
-            openDirs={openDirs}
-            activePath={activePath}
-            activeDir={activeDir}
-            onSelectDir={onSelectDir}
-            onToggle={onToggle}
-            onOpen={onOpen}
-            onMenu={onMenu}
-            onRename={onRename}
-            onDelete={onDelete}
-            onMove={onMove}
-            dropDir={dropDir}
-            setDropDir={setDropDir}
-            revealedPath={revealedPath}
-          />
-        ))
+        <>
+          {visibleRows.map(({ node, depth }) => (
+            <TreeItem
+              key={node.path}
+              node={node}
+              depth={depth}
+              openDirs={openDirs}
+              activePath={activePath}
+              activeDir={activeDir}
+              onSelectDir={onSelectDir}
+              onToggle={onToggle}
+              onOpen={onOpen}
+              onMenu={onMenu}
+              onRename={onRename}
+              onDelete={onDelete}
+              onMove={onMove}
+              dropDir={dropDir}
+              setDropDir={setDropDir}
+              revealedPath={revealedPath}
+            />
+          ))}
+          {hidden > 0 && (
+            <button
+              ref={moreRef}
+              className="tree-more"
+              onClick={() => setVisibleCount((count) => count + 200)}
+            >
+              Показать ещё {Math.min(200, hidden)}
+            </button>
+          )}
+        </>
       )}
     </div>
   );

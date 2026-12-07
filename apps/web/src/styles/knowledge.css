@@ -1955,10 +1955,6 @@
   background: var(--bg-panel);
 }
 
-.route-step:last-child { border-bottom: 0; }
-
-.route-step:hover { background: var(--accent-soft); }
-
 .route-step.done {
   background: rgba(45, 212, 191, 0.04);
 }

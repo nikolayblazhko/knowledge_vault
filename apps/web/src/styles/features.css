@@ -2055,3 +2055,22 @@ textarea:focus-visible,
   content-visibility: auto;
   contain-intrinsic-size: 48px;
 }
+
+.tree-more {
+  display: block;
+  width: calc(100% - 16px);
+  margin: 6px 8px 10px;
+  padding: 7px 9px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+  text-align: center;
+}
+
+.tree-more:hover {
+  border-color: var(--accent-line);
+  color: var(--text);
+}
