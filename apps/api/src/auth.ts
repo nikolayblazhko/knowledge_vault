@@ -170,6 +170,44 @@ export async function requireVaultAccess(
   return row as VaultAccess & { role: Role };
 }
 
+export type AccessibleVault = { id: string; name: string };
+
+/**
+ * All vaults of a workspace the user can read. Uses the same role resolution as
+ * requireVaultAccess so workspace-wide search never returns a note the user
+ * could not open directly.
+ */
+export async function accessibleVaults(
+  userId: string,
+  workspaceId: string,
+): Promise<AccessibleVault[]> {
+  const result = await query<AccessibleVault>(
+    `select access.id, access.name
+       from (
+         select v.id, v.name,
+                coalesce(
+                  case when wm.role in ('owner', 'admin') then wm.role end,
+                  case when v.access_mode = 'workspace' then wm.role end,
+                  vm.role,
+                  case dm.role
+                    when 'head' then 'admin'
+                    when 'editor' then 'editor'
+                    when 'viewer' then 'viewer'
+                  end
+                ) as role
+           from vaults v
+           join memberships wm on wm.workspace_id = v.workspace_id
+           left join vault_members vm on vm.vault_id = v.id and vm.user_id = $2
+           left join department_members dm on dm.department_id = v.department_id and dm.user_id = $2
+          where v.workspace_id = $1 and wm.user_id = $2
+       ) access
+      where access.role is not null
+      order by access.name asc`,
+    [workspaceId, userId],
+  );
+  return result.rows;
+}
+
 export function acceptsRole(role: Role, minRole: Role): boolean {
   return ROLE_WEIGHT[role] >= ROLE_WEIGHT[minRole];
 }
