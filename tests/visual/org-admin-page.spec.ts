@@ -18,7 +18,12 @@ test('organization administration is a page with the mockup tabs', async ({ page
     const response = await route.fetch();
     const body = await response.json();
     if (body?.user) body.user.isSystemAdmin = false;
-    if (Array.isArray(body?.workspaces)) body.workspaces = [organization];
+    // Keep the real id so the workspace still resolves its vaults and the shell
+    // renders with the user menu; only the organization labels are faked.
+    const real = body?.workspaces?.find((workspace: { kind: string }) => workspace.kind === 'personal');
+    if (Array.isArray(body?.workspaces) && real) {
+      body.workspaces = [{ ...organization, id: real.id }];
+    }
     await route.fulfill({ response, json: body });
   };
 
