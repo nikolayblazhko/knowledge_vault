@@ -6,7 +6,6 @@ const password = process.env.VAULT_TEST_PASSWORD;
 test.skip(!email || !password, 'Set VAULT_TEST_EMAIL and VAULT_TEST_PASSWORD');
 
 const organization = {
-  id: '11111111-1111-1111-1111-111111111111',
   name: 'QA Organization',
   role: 'owner',
   kind: 'organization',
@@ -18,11 +17,11 @@ test('organization administration is a page with the mockup tabs', async ({ page
     const response = await route.fetch();
     const body = await response.json();
     if (body?.user) body.user.isSystemAdmin = false;
-    // Keep the real id so the workspace still resolves its vaults and the shell
-    // renders with the user menu; only the organization labels are faked.
+    // Keep the real id and slug so the workspace still resolves its vaults and
+    // the shell renders with the user menu; only the labels are faked.
     const real = body?.workspaces?.find((workspace: { kind: string }) => workspace.kind === 'personal');
     if (Array.isArray(body?.workspaces) && real) {
-      body.workspaces = [{ ...organization, id: real.id }];
+      body.workspaces = [{ ...real, ...organization }];
     }
     await route.fulfill({ response, json: body });
   };
