@@ -1,5 +1,5 @@
 import { useEffect, useState, type DragEvent } from 'react';
-import { api, describeError } from '../api';
+import { ApiError, api, describeError } from '../api';
 import type { FolderToc } from '../types';
 import { BookIcon, FolderIcon, IconSpinner, PencilIcon, PlusIcon, RefreshIcon } from '../icons';
 import { formatDateTime, pluralRu } from '../utils';
@@ -10,9 +10,17 @@ type Props = {
   onBack: () => void;
   onOpenNote: (path: string) => void;
   onCreateNote: (dir: string) => void;
+  onDenied: (denied: boolean) => void;
 };
 
-export function FolderTocPage({ vaultId, path, onBack, onOpenNote, onCreateNote }: Props) {
+export function FolderTocPage({
+  vaultId,
+  path,
+  onBack,
+  onOpenNote,
+  onCreateNote,
+  onDenied,
+}: Props) {
   const [toc, setToc] = useState<FolderToc | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -32,7 +40,11 @@ export function FolderTocPage({ vaultId, path, onBack, onOpenNote, onCreateNote 
       setTitle(response.folderToc.title);
       setDescription(response.folderToc.description);
     } catch (err) {
-      setError(describeError(err));
+      if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
+        onDenied(true);
+      } else {
+        setError(describeError(err));
+      }
     } finally {
       setLoading(false);
     }

@@ -17,6 +17,7 @@ import {
   BookIcon,
   ColumnsIcon,
   HistoryIcon,
+  LinkIcon,
   MoreIcon,
   PanelIcon,
   PaperclipIcon,
@@ -76,6 +77,7 @@ export type NoteViewProps = {
   panelOpen?: boolean;
   onTogglePanel?: () => void;
   onCopyToOrganization?: () => void;
+  onCopyLink?: () => void;
   saveError?: string | null;
   onRetrySave?: () => void;
   onClose?: () => void;
@@ -122,6 +124,7 @@ export function NoteView({
   panelOpen,
   onTogglePanel,
   onCopyToOrganization,
+  onCopyLink,
   saveError,
   onRetrySave,
   onClose,
@@ -511,6 +514,16 @@ export function NoteView({
                     }}
                   >
                     <PanelIcon /> {panelOpen ? 'Скрыть структуру' : 'Показать структуру'}
+                  </button>
+                )}
+                {onCopyLink && (
+                  <button
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onCopyLink();
+                    }}
+                  >
+                    <LinkIcon /> Скопировать ссылку
                   </button>
                 )}
                 <button

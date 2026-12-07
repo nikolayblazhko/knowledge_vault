@@ -7,6 +7,8 @@ import { TERMS } from '../i18n';
 type Props = {
   vaultId: string;
   folders: string[];
+  query: string;
+  onQueryChange: (query: string) => void;
   onOpen: (path: string) => void;
 };
 
@@ -33,8 +35,7 @@ function Snippet({ text }: { text: string }) {
   return <>{nodes}</>;
 }
 
-export function SearchPage({ vaultId, folders, onOpen }: Props) {
-  const [query, setQuery] = useState('');
+export function SearchPage({ vaultId, folders, query, onQueryChange, onOpen }: Props) {
   const [folder, setFolder] = useState('');
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -95,7 +96,7 @@ export function SearchPage({ vaultId, folders, onOpen }: Props) {
           <input
             autoFocus
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => onQueryChange(event.target.value)}
             placeholder="Например: обновление UserGate, HSM, токены…"
           />
           {loading && <span className="search-page-spinner">…</span>}

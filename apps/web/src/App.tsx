@@ -1,20 +1,45 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
 import { IconSpinner } from './icons';
 import type { AuthSession, Session } from './types';
 import { Login } from './components/Login';
 import { Workspace } from './components/Workspace';
+import { HOME, parseRoute, routeKey, urlFor, type Route } from './router';
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [acceptingInvite, setAcceptingInvite] = useState(false);
+  const [route, setRoute] = useState<Route>(() => parseRoute());
 
   const inviteToken = (() => {
     const match = /^\/invite\/([^/]+)\/?$/.exec(window.location.pathname);
     return match ? decodeURIComponent(match[1]) : null;
   })();
+
+  const navigate = useCallback((next: Route, options?: { replace?: boolean }) => {
+    const url = urlFor(next);
+    const current = window.location.pathname + window.location.search;
+    if (options?.replace) {
+      if (url !== current) window.history.replaceState({}, '', url);
+    } else if (url !== current) {
+      window.history.pushState({}, '', url);
+    }
+    setRoute((previous) => (routeKey(previous) === routeKey(next) ? previous : next));
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => setRoute(parseRoute());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (route.kind === 'unknown' && !inviteToken) {
+      navigate(HOME, { replace: true });
+    }
+  }, [route, inviteToken, navigate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,6 +71,7 @@ export function App() {
           localStorage.setItem('vault.lastWorkspace', result.workspace.id);
         }
         window.history.replaceState({}, '', '/');
+        setRoute(HOME);
         setSession({ user: session.user, workspaces: result.workspaces });
       })
       .catch((err) => {
@@ -81,6 +107,7 @@ export function App() {
           className="btn"
           onClick={() => {
             window.history.replaceState({}, '', '/');
+            setRoute(HOME);
             setInviteError(null);
           }}
         >
@@ -97,8 +124,12 @@ export function App() {
   return (
     <Workspace
       session={authed}
+      route={route}
+      navigate={navigate}
       onLogout={async () => {
         await api.logout().catch(() => undefined);
+        window.history.replaceState({}, '', '/');
+        setRoute(HOME);
         setSession(null);
       }}
     />

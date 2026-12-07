@@ -255,6 +255,46 @@ kbd {
   font-size: var(--fs-md);
 }
 
+.access-denied {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-6);
+  background: var(--bg-root);
+}
+
+.access-denied-card {
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow);
+}
+
+.access-denied-card h1 {
+  margin: 0;
+  font-size: var(--fs-xl);
+  color: var(--text);
+}
+
+.access-denied-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-md);
+  line-height: 1.6;
+}
+
+.access-denied-actions {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+
 .state-dot {
   width: 6px;
   height: 6px;

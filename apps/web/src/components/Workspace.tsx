@@ -79,6 +79,7 @@ import { FolderTocPage } from './FolderTocPage';
 import { ContextSwitcher } from './ContextSwitcher';
 import { SearchBox } from './SearchBox';
 import { Sidebar } from './Sidebar';
+import { HOME, encodePath, routeKey, type Route } from '../router';
 
 const LAST_VAULT = 'vault.lastVault';
 const LAST_WORKSPACE = 'vault.lastWorkspace';
@@ -146,9 +147,13 @@ function findTreeNode(nodes: TreeNode[], path: string): TreeNode | null {
 
 export function Workspace({
   session,
+  route,
+  navigate,
   onLogout,
 }: {
   session: AuthSession;
+  route: Route;
+  navigate: (route: Route, options?: { replace?: boolean }) => void;
   onLogout: () => void | Promise<void>;
 }) {
   const [workspaces, setWorkspaces] = useState<Workspace[]>(session.workspaces);
@@ -256,6 +261,27 @@ export function Workspace({
   const [healthLoading, setHealthLoading] = useState(false);
   const [activity, setActivity] = useState<ActivityCommit[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
+  const [accessIssue, setAccessIssue] = useState<{ title: string; message: string } | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const routeRef = useRef(route);
+  routeRef.current = route;
+  const loadingNotePathRef = useRef<string | null>(null);
+  const failedRouteKeyRef = useRef<string | null>(null);
+
+  const vaultsWorkspaceRef = useRef<string | null>(null);
+
+  const routeWorkspaceSlug =
+    route.kind === 'note' || route.kind === 'folder' || route.kind === 'org-admin'
+      ? route.workspaceSlug
+      : null;
+  const routeWorkspace = useMemo(
+    () =>
+      routeWorkspaceSlug
+        ? workspaces.find((workspace) => workspace.slug === routeWorkspaceSlug) ?? null
+        : null,
+    [workspaces, routeWorkspaceSlug],
+  );
+  const routeVaultId = route.kind === 'note' || route.kind === 'folder' ? route.vaultId : null;
 
   const [renameTarget, setRenameTarget] = useState<string | null>(null);
   const [moveRequest, setMoveRequest] = useState<{ from: string; to: string } | null>(null);
@@ -345,8 +371,29 @@ export function Workspace({
       );
       localStorage.setItem(lastNoteKey(vaultId), notePath);
       setError(null);
+      return true;
     } catch (err) {
+      if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
+        setNote(null);
+        setActivePath(null);
+        setDraft('');
+        setDirty(false);
+        setMainView('home');
+        setAccessIssue(
+          err.status === 403
+            ? {
+                title: 'Нет доступа',
+                message: 'У вас нет прав на просмотр этой страницы в данном хранилище.',
+              }
+            : {
+                title: 'Страница не найдена',
+                message: 'Такой страницы нет — возможно, её переименовали или удалили.',
+              },
+        );
+        return false;
+      }
       setError(describeError(err));
+      return false;
     } finally {
       setBusy(null);
     }
@@ -404,14 +451,44 @@ export function Workspace({
   }, [session.workspaces]);
 
   useEffect(() => {
+    if (!routeWorkspaceSlug) return;
+    if (!routeWorkspace) {
+      setAccessIssue({
+        title: 'Нет доступа',
+        message: 'Организация не найдена или у вас нет доступа к ней.',
+      });
+      return;
+    }
+    if (routeWorkspace.id !== workspaceId) {
+      setAccessIssue(null);
+      setWorkspaceId(routeWorkspace.id);
+    }
+  }, [routeWorkspaceSlug, routeWorkspace, workspaceId]);
+
+  useEffect(() => {
+    if (!routeVaultId || !routeWorkspace || workspaceId !== routeWorkspace.id) return;
+    if (loadingVaults || vaultsWorkspaceRef.current !== workspaceId) return;
+    if (!vaults.some((vault) => vault.id === routeVaultId)) {
+      setAccessIssue({
+        title: 'Нет доступа',
+        message: 'Хранилище не найдено или у вас нет доступа к нему.',
+      });
+      return;
+    }
+    if (currentId !== routeVaultId) setCurrentId(routeVaultId);
+  }, [routeVaultId, routeWorkspace, workspaceId, loadingVaults, vaults, currentId]);
+
+  useEffect(() => {
     if (!workspaceId) {
       setVaults([]);
+      vaultsWorkspaceRef.current = null;
       setLoadingVaults(false);
       return;
     }
 
     let cancelled = false;
     setLoadingVaults(true);
+    vaultsWorkspaceRef.current = null;
     setVaults([]);
     setCurrentId(null);
     (async () => {
@@ -419,8 +496,17 @@ export function Workspace({
         const response = await api.vaults(workspaceId);
         if (cancelled) return;
         setVaults(response.vaults);
+        vaultsWorkspaceRef.current = workspaceId;
         const stored = localStorage.getItem(LAST_VAULT);
-        const next = response.vaults.find((vault) => vault.id === stored) ?? response.vaults[0];
+        const targetRoute = routeRef.current;
+        const deepVaultId =
+          targetRoute.kind === 'note' || targetRoute.kind === 'folder'
+            ? targetRoute.vaultId
+            : null;
+        const next =
+          response.vaults.find((vault) => vault.id === deepVaultId) ??
+          response.vaults.find((vault) => vault.id === stored) ??
+          response.vaults[0];
         if (next) {
           localStorage.setItem(LAST_VAULT, next.id);
           setCurrentId(next.id);
@@ -482,6 +568,17 @@ export function Workspace({
           previous.map((vault) => (vault.id === currentId ? info.vault : vault)),
         );
 
+        const targetRoute = routeRef.current;
+        if (
+          (targetRoute.kind === 'note' || targetRoute.kind === 'folder') &&
+          targetRoute.vaultId === currentId
+        ) {
+          // A deep link wins over restored tabs and the last opened note.
+          tabsVaultRef.current = currentId;
+          setMainView('home');
+          return;
+        }
+
         const savedTabs = readTabs(currentId);
         const validTabs =
           savedTabs?.tabs.filter((path) => pathExists(treeResponse.tree, path)) ?? [];
@@ -509,6 +606,15 @@ export function Workspace({
               : validTabs[0];
           await loadNote(currentId, active);
           setMainView('note');
+          if (routeRef.current.kind === 'home') {
+            const workspace = workspaces.find((item) => item.id === workspaceId);
+            if (workspace) {
+              navigate(
+                { kind: 'note', workspaceSlug: workspace.slug, vaultId: currentId, path: active },
+                { replace: true },
+              );
+            }
+          }
           return;
         }
 
@@ -520,6 +626,15 @@ export function Workspace({
         if (candidate) {
           await loadNote(currentId, candidate);
           setMainView('note');
+          if (routeRef.current.kind === 'home') {
+            const workspace = workspaces.find((item) => item.id === workspaceId);
+            if (workspace) {
+              navigate(
+                { kind: 'note', workspaceSlug: workspace.slug, vaultId: currentId, path: candidate },
+                { replace: true },
+              );
+            }
+          }
         } else {
           setMainView('home');
         }
@@ -767,19 +882,70 @@ export function Workspace({
     setMembersWorkspace(workspace);
   }, []);
 
+  const goHome = useCallback(() => {
+    setMainView('home');
+    setPageFolder('');
+    setFolderTocPath(null);
+    setSystemAdminOpen(false);
+    setMembersWorkspace(null);
+    setActiveAdminId(null);
+    navigate(HOME);
+  }, [navigate]);
+
+  const openSearchPage = useCallback(() => {
+    setFolderTocPath(null);
+    setSystemAdminOpen(false);
+    setMembersWorkspace(null);
+    setActiveAdminId(null);
+    setMainView('search');
+    navigate({ kind: 'search', query: searchQuery });
+  }, [navigate, searchQuery]);
+
+  const showOrganizationAdmin = useCallback(
+    (workspace: Workspace) => {
+      openOrganizationAdmin(workspace);
+      navigate({ kind: 'org-admin', workspaceSlug: workspace.slug });
+    },
+    [openOrganizationAdmin, navigate],
+  );
+
+  const showSystemAdmin = useCallback(() => {
+    openSystemAdmin();
+    navigate({ kind: 'system-admin' });
+  }, [openSystemAdmin, navigate]);
+
+  const showFolderToc = useCallback(
+    (path: string) => {
+      openFolderToc(path);
+      setMainView('home');
+      const workspace = workspaces.find((item) => item.id === workspaceId);
+      if (workspace && currentId) {
+        navigate({
+          kind: 'folder',
+          workspaceSlug: workspace.slug,
+          vaultId: currentId,
+          path,
+        });
+      }
+    },
+    [openFolderToc, navigate, workspaces, workspaceId, currentId],
+  );
+
   const activateAdminTab = useCallback(
     (tab: AdminTab) => {
       setActiveAdminId(tab.id);
       if (tab.kind === 'system') {
         setSystemAdminOpen(true);
         setMembersWorkspace(null);
+        navigate({ kind: 'system-admin' });
         return;
       }
       const workspace = workspaces.find((item) => item.id === tab.workspaceId) ?? null;
       setSystemAdminOpen(false);
       setMembersWorkspace(workspace);
+      if (workspace) navigate({ kind: 'org-admin', workspaceSlug: workspace.slug });
     },
-    [workspaces],
+    [workspaces, navigate],
   );
 
   const closeAdminTab = useCallback(
@@ -792,19 +958,26 @@ export function Workspace({
       if (!fallback) {
         setSystemAdminOpen(false);
         setMembersWorkspace(null);
+        navigate(HOME);
         return;
       }
       if (fallback.kind === 'system') {
         setSystemAdminOpen(true);
         setMembersWorkspace(null);
+        navigate({ kind: 'system-admin' });
         return;
       }
+      const fallbackWorkspace =
+        workspaces.find((workspace) => workspace.id === fallback.workspaceId) ?? null;
       setSystemAdminOpen(false);
-      setMembersWorkspace(
-        workspaces.find((workspace) => workspace.id === fallback.workspaceId) ?? null,
-      );
+      setMembersWorkspace(fallbackWorkspace);
+      if (fallbackWorkspace) {
+        navigate({ kind: 'org-admin', workspaceSlug: fallbackWorkspace.slug });
+      } else {
+        navigate(HOME);
+      }
     },
-    [adminTabs, activeAdminId, workspaces],
+    [adminTabs, activeAdminId, workspaces, navigate],
   );
 
   const openNote = useCallback(
@@ -821,6 +994,15 @@ export function Workspace({
           'noopener',
         );
         return;
+      }
+      const workspace = workspaces.find((item) => item.id === workspaceId);
+      if (workspace) {
+        navigate({
+          kind: 'note',
+          workspaceSlug: workspace.slug,
+          vaultId: currentId,
+          path: notePath,
+        });
       }
       // Keep the live draft when returning from the knowledge views to the
       // note that is already open. Reload it only when it is a different note.
@@ -840,8 +1022,107 @@ export function Workspace({
       if (line) setMode('live');
       void loadNote(currentId, notePath);
     },
-    [currentId, dirty, note, flushDraft, loadNote],
+    [currentId, dirty, note, flushDraft, loadNote, navigate, workspaceId, workspaces],
   );
+
+  // Apply the URL to the workspace state. Every branch is idempotent: it only
+  // touches state when the desired view differs from the current one.
+  useEffect(() => {
+    if (route.kind === 'home') {
+      setAccessIssue(null);
+      setFolderTocPath(null);
+      setSystemAdminOpen(false);
+      setMembersWorkspace(null);
+      setActiveAdminId(null);
+      setMainView('home');
+      return;
+    }
+
+    if (route.kind === 'system-admin') {
+      if (!session.user.isSystemAdmin) {
+        setAccessIssue({
+          title: 'Нет доступа',
+          message: 'Раздел доступен только администратору Vault.',
+        });
+        return;
+      }
+      setAccessIssue(null);
+      setFolderTocPath(null);
+      setMembersWorkspace(null);
+      openSystemAdmin();
+      return;
+    }
+
+    if (route.kind === 'search') {
+      setAccessIssue(null);
+      setFolderTocPath(null);
+      setSystemAdminOpen(false);
+      setMembersWorkspace(null);
+      setActiveAdminId(null);
+      setSearchQuery(route.query);
+      setMainView('search');
+      return;
+    }
+
+    if (route.kind === 'org-admin') {
+      if (!routeWorkspace || workspaceId !== routeWorkspace.id) return;
+      if (routeWorkspace.role !== 'owner' && routeWorkspace.role !== 'admin') {
+        setAccessIssue({
+          title: 'Нет доступа',
+          message: 'Управление организацией доступно только её администраторам.',
+        });
+        return;
+      }
+      setAccessIssue(null);
+      setFolderTocPath(null);
+      openOrganizationAdmin(routeWorkspace);
+      return;
+    }
+
+    if (route.kind !== 'note' && route.kind !== 'folder') return;
+    if (!routeWorkspace || workspaceId !== routeWorkspace.id) return;
+    if (currentId !== route.vaultId) return;
+    if (treeLoadedRef.current !== currentId) return;
+
+    const key = routeKey(route);
+    if (failedRouteKeyRef.current && failedRouteKeyRef.current !== key) {
+      failedRouteKeyRef.current = null;
+    }
+    if (failedRouteKeyRef.current === key) return;
+
+    if (route.kind === 'folder') {
+      setAccessIssue(null);
+      if (folderTocPath !== route.path) openFolderToc(route.path);
+      return;
+    }
+
+    setAccessIssue(null);
+    setFolderTocPath(null);
+    setMainView('note');
+    if (note?.path === route.path) {
+      if (activePath !== route.path) setActivePath(route.path);
+      return;
+    }
+    if (loadingNotePathRef.current === key) return;
+    loadingNotePathRef.current = key;
+    void loadNote(currentId, route.path).then((ok) => {
+      if (!ok) failedRouteKeyRef.current = key;
+      if (loadingNotePathRef.current === key) loadingNotePathRef.current = null;
+    });
+  }, [
+    route,
+    routeWorkspace,
+    workspaceId,
+    currentId,
+    note,
+    activePath,
+    folderTocPath,
+    loadNote,
+    openFolderToc,
+    openSystemAdmin,
+    openOrganizationAdmin,
+    session.user.isSystemAdmin,
+  ]);
 
   const openInSplit = useCallback(
     (notePath: string) => {
@@ -1472,8 +1753,10 @@ export function Workspace({
       flushDraft();
       localStorage.setItem(LAST_WORKSPACE, nextId);
       setWorkspaceId(nextId);
+      setAccessIssue(null);
+      navigate(HOME);
     },
-    [workspaceId, flushDraft],
+    [workspaceId, flushDraft, navigate],
   );
 
   const handleWorkspaceDeleted = useCallback(
@@ -1529,8 +1812,10 @@ export function Workspace({
       flushDraft();
       localStorage.setItem(LAST_VAULT, nextId);
       setCurrentId(nextId);
+      setAccessIssue(null);
+      navigate(HOME);
     },
-    [currentId, flushDraft],
+    [currentId, flushDraft, navigate],
   );
 
   const reorderTabs = useCallback(
@@ -1740,6 +2025,25 @@ export function Workspace({
     return () => window.removeEventListener('keydown', handler);
   }, [save]);
 
+  if (accessIssue) {
+    return (
+      <div className="access-denied">
+        <div className="access-denied-card" role="alert">
+          <h1>{accessIssue.title}</h1>
+          <p>{accessIssue.message}</p>
+          <div className="access-denied-actions">
+            <button type="button" className="btn primary" onClick={goHome}>
+              На главную
+            </button>
+            <button type="button" className="btn" onClick={() => window.location.reload()}>
+              Повторить
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (loadingVaults) {
     return (
       <div className="splash">
@@ -1795,9 +2099,9 @@ export function Workspace({
             onSwitchWorkspace={switchWorkspace}
             onCreateWorkspace={() => setCreateWorkspaceOpen(true)}
             onOrganizations={() => setOrganizationsOpen(true)}
-            onAdmin={(workspace) => openOrganizationAdmin(workspace)}
+            onAdmin={showOrganizationAdmin}
             onConnect={() => setConnectOpen(true)}
-            onSystemAdmin={session.user.isSystemAdmin ? openSystemAdmin : undefined}
+            onSystemAdmin={session.user.isSystemAdmin ? showSystemAdmin : undefined}
             onLogout={() => void onLogout()}
           />
         )}
@@ -1825,7 +2129,7 @@ export function Workspace({
             }}
             onAdmin={(workspace) => {
               setOrganizationsOpen(false);
-              openOrganizationAdmin(workspace);
+              showOrganizationAdmin(workspace);
             }}
             onCreate={() => {
               setOrganizationsOpen(false);
@@ -1896,7 +2200,7 @@ export function Workspace({
             onCreateOrganization={() => setCreateWorkspaceOpen(true)}
             onOrganizations={() => setOrganizationsOpen(true)}
             onAdmin={() => {
-              if (currentWorkspace) openOrganizationAdmin(currentWorkspace);
+              if (currentWorkspace) showOrganizationAdmin(currentWorkspace);
             }}
             onConnect={() => setConnectOpen(true)}
             onSync={() => void sync()}
@@ -1946,7 +2250,7 @@ export function Workspace({
         }}
         onSystemAdmin={() => {
           setMenuOpen(false);
-          openSystemAdmin();
+          showSystemAdmin();
         }}
         onLogout={() => {
           setMenuOpen(false);
@@ -1962,7 +2266,7 @@ export function Workspace({
         <nav className="ribbon" aria-label="Навигация по базе знаний">
           <button
             className={mainView === 'home' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
-            onClick={() => setMainView('home')}
+            onClick={goHome}
             title="Обзор"
             aria-label="Обзор"
           >
@@ -1990,7 +2294,7 @@ export function Workspace({
           </button>
           <button
             className={mainView === 'search' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
-            onClick={() => setMainView('search')}
+            onClick={openSearchPage}
             title="Поиск по базе (Ctrl+K — быстрый)"
             aria-label="Поиск"
           >
@@ -2056,7 +2360,7 @@ export function Workspace({
           onToggleNotesOnly={toggleNotesOnly}
           activeDir={activeDir}
           onSelectDir={setSelectedDir}
-          onOpenFolder={openFolderToc}
+          onOpenFolder={showFolderToc}
           onToggle={toggleDir}
           onCreateNote={(dir) => setCreateDialog({ kind: 'note', dir })}
           onCreateFolder={(dir) => setCreateDialog({ kind: 'folder', dir })}
@@ -2089,17 +2393,14 @@ export function Workspace({
           onResizeReset={() => setSidebarWidth(264)}
           onCollapseAll={() => setOpenDirs(new Set())}
           view={mainView}
-          onOpenHome={() => {
-            setMainView('home');
-            setPageFolder('');
-          }}
+          onOpenHome={goHome}
           onOpenAll={() => {
             setMainView('all');
             setPageFolder('');
           }}
           onOpenFavorites={() => setMainView('favorites')}
           favoritesCount={favorites.length}
-          onOpenSearch={() => setMainView('search')}
+          onOpenSearch={openSearchPage}
           onOpenHealth={() => setMainView('health')}
           onOpenActivity={() => setMainView('activity')}
           onOpen={(path) => {
@@ -2131,9 +2432,16 @@ export function Workspace({
             <FolderTocPage
               vaultId={activeVault.id}
               path={folderTocPath}
-              onBack={() => setFolderTocPath(null)}
+              onBack={goHome}
               onOpenNote={openNote}
               onCreateNote={(dir) => setCreateDialog({ kind: 'note', dir })}
+              onDenied={() => {
+                setFolderTocPath(null);
+                setAccessIssue({
+                  title: 'Нет доступа',
+                  message: 'У вас нет прав на просмотр этой папки в данном хранилище.',
+                });
+              }}
             />
           ) : membersWorkspace ? (
             <WorkspaceMembersDialog
@@ -2227,6 +2535,15 @@ export function Workspace({
                   : undefined,
               jumpLine,
               onJumpHandled: () => setJumpLine(null),
+              onCopyLink: () => {
+                const slug = currentWorkspace?.slug;
+                if (!note || !slug) return;
+                const url = `${window.location.origin}/o/${slug}/${activeVault.id}/n/${encodePath(note.path)}`;
+                void navigator.clipboard.writeText(url).then(
+                  () => setToast('Ссылка скопирована'),
+                  () => setError('Не удалось скопировать ссылку'),
+                );
+              },
               onSplit: toggleSplit,
               splitActive: splitOpen,
               panelOpen,
@@ -2287,6 +2604,15 @@ export function Workspace({
                     onRevealPath: revealInTree,
                     jumpLine: null,
                     onJumpHandled: () => undefined,
+                    onCopyLink: () => {
+                      const slug = currentWorkspace?.slug;
+                      if (!splitNote || !slug) return;
+                      const url = `${window.location.origin}/o/${slug}/${activeVault.id}/n/${encodePath(splitNote.path)}`;
+                      void navigator.clipboard.writeText(url).then(
+                        () => setToast('Ссылка скопирована'),
+                        () => setError('Не удалось скопировать ссылку'),
+                      );
+                    },
                     onSplit: () => closeSplit(),
                     splitActive: true,
                     panelOpen,
@@ -2362,6 +2688,11 @@ export function Workspace({
             <SearchPage
               vaultId={activeVault.id}
               folders={collections.map((collection) => collection.path)}
+              query={searchQuery}
+              onQueryChange={(value) => {
+                setSearchQuery(value);
+                navigate({ kind: 'search', query: value }, { replace: true });
+              }}
               onOpen={openNote}
             />
           )}
