@@ -185,7 +185,7 @@ export function Workspace({
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [treeLoading, setTreeLoading] = useState(false);
   const [openDirs, setOpenDirs] = useState<Set<string>>(new Set());
-  const treeLoadedRef = useRef<string | null>(null);
+  const [treeVaultId, setTreeVaultId] = useState<string | null>(null);
   const [notesOnly, setNotesOnly] = useState(
     () => localStorage.getItem('vault.notesOnly') === '1',
   );
@@ -534,7 +534,7 @@ export function Workspace({
     }
 
     let cancelled = false;
-    treeLoadedRef.current = null;
+    setTreeVaultId(null);
     setMainView('home');
     setPageFolder('');
     setTreeLoading(true);
@@ -559,7 +559,7 @@ export function Workspace({
           readOpenDirs(currentId, treeResponse.tree) ??
             new Set(collectDirs(treeResponse.tree)),
         );
-        treeLoadedRef.current = currentId;
+        setTreeVaultId(currentId);
         setStatus(info.status);
         if (vaultSettings) {
           setNotesOnly(vaultSettings.settings.notesOnlyDefault);
@@ -768,13 +768,13 @@ export function Workspace({
   }, [notesOnly]);
 
   useEffect(() => {
-    if (!currentId || treeLoadedRef.current !== currentId) return;
+    if (!currentId || treeVaultId !== currentId) return;
     try {
       localStorage.setItem(openDirsKey(currentId), JSON.stringify([...openDirs]));
     } catch {
       // Storage can be full or disabled; the tree still works for this session.
     }
-  }, [currentId, openDirs]);
+  }, [currentId, openDirs, treeVaultId]);
 
   useEffect(() => {
     if (!currentId || tabsVaultRef.current !== currentId) return;
@@ -1082,7 +1082,7 @@ export function Workspace({
     if (route.kind !== 'note' && route.kind !== 'folder') return;
     if (!routeWorkspace || workspaceId !== routeWorkspace.id) return;
     if (currentId !== route.vaultId) return;
-    if (treeLoadedRef.current !== currentId) return;
+    if (treeVaultId !== currentId) return;
 
     const key = routeKey(route);
     if (failedRouteKeyRef.current && failedRouteKeyRef.current !== key) {
@@ -1114,6 +1114,7 @@ export function Workspace({
     routeWorkspace,
     workspaceId,
     currentId,
+    treeVaultId,
     note,
     activePath,
     folderTocPath,
