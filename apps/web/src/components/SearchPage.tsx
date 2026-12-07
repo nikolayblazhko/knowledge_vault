@@ -35,7 +35,6 @@ function Snippet({ text }: { text: string }) {
 export function SearchPage({ vaultId, folders, onOpen }: Props) {
   const [query, setQuery] = useState('');
   const [folder, setFolder] = useState('');
-  const [typeFilter, setTypeFilter] = useState<'all' | 'note' | 'instruction'>('all');
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -136,13 +135,7 @@ export function SearchPage({ vaultId, folders, onOpen }: Props) {
           <p>Попробуйте другой запрос или снимите фильтр по папке.</p>
         </div>
       ) : results ? (
-        <SearchResults
-          results={results}
-          folder={folder}
-          typeFilter={typeFilter}
-          onTypeFilter={setTypeFilter}
-          onOpen={onOpen}
-        />
+        <SearchResults results={results} folder={folder} onOpen={onOpen} />
       ) : null}
     </div>
   );
@@ -151,52 +144,27 @@ export function SearchPage({ vaultId, folders, onOpen }: Props) {
 function SearchResults({
   results,
   folder,
-  typeFilter,
-  onTypeFilter,
   onOpen,
 }: {
   results: SearchResult[];
   folder: string;
-  typeFilter: 'all' | 'note' | 'instruction';
-  onTypeFilter: (value: 'all' | 'note' | 'instruction') => void;
   onOpen: (path: string) => void;
 }) {
-  const filtered = results.filter((result) => {
-    const isInstruction = result.type === 'instruction' || result.type === 'route';
-    if (typeFilter === 'instruction') return isInstruction;
-    if (typeFilter === 'note') return !isInstruction;
-    return true;
-  });
-
   return (
     <>
-      <div className="search-page-type-filter">
-        <button className={typeFilter === 'all' ? 'filter-chip active' : 'filter-chip'} onClick={() => onTypeFilter('all')}>
-          Все
-        </button>
-        <button className={typeFilter === 'note' ? 'filter-chip active' : 'filter-chip'} onClick={() => onTypeFilter('note')}>
-          Заметки
-        </button>
-        <button
-          className={typeFilter === 'instruction' ? 'filter-chip active' : 'filter-chip'}
-          onClick={() => onTypeFilter('instruction')}
-        >
-          Инструкции
-        </button>
-      </div>
       <div className="search-page-count">
-        Найдено: {filtered.length}
+        Найдено: {results.length}
         {folder ? ` · папка «${folder}»` : ''}
       </div>
-      {filtered.length === 0 ? (
+      {results.length === 0 ? (
         <div className="search-page-empty">
           <SearchIcon />
-          <strong>В этом типе ничего не найдено</strong>
-          <p>Снимите фильтр типа или измените запрос.</p>
+          <strong>Ничего не найдено</strong>
+          <p>Попробуйте другой запрос.</p>
         </div>
       ) : (
         <div className="search-page-results">
-          {filtered.map((result) => (
+          {results.map((result) => (
             <button className="search-page-result" key={result.path} onClick={() => onOpen(result.path)}>
               <span className="search-page-result-icon">
                 <PagesIcon />

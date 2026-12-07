@@ -19,7 +19,6 @@ import {
   HistoryIcon,
   HomeIcon,
   PagesIcon,
-  RouteIcon,
   SearchIcon,
   StarIcon,
   PencilIcon,
@@ -55,7 +54,7 @@ type Props = {
   onResizeStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onResizeReset: () => void;
   onCollapseAll: () => void;
-  view: 'home' | 'all' | 'instructions' | 'favorites' | 'search' | 'health' | 'activity' | 'note';
+  view: 'home' | 'all' | 'favorites' | 'search' | 'health' | 'activity' | 'note';
   onOpenHome: () => void;
   onOpenAll: () => void;
   onOpenFavorites: () => void;

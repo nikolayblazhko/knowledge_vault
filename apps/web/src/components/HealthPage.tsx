@@ -1,5 +1,5 @@
 import type { HealthReport } from '../types';
-import { AlertIcon, PagesIcon, RefreshIcon, RouteIcon } from '../icons';
+import { AlertIcon, PagesIcon, RefreshIcon } from '../icons';
 
 type Props = {
   health: HealthReport | null;
@@ -14,7 +14,6 @@ export function HealthPage({ health, loading, onOpen, onCreate, onRefresh }: Pro
   const totalIssues =
     (counts?.broken ?? 0) +
     (counts?.missingFiles ?? 0) +
-    (counts?.instructionIssues ?? 0) +
     (counts?.orphans ?? 0);
 
   return (
@@ -131,32 +130,6 @@ export function HealthPage({ health, loading, onOpen, onCreate, onRefresh }: Pro
                           ))}
                         </div>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              <section>
-                <div className="knowledge-section-head">
-                  <h2>Инструкции</h2>
-                  <span>{counts?.instructionIssues ?? 0}</span>
-                </div>
-                {health.instructionIssues.length === 0 ? (
-                  <div className="knowledge-empty">Проверки инструкций в порядке.</div>
-                ) : (
-                  <div className="health-list">
-                    {health.instructionIssues.map((item) => (
-                      <button
-                        className="health-page-row"
-                        key={item.path}
-                        onClick={() => onOpen(item.path)}
-                      >
-                        <RouteIcon />
-                        <span>
-                          <strong>{item.title}</strong>
-                          <small>{item.issues.join(' · ')}</small>
-                        </span>
-                      </button>
                     ))}
                   </div>
                 )}

@@ -638,29 +638,6 @@ function routeLinkTargets(body: string): { target: string; label?: string }[] {
       }
     }
 
-    const instructionIssues: {
-      path: string;
-      title: string;
-      issues: string[];
-    }[] = [];
-    for (const note of notesResult.rows) {
-      if (note.type !== 'instruction' && note.type !== 'route') continue;
-      const links = routeLinkTargets(note.body);
-      const resolved = links
-        .map((link) => resolveHealthTarget(link.target, byPath, byBasename))
-        .filter((value): value is string => Boolean(value));
-      const issues: string[] = [];
-      if (links.length === 0) issues.push('Нет шагов');
-      else if (links.length === 1) issues.push('Только один шаг');
-      if (new Set(resolved).size !== resolved.length) issues.push('Повторяющиеся шаги');
-      if (resolved.some((target) => target === note.path)) issues.push('Ссылается на себя');
-      const missingSteps = links.length - resolved.length;
-      if (missingSteps > 0) issues.push(`Битых шагов: ${missingSteps}`);
-      if (issues.length > 0) {
-        instructionIssues.push({ path: note.path, title: note.title, issues });
-      }
-    }
-
     const orphans = notesResult.rows
       .filter((note) => (incoming.get(note.path)?.size ?? 0) === 0)
       .map((note) => ({ path: note.path, title: note.title }));
@@ -677,12 +654,10 @@ function routeLinkTargets(body: string): { target: string; label?: string }[] {
         kind: item.kind,
         sources: [...item.sources].sort(),
       })),
-      instructionIssues,
       orphans,
       counts: {
         broken: brokenLinks.length,
         missingFiles: missingFiles.size,
-        instructionIssues: instructionIssues.length,
         orphans: orphans.length,
         notes: notesResult.rows.length,
       },
@@ -745,72 +720,6 @@ function routeLinkTargets(body: string): { target: string; label?: string }[] {
       );
       return { folderToc, commit, push, syncState };
     });
-  });
-
-  app.get('/vaults/:vaultId/instructions', async (request) => {
-    const user = await requireUser(request);
-    const { vaultId } = request.params as { vaultId: string };
-    await requireVaultAccess(user.id, vaultId, 'viewer');
-
-    const [notesResult, routesResult] = await Promise.all([
-      query<{ path: string; title: string }>(
-        'select path, title from notes where vault_id = $1',
-        [vaultId],
-      ),
-      query<{ path: string; title: string; body: string; description: string | null }>(
-        `select path, title, body, frontmatter->>'description' as description
-           from notes
-          where vault_id = $1 and frontmatter->>'type' in ('route', 'instruction')
-          order by title asc, path asc`,
-        [vaultId],
-      ),
-    ]);
-
-    const byPath = new Map<string, string>();
-    const titleByPath = new Map<string, string>();
-    const basenameOwners = new Map<string, string[]>();
-    for (const note of notesResult.rows) {
-      byPath.set(note.path, note.path);
-      byPath.set(note.path.toLowerCase(), note.path);
-      titleByPath.set(note.path, note.title);
-      const base = path.posix.basename(note.path).replace(/\.md$/i, '').toLowerCase();
-      const owners = basenameOwners.get(base) ?? [];
-      owners.push(note.path);
-      basenameOwners.set(base, owners);
-    }
-    const byBasename = new Map<string, string>();
-    for (const [base, owners] of basenameOwners) {
-      if (owners.length === 1) byBasename.set(base, owners[0]);
-    }
-
-    return {
-      instructions: routesResult.rows.map((route) => {
-        const seen = new Set<string>();
-        const steps: { path: string; title: string; label: string | null }[] = [];
-        const missing: { target: string; label: string | null }[] = [];
-        for (const link of routeLinkTargets(route.body)) {
-          const resolved = resolveHealthTarget(link.target, byPath, byBasename);
-          if (!resolved) {
-            missing.push({ target: link.target, label: link.label ?? null });
-            continue;
-          }
-          if (seen.has(resolved) || resolved === route.path) continue;
-          seen.add(resolved);
-          steps.push({
-            path: resolved,
-            title: titleByPath.get(resolved) ?? resolved,
-            label: link.label ?? null,
-          });
-        }
-        return {
-          path: route.path,
-          title: route.title,
-          description: route.description,
-          steps,
-          missing,
-        };
-      }),
-    };
   });
 
   app.get('/vaults/:vaultId/tree', async (request) => {

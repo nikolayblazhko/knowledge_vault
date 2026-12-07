@@ -196,12 +196,10 @@ export type HealthReport = {
   notes: number;
   brokenLinks: { target: string; sources: string[] }[];
   missingFiles: { target: string; kind: 'attachment' | 'note'; sources: string[] }[];
-  instructionIssues: { path: string; title: string; issues: string[] }[];
   orphans: { path: string; title: string }[];
   counts: {
     broken: number;
     missingFiles: number;
-    instructionIssues: number;
     orphans: number;
     notes: number;
   };
@@ -215,21 +213,6 @@ export type ActivityCommit = {
   date: string;
   subject: string;
   files: { status: string; path: string }[];
-};
-
-
-export type InstructionStep = {
-  path: string;
-  title: string;
-  label: string | null;
-};
-
-export type InstructionSummary = {
-  path: string;
-  title: string;
-  description: string | null;
-  steps: InstructionStep[];
-  missing: { target: string; label: string | null }[];
 };
 
 

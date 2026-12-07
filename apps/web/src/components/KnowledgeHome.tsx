@@ -110,7 +110,7 @@ export function KnowledgeHome({
             <div className="knowledge-recent">
               {recent.map((page) => (
                 <button key={page.path} className="knowledge-recent-row" onClick={() => onOpen(page.path)}>
-                  <span className={`knowledge-recent-icon${page.type === 'instruction' || page.type === 'route' ? ' is-instruction' : ''}`}>
+                  <span className="knowledge-recent-icon">
                     <PagesIcon />
                   </span>
                   <span className="knowledge-recent-body">

@@ -1,4 +1,4 @@
-import type { InstructionSummary, PageSummary, PathPreview, CopyFolderResult, CopyNoteResult, Workspace } from '../types';
+import type { PageSummary, PathPreview, CopyFolderResult, CopyNoteResult, Workspace } from '../types';
 import { pluralRu } from '../utils';
 import { CopyNoteDialog } from './CopyNoteDialog';
 import { CreateNoteDialog } from './CreateNoteDialog';
@@ -18,12 +18,6 @@ export type CreateDialogState = {
   kind: 'note' | 'folder';
   dir: string;
   initialTitle?: string;
-};
-
-export type InstructionEditorState = {
-  summary: InstructionSummary;
-  content: string;
-  blobSha: string;
 };
 
 export type MoveRequest = { from: string; to: string };

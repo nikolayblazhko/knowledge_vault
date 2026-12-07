@@ -64,14 +64,6 @@ export const StarIcon = (p: Props) => (
   </Svg>
 );
 
-export const RouteIcon = (p: Props) => (
-  <Svg {...p}>
-    <circle cx="6" cy="18" r="2.2" />
-    <circle cx="18" cy="6" r="2.2" />
-    <path d="M8.2 18H14a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8" />
-  </Svg>
-);
-
 export const FolderIcon = (p: Props) => (
   <Svg {...p}>
     <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />

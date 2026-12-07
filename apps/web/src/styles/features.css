@@ -1716,15 +1716,6 @@
   }
 }
 
-/* Distinct instruction icon in the file tree */
-.tree-row .instruction-icon {
-  color: var(--warn);
-}
-
-.tree-row.active .instruction-icon {
-  color: var(--warn);
-}
-
 /* Separate the space/vault options so they do not blend together */
 .context-option {
   margin: 2px 0;
