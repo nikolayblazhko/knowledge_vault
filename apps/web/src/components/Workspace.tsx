@@ -81,6 +81,7 @@ import { WorkspaceTopbar } from './WorkspaceTopbar';
 import { TabsBar } from './TabsBar';
 import { WorkspaceStatusBar } from './WorkspaceStatusBar';
 import { WorkspaceOverlays } from './WorkspaceOverlays';
+import { WorkspaceTeamDialogs } from './WorkspaceTeamDialogs';
 import { ContextSwitcher } from './ContextSwitcher';
 import { SystemAdminDialog } from './SystemAdminDialog';
 import { SearchBox } from './SearchBox';
@@ -2534,58 +2535,41 @@ export function Workspace({
         busy={busy}
       />
 
-      {connectOpen && (
-        <ConnectDialog
-          onClose={() => setConnectOpen(false)}
-          onConnected={handleConnected}
-          workspaceId={workspaceId}
-        />
-      )}
-      {createWorkspaceOpen && (
-        <CreateWorkspaceDialog
-          onClose={() => setCreateWorkspaceOpen(false)}
-          onCreated={handleWorkspaceCreated}
-        />
-      )}
-      {organizationsOpen && (
-        <OrganizationsDialog
-          workspaces={workspaces}
-          currentWorkspaceId={workspaceId}
-          onClose={() => setOrganizationsOpen(false)}
-          onOpen={(id) => {
-            setOrganizationsOpen(false);
-            switchWorkspace(id);
-          }}
-          onAdmin={(workspace) => {
-            setOrganizationsOpen(false);
-            setMembersWorkspace(workspace);
-          }}
-          onCreate={() => {
-            setOrganizationsOpen(false);
-            setCreateWorkspaceOpen(true);
-          }}
-        />
-      )}
-      {membersWorkspace && (
-        <WorkspaceMembersDialog
-          workspace={membersWorkspace}
-          currentUserId={session.user.id}
-          onClose={() => setMembersWorkspace(null)}
-          onDeleted={handleWorkspaceDeleted}
-          variant="page"
-          onConnectVault={() => setConnectOpen(true)}
-        />
-      )}
-      {systemAdminOpen && (
-        <SystemAdminDialog
-          currentUserId={session.user.id}
-          onClose={() => setSystemAdminOpen(false)}
-          onCreateOrganization={() => {
-            setSystemAdminOpen(false);
-            setCreateWorkspaceOpen(true);
-          }}
-        />
-      )}
+      <WorkspaceTeamDialogs
+        connectOpen={connectOpen}
+        workspaceId={workspaceId}
+        onCloseConnect={() => setConnectOpen(false)}
+        onConnected={handleConnected}
+        createWorkspaceOpen={createWorkspaceOpen}
+        onCloseCreateWorkspace={() => setCreateWorkspaceOpen(false)}
+        onWorkspaceCreated={handleWorkspaceCreated}
+        organizationsOpen={organizationsOpen}
+        workspaces={workspaces}
+        onCloseOrganizations={() => setOrganizationsOpen(false)}
+        onSwitchWorkspace={(id) => {
+          setOrganizationsOpen(false);
+          switchWorkspace(id);
+        }}
+        onAdminWorkspace={(workspace) => {
+          setOrganizationsOpen(false);
+          setMembersWorkspace(workspace);
+        }}
+        onCreateOrganization={() => {
+          setOrganizationsOpen(false);
+          setCreateWorkspaceOpen(true);
+        }}
+        membersWorkspace={membersWorkspace}
+        currentUserId={session.user.id}
+        onCloseMembers={() => setMembersWorkspace(null)}
+        onWorkspaceDeleted={handleWorkspaceDeleted}
+        onConnectVault={() => setConnectOpen(true)}
+        systemAdminOpen={systemAdminOpen}
+        onCloseSystemAdmin={() => setSystemAdminOpen(false)}
+        onCreateOrganizationFromAdmin={() => {
+          setSystemAdminOpen(false);
+          setCreateWorkspaceOpen(true);
+        }}
+      />
       {copySource && (
         <CopyNoteDialog
           sourceVaultId={copySource.vaultId}
