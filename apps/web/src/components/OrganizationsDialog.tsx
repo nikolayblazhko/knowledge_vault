@@ -1,6 +1,7 @@
 import type { Workspace } from '../types';
 import { Modal } from './Modal';
 import { GearIcon, PlusIcon, XIcon } from '../icons';
+import { TERMS } from '../i18n';
 
 type Props = {
   workspaces: Workspace[];
@@ -27,10 +28,10 @@ export function OrganizationsDialog({
   onCreate,
 }: Props) {
   return (
-    <Modal ariaLabel="Пространства" onClose={onClose} className="organizations-dialog">
+    <Modal ariaLabel={TERMS.spacePlural} onClose={onClose} className="organizations-dialog">
         <div className="modal-head">
           <div>
-            <h2>Пространства</h2>
+            <h2>{TERMS.spacePlural}</h2>
             <p>Личные и командные базы знаний</p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Закрыть"><XIcon /></button>
@@ -50,12 +51,12 @@ export function OrganizationsDialog({
                   {isOrganization ? '▦' : '◇'}
                 </span>
                 <span className="org-list-main">
-                  <strong>{isOrganization ? workspace.name : 'Личное пространство'}</strong>
+                  <strong>{isOrganization ? workspace.name : `Личное ${TERMS.spaceLower}`}</strong>
                   <small>
-                    {isOrganization ? 'организация' : 'только вы'} ·{' '}
+                    {isOrganization ? TERMS.organizationLower : 'только вы'} ·{' '}
                     {ROLE_LABELS[workspace.role] ?? workspace.role}
                     {typeof workspace.vaultsCount === 'number'
-                      ? ` · ${workspace.vaultsCount} репозиториев`
+                      ? ` · ${workspace.vaultsCount} ${TERMS.repositoryPluralGenitive}`
                       : ''}
                   </small>
                 </span>
@@ -66,8 +67,8 @@ export function OrganizationsDialog({
                   <button
                     className="icon-btn"
                     onClick={() => onAdmin(workspace)}
-                    title="Администрирование организации"
-                    aria-label="Администрирование организации"
+                    title={`Администрирование ${TERMS.organizationGenitive}`}
+                    aria-label={`Администрирование ${TERMS.organizationGenitive}`}
                   >
                     <GearIcon />
                   </button>
@@ -79,7 +80,7 @@ export function OrganizationsDialog({
 
         <div className="org-list-actions">
           <button className="btn primary" onClick={onCreate}>
-            <PlusIcon /> Создать организацию
+            <PlusIcon /> Создать {TERMS.organizationAccusative}
           </button>
           <button className="btn" onClick={onClose}>Закрыть</button>
         </div>

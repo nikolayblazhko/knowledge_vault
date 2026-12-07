@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, describeError } from '../api';
 import { Modal } from './Modal';
-import { MODE_LABELS } from '../i18n';
+import { MODE_LABELS, TERMS } from '../i18n';
 import type { UserSettings } from '../types';
 import { IconSpinner, XIcon } from '../icons';
 
@@ -462,7 +462,7 @@ export function SettingsDialog({ userName, userEmail, onClose, onPreview, onSave
                     <strong className="settings-mono">{version?.node ?? '—'}</strong>
                   </div>
                   <p className="settings-hint">
-                    Vault — база знаний на git. Заметки хранятся в репозитории, база данных — лишь
+                    Vault — база знаний на git. Заметки хранятся в {TERMS.repositoryPlural}, база данных — лишь
                     индекс и её можно пересобрать.
                   </p>
                   <a
@@ -471,7 +471,7 @@ export function SettingsDialog({ userName, userEmail, onClose, onPreview, onSave
                     target="_blank"
                     rel="noreferrer"
                   >
-                    Репозиторий на GitHub
+                    {TERMS.repository} на GitHub
                   </a>
                 </section>
               )}

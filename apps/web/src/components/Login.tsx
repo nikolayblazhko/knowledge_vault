@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { api, describeError } from '../api';
 import { IconSpinner } from '../icons';
 import type { Session } from '../types';
+import { TERMS } from '../i18n';
 
 export function Login({ onAuth }: { onAuth: (session: Session) => void }) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -110,7 +111,7 @@ export function Login({ onAuth }: { onAuth: (session: Session) => void }) {
         </button>
 
         <p className="auth-note">
-          Первый аккаунт становится владельцем пространства. Заметки хранятся в вашем git.
+          Первый аккаунт становится владельцем {TERMS.spaceGenitive}. Заметки хранятся в вашем git.
         </p>
       </form>
     </div>

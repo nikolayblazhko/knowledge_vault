@@ -4,6 +4,7 @@ import { describeError } from '../api';
 import { IconSpinner, XIcon } from '../icons';
 import type { PathPreview } from '../types';
 import { PathPreviewSummary } from './PathPreviewDialog';
+import { TERMS } from '../i18n';
 
 type Props = {
   initial: string;
@@ -83,7 +84,7 @@ export function RenameDialog({
           <div>
             <h2>Переименовать</h2>
             <p>
-              {dir ? `Путь: ${dir}/` : 'Корень репозитория'}
+              {dir ? `Путь: ${dir}/` : `Корень ${TERMS.repositoryGenitive}`}
               {isMarkdown ? ' · расширение .md добавится само' : ''}
             </p>
           </div>

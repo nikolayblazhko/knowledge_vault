@@ -2,6 +2,7 @@ import { Modal } from './Modal';
 import { useState, type FormEvent } from 'react';
 import { describeError } from '../api';
 import { IconSpinner, XIcon } from '../icons';
+import { TERMS } from '../i18n';
 
 type Props = {
   onClose: () => void;
@@ -51,10 +52,10 @@ export function CreateNoteDialog({
               {kind === 'folder'
                 ? dir
                   ? `Папка появится внутри «${dir}»`
-                  : 'Папка появится в корне репозитория'
+                  : `Папка появится в корне ${TERMS.repositoryGenitive}`
                 : dir
                   ? `Файл появится внутри «${dir}»`
-                  : 'Файл появится в корне репозитория'}{' '}
+                  : `Файл появится в корне ${TERMS.repositoryGenitive}`}{' '}
               и сразу уйдёт в коммит
             </p>
           </div>

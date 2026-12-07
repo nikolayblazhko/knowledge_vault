@@ -1,3 +1,5 @@
+import { TERMS } from '../i18n';
+
 type Props = {
   provider?: string | null;
   size?: number;
@@ -22,7 +24,7 @@ const LABELS: Record<string, string> = {
   gitlab: 'GitLab',
   gitea: 'Gitea',
   git: 'Git remote',
-  local: 'Локальный репозиторий',
+  local: `Локальный ${TERMS.repositoryLower}`,
 };
 
 function Logo({ provider, size = 16 }: { provider: string; size?: number }) {

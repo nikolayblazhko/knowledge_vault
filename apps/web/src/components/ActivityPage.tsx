@@ -2,6 +2,7 @@ import type { ActivityCommit } from '../types';
 import { ListSkeleton } from './Skeletons';
 import { HistoryIcon, RefreshIcon } from '../icons';
 import { formatDateTime, initials } from '../utils';
+import { TERMS } from '../i18n';
 
 type Props = {
   commits: ActivityCommit[];
@@ -29,7 +30,7 @@ export function ActivityPage({ commits, loading, onOpen, onRefresh, onOpenHistor
         <div className="knowledge-title-row">
           <div>
             <h1>Недавние изменения</h1>
-            <p>Коммиты текущего репозитория: кто, когда и что изменил.</p>
+            <p>Коммиты текущего {TERMS.repositoryGenitive}: кто, когда и что изменил.</p>
           </div>
           <div className="knowledge-actions">
             <button className="btn" onClick={onRefresh} disabled={loading}>
@@ -45,7 +46,7 @@ export function ActivityPage({ commits, loading, onOpen, onRefresh, onOpenHistor
       {loading ? (
         <ListSkeleton />
       ) : commits.length === 0 ? (
-        <div className="knowledge-empty">В репозитории пока нет коммитов.</div>
+        <div className="knowledge-empty">В {TERMS.repositoryPlural} пока нет коммитов.</div>
       ) : (
         <div className="activity-list">
           {commits.map((commit) => (

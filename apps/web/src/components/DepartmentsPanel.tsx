@@ -4,6 +4,7 @@ import type { Department, DepartmentMember, WorkspaceMember } from '../types';
 import { IconSpinner, PlusIcon } from '../icons';
 import { ConfirmDialog } from './ConfirmDialog';
 import { pluralRu } from '../utils';
+import { TERMS } from '../i18n';
 
 type Props = {
   workspaceId: string;
@@ -154,7 +155,7 @@ export function DepartmentsPanel({ workspaceId, members, canManage }: Props) {
       ) : departments.length === 0 ? (
         <div className="system-empty">
           <strong>Отделов пока нет</strong>
-          <p>Создайте отдел, чтобы группировать участников и приватные репозитории.</p>
+          <p>Создайте отдел, чтобы группировать участников и приватные {TERMS.repositoryPlural}.</p>
         </div>
       ) : (
         <div className="department-list">
@@ -176,7 +177,7 @@ export function DepartmentsPanel({ workspaceId, members, canManage }: Props) {
                     {department.members}{' '}
                     {pluralRu(department.members, 'участник', 'участника', 'участников')} ·{' '}
                     {department.vaults}{' '}
-                    {pluralRu(department.vaults, 'репозиторий', 'репозитория', 'репозиториев')}
+                    {pluralRu(department.vaults, TERMS.repositoryLower, TERMS.repositoryGenitive, TERMS.repositoryPluralGenitive)}
                   </small>
                 </button>
                 {canManage && (
@@ -250,7 +251,7 @@ export function DepartmentsPanel({ workspaceId, members, canManage }: Props) {
                           <select
                             value={addUserId}
                             onChange={(event) => setAddUserId(event.target.value)}
-                            aria-label="Участник организации"
+                            aria-label={`Участник ${TERMS.organizationGenitive}`}
                           >
                             <option value="">Добавить участника…</option>
                             {availableMembers.map((member) => (
@@ -294,7 +295,7 @@ export function DepartmentsPanel({ workspaceId, members, canManage }: Props) {
       {deleteTarget && (
         <ConfirmDialog
           title="Удалить отдел?"
-          message={`Отдел «${deleteTarget.name}» будет удалён. Репозитории останутся в организации.`}
+          message={`Отдел «${deleteTarget.name}» будет удалён. ${TERMS.repositoryPluralCapital} останутся в ${TERMS.organizationGenitive}.`}
           confirmLabel="Удалить отдел"
           danger
           onClose={() => setDeleteTarget(null)}

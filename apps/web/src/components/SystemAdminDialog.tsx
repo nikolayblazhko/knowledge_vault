@@ -5,6 +5,7 @@ import { IconSpinner, PlusIcon, XIcon } from '../icons';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Modal } from './Modal';
 import { formatDateTime, pluralRu } from '../utils';
+import { TERMS } from '../i18n';
 
 type Props = {
   currentUserId: string;
@@ -69,7 +70,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
         <div className={isPage ? 'admin-page-head' : 'modal-head'}>
           <div>
             <h2>Администрирование системы</h2>
-            <p>Все организации и пользователи инсталляции</p>
+            <p>Все {TERMS.organizationGenitive} и пользователи инсталляции</p>
           </div>
           {isPage ? (
             <button className="btn" onClick={onClose}>← Назад</button>
@@ -80,7 +81,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
 
         <div className="system-admin-actions">
           <button className="btn primary" onClick={onCreateOrganization}>
-            <PlusIcon /> Новая организация
+            <PlusIcon /> Новая {TERMS.organizationLower}
           </button>
           <button className="btn" onClick={() => void load()} disabled={loading}>Обновить</button>
         </div>
@@ -88,7 +89,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
         <div className="system-tabs">
           <button className={tab === 'overview' ? 'active' : ''} onClick={() => setTab('overview')}>Обзор</button>
           <button className={tab === 'organizations' ? 'active' : ''} onClick={() => setTab('organizations')}>
-            Организации <span>{organizations.length}</span>
+            {TERMS.organizationPlural} <span>{organizations.length}</span>
           </button>
           <button className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>
             Пользователи <span>{users.length}</span>
@@ -102,7 +103,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
           <div className="system-overview">
             <button className="system-stat system-stat-link" onClick={() => setTab('organizations')}>
               <strong>{overview.organizations}</strong>
-              <span>{pluralRu(overview.organizations, 'организация', 'организации', 'организаций')}</span>
+              <span>{pluralRu(overview.organizations, TERMS.organizationLower, TERMS.organizationGenitive, TERMS.organizationPluralGenitive)}</span>
             </button>
             <button className="system-stat system-stat-link" onClick={() => setTab('users')}>
               <strong>{overview.users}</strong>
@@ -110,7 +111,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
             </button>
             <div className="system-stat">
               <strong>{overview.vaults}</strong>
-              <span>{pluralRu(overview.vaults, 'репозиторий', 'репозитория', 'репозиториев')}</span>
+              <span>{pluralRu(overview.vaults, TERMS.repositoryLower, TERMS.repositoryGenitive, TERMS.repositoryPluralGenitive)}</span>
             </div>
             <div className="system-stat">
               <strong>{overview.notes}</strong>
@@ -118,17 +119,17 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
             </div>
             <div className="system-stat">
               <strong>{overview.personal}</strong>
-              <span>{pluralRu(overview.personal, 'личное пространство', 'личных пространства', 'личных пространств')}</span>
+              <span>{pluralRu(overview.personal, `личное ${TERMS.spaceLower}`, `личных ${TERMS.spaceGenitive}`, `личных ${TERMS.spacePluralGenitive}`)}</span>
             </div>
           </div>
         ) : tab === 'organizations' ? (
           <div className="system-list">
             {organizations.length === 0 ? (
               <div className="system-empty">
-                <strong>Организаций пока нет</strong>
-                <p>Создайте первую организацию и настройте её пространство.</p>
+                <strong>{TERMS.organizationPluralGenitive} пока нет</strong>
+                <p>Создайте первую {TERMS.organizationAccusative} и настройте её {TERMS.spaceLower}.</p>
                 <button className="btn primary" onClick={onCreateOrganization}>
-                  <PlusIcon /> Создать организацию
+                  <PlusIcon /> Создать {TERMS.organizationAccusative}
                 </button>
               </div>
             ) : (
@@ -141,7 +142,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
                       владелец: {workspace.ownerName ?? '—'} · {workspace.members}{' '}
                       {pluralRu(workspace.members, 'участник', 'участника', 'участников')} ·{' '}
                       {workspace.vaults}{' '}
-                      {pluralRu(workspace.vaults, 'репозиторий', 'репозитория', 'репозиториев')}
+                      {pluralRu(workspace.vaults, TERMS.repositoryLower, TERMS.repositoryGenitive, TERMS.repositoryPluralGenitive)}
                       {' · '}создана {formatDateTime(workspace.createdAt)}
                     </small>
                   </span>
@@ -167,7 +168,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
                   </strong>
                   <small>
                     {user.email} · {user.workspaces}{' '}
-                    {pluralRu(user.workspaces, 'пространство', 'пространства', 'пространств')}
+                    {pluralRu(user.workspaces, TERMS.spaceLower, TERMS.spaceGenitive, TERMS.spacePluralGenitive)}
                     {' · '}с {formatDateTime(user.createdAt)}
                   </small>
                 </span>
@@ -181,9 +182,9 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
 
       {deleteTarget && (
         <ConfirmDialog
-          title="Удалить организацию?"
-          message={`Организация «${deleteTarget.name}» будет удалена вместе со всеми репозиториями и участниками. Это действие необратимо.`}
-          confirmLabel="Удалить организацию"
+          title={`Удалить ${TERMS.organizationAccusative}?`}
+          message={`${TERMS.organization} «${deleteTarget.name}» будет удалена вместе со всеми ${TERMS.repositoryPluralInstrumental} и участниками. Это действие необратимо.`}
+          confirmLabel={`Удалить ${TERMS.organizationAccusative}`}
           danger
           confirmationText={deleteTarget.name}
           onClose={() => setDeleteTarget(null)}

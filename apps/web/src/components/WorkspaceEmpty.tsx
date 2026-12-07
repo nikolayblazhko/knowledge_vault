@@ -1,5 +1,6 @@
 import type { User, Workspace } from '../types';
 import { GearIcon, MenuIcon, PlusIcon } from '../icons';
+import { TERMS } from '../i18n';
 
 type Props = {
   user: User;
@@ -43,27 +44,27 @@ export function WorkspaceEmpty({
             className="workspace-select"
             value={workspaceId}
             onChange={(event) => onSwitchWorkspace(event.target.value)}
-            aria-label="Организация или личное пространство"
+            aria-label={`${TERMS.organization} или личное ${TERMS.spaceLower}`}
           >
             {workspaces.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.kind === 'organization' ? item.name : 'Личное пространство'}
+                {item.kind === 'organization' ? item.name : `Личное ${TERMS.spaceLower}`}
               </option>
             ))}
           </select>
           <button
             className="icon-btn"
             onClick={onCreateWorkspace}
-            title="Создать организацию"
-            aria-label="Создать организацию"
+            title={`Создать ${TERMS.organizationAccusative}`}
+            aria-label={`Создать ${TERMS.organizationAccusative}`}
           >
             <PlusIcon />
           </button>
           <button
             className="icon-btn"
             onClick={onOrganizations}
-            title="Все пространства"
-            aria-label="Все пространства"
+            title={`Все ${TERMS.spaceGenitive}`}
+            aria-label={`Все ${TERMS.spaceGenitive}`}
           >
             <MenuIcon />
           </button>
@@ -71,8 +72,8 @@ export function WorkspaceEmpty({
             <button
               className="icon-btn"
               onClick={() => onAdmin(workspace)}
-              title="Администрирование организации"
-              aria-label="Администрирование организации"
+              title={`Администрирование ${TERMS.organizationGenitive}`}
+              aria-label={`Администрирование ${TERMS.organizationGenitive}`}
             >
               <GearIcon />
             </button>
@@ -89,31 +90,31 @@ export function WorkspaceEmpty({
       <main className="empty-workspace-main">
         <div className="empty-workspace-card">
           <span className="eyebrow">
-            {isOrganization ? 'организация' : 'личное пространство'}
+            {isOrganization ? TERMS.organizationLower : `личное ${TERMS.spaceLower}`}
           </span>
           <h1>
             {isOrganization
-              ? `В организации «${workspace.name}» пока нет репозиториев`
-              : 'В личном пространстве пока нет репозитория'}
+              ? `В ${TERMS.organizationGenitive} «${workspace.name}» пока нет ${TERMS.repositoryPluralGenitive}`
+              : `В личном ${TERMS.spacePrepositional} пока нет ${TERMS.repositoryGenitive}`}
           </h1>
           <p>
             Создайте локальную базу знаний на сервере или подключите существующий
-            git-репозиторий. Это можно сделать сейчас или позже.
+            git-{TERMS.repositoryLower}. Это можно сделать сейчас или позже.
           </p>
           <div className="empty-workspace-actions">
             <button className="btn primary" onClick={onConnect}>
-              <PlusIcon /> Создать или подключить репозиторий
+              <PlusIcon /> Создать или подключить {TERMS.repositoryLower}
             </button>
             {canAdmin && (
               <button className="btn" onClick={() => onAdmin(workspace)}>
                 <GearIcon /> Администрирование
               </button>
             )}
-            <button className="btn" onClick={onOrganizations}>Все пространства</button>
+            <button className="btn" onClick={onOrganizations}>Все {TERMS.spaceGenitive}</button>
           </div>
           {isOrganization && (
             <p className="empty-workspace-hint">
-              Участников и удаление организации можно настроить до создания первого репозитория.
+              Участников и удаление {TERMS.organizationGenitive} можно настроить до создания первого {TERMS.repositoryGenitive}.
             </p>
           )}
         </div>

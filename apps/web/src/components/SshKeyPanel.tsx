@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, describeError } from '../api';
 import { IconSpinner } from '../icons';
 import type { SshKeyInfo, Vault } from '../types';
+import { TERMS } from '../i18n';
 
 type Props = {
   vault: Vault;
@@ -49,7 +50,7 @@ export function SshKeyPanel({ vault, ssh, onConnected, onCancel }: Props) {
       <div className="ssh-head">
         <span className="ssh-badge">SSH</span>
         <div>
-          <h3>Добавьте ключ в репозиторий</h3>
+          <h3>Добавьте ключ в {TERMS.repositoryLower}</h3>
           <p>
             {ssh.user}@{ssh.host ?? 'host'}
             {ssh.port !== 22 ? `:${ssh.port}` : ''} · {vault.name}
@@ -98,7 +99,8 @@ export function SshKeyPanel({ vault, ssh, onConnected, onCancel }: Props) {
       </div>
 
       <p className="form-hint">
-        Ключ создан только для этого vault. Приватная часть хранится в зашифрованном виде на
+        Ключ создан только для этого {TERMS.repositoryGenitive}. Приватная часть хранится в
+        зашифрованном виде на
         сервере и никогда не отдаётся в интерфейс.
       </p>
     </div>

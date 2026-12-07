@@ -6,6 +6,7 @@ import {
   FolderIcon,
 } from '../icons';
 import { TreeSkeleton } from './Skeletons';
+import { TERMS } from '../i18n';
 
 type Props = {
   tree: TreeNode[];
@@ -246,7 +247,7 @@ export function FileTree({
         }}
         onDragLeave={() => setDropDir(null)}
         onDrop={handleRootDrop}
-        title={`${vaultName}: корень репозитория — создавать заметки и папки здесь`}
+        title={`${vaultName}: корень ${TERMS.repositoryGenitive} — создавать заметки и папки здесь`}
       >
         <FolderIcon className="row-icon" />
         <span className="row-name">{vaultName}</span>
@@ -256,7 +257,7 @@ export function FileTree({
         <TreeSkeleton />
       ) : tree.length === 0 ? (
         <div className="tree-state">
-          {notesOnly ? 'В репозитории нет .md-заметок' : 'В репозитории пока нет файлов'}
+          {notesOnly ? `В ${TERMS.repositoryPlural} нет .md-заметок` : `В ${TERMS.repositoryPlural} пока нет файлов`}
         </div>
       ) : (
         <>

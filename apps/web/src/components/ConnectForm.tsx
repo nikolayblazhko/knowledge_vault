@@ -3,6 +3,7 @@ import { api, describeError } from '../api';
 import { IconSpinner } from '../icons';
 import type { SshKeyInfo, Vault } from '../types';
 import { SshKeyPanel } from './SshKeyPanel';
+import { TERMS } from '../i18n';
 
 type Props = {
   onConnected: (vault: Vault) => void;
@@ -30,7 +31,7 @@ export function ConnectForm({
     event.preventDefault();
     if (busy) return;
     if (mode === 'connect' && !repoUrl.trim()) {
-      setError('Вставьте ссылку на репозиторий');
+      setError(`Вставьте ссылку на ${TERMS.repositoryLower}`);
       return;
     }
 
@@ -87,7 +88,7 @@ export function ConnectForm({
           className={mode === 'connect' ? 'active' : ''}
           onClick={() => setMode('connect')}
         >
-          Подключить репозиторий
+          Подключить {TERMS.repositoryLower}
         </button>
         <button
           type="button"
@@ -104,7 +105,7 @@ export function ConnectForm({
         {mode === 'connect' ? (
           <>
             <label className="field">
-              <span>URL репозитория</span>
+              <span>URL {TERMS.repositoryGenitive}</span>
               <input
                 value={repoUrl}
                 onChange={(event) => setRepoUrl(event.target.value)}
@@ -122,7 +123,7 @@ export function ConnectForm({
               <input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="По умолчанию — имя репозитория"
+                placeholder={`По умолчанию — имя ${TERMS.repositoryGenitive}`}
                 maxLength={120}
               />
             </label>
@@ -139,7 +140,7 @@ export function ConnectForm({
                   checked={withToken}
                   onChange={(event) => setWithToken(event.target.checked)}
                 />
-                Приватный репозиторий
+                Приватный {TERMS.repositoryLower}
               </label>
             )}
 
@@ -181,8 +182,8 @@ export function ConnectForm({
           {busy && <IconSpinner className="spin" />}
           {busy
             ? mode === 'connect'
-              ? 'Клонирую репозиторий…'
-              : 'Создаю репозиторий…'
+              ? `Клонирую ${TERMS.repositoryLower}…`
+              : `Создаю ${TERMS.repositoryLower}…`
             : mode === 'connect'
               ? 'Подключить'
               : 'Создать и открыть'}

@@ -49,6 +49,7 @@ import {
   resolveNoteTarget,
 } from '../tree';
 import { initials, pluralNotes, pluralRu, relativeFilePath } from '../utils';
+import { TERMS } from '../i18n';
 import { useWorkspaceLayout } from '../hooks/useWorkspaceLayout';
 import { clearDraft, readDraft, writeDraft, type StoredDraft } from '../drafts';
 import { readTabs, writeTabs } from '../tabs';
@@ -1202,7 +1203,7 @@ export function Workspace({
 
   const createEntry = useCallback(
     async (name: string) => {
-      if (!currentId || !createDialog) throw new Error('Репозиторий не выбран');
+      if (!currentId || !createDialog) throw new Error(`${TERMS.repository} не выбран`);
       const { kind, dir } = createDialog;
 
       if (kind === 'note') {
@@ -1487,7 +1488,7 @@ export function Workspace({
           setCurrentId(null);
         }
       }
-      setToast('Организация удалена');
+      setToast(`${TERMS.organization} удалена`);
     },
     [workspaceId],
   );
@@ -1502,7 +1503,7 @@ export function Workspace({
         setVaults([vault]);
         setCurrentId(vault.id);
       }
-      setToast(`Организация «${workspace.name}» создана`);
+      setToast(`${TERMS.organization} «${workspace.name}» создана`);
     },
     [],
   );
@@ -1517,8 +1518,8 @@ export function Workspace({
     setCurrentId(vault.id);
     setToast(
       vault.notesCount > 0
-        ? `Репозиторий подключён · ${vault.notesCount} ${pluralNotes(vault.notesCount)}`
-        : 'Репозиторий подключён · пока пустой',
+        ? `${TERMS.repository} подключён · ${vault.notesCount} ${pluralNotes(vault.notesCount)}`
+        : `${TERMS.repository} подключён · пока пустой`,
     );
   }, []);
 
@@ -1841,7 +1842,7 @@ export function Workspace({
     return (
       <div className="splash">
         <IconSpinner className="spin" />
-        <span>Выбор репозитория…</span>
+        <span>{`Выбор ${TERMS.repositoryGenitive}…`}</span>
       </div>
     );
   }
@@ -2038,8 +2039,8 @@ export function Workspace({
           <button
             className="icon-btn"
             onClick={() => setConnectOpen(true)}
-            title="Подключить репозиторий"
-            aria-label="Подключить репозиторий"
+            title={`Подключить ${TERMS.repositoryLower}`}
+            aria-label={`Подключить ${TERMS.repositoryLower}`}
           >
             <PlusIcon />
           </button>
@@ -2446,7 +2447,7 @@ export function Workspace({
             setToast(
               result.copiedAttachments > 0
                 ? `Заметка скопирована · ${result.copiedAttachments} вложений`
-                : 'Заметка скопирована в организацию',
+                : `Заметка скопирована в ${TERMS.organizationAccusative}`,
             );
           }
         }}
@@ -2524,14 +2525,14 @@ export function Workspace({
         onVaultSettingsSaved={(value) => {
           setNotesOnly(value.notesOnlyDefault);
           localStorage.setItem('vault.notesOnly', value.notesOnlyDefault ? '1' : '0');
-          setToast('Настройки репозитория сохранены');
+          setToast(`Настройки ${TERMS.repositoryGenitive} сохранены`);
         }}
         onVaultDeleted={() => {
           const remaining = vaults.filter((vault) => vault.id !== activeVault.id);
           setVaults(remaining);
           setVaultSettingsOpen(false);
           setCurrentId(remaining[0]?.id ?? null);
-          setToast('Репозиторий удалён');
+          setToast(`${TERMS.repository} удалён`);
         }}
         onRemoteDisconnected={() => {
           if (!currentId) return;

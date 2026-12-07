@@ -3,6 +3,7 @@ import { api, describeError } from '../api';
 import type { CopyFolderResult, CopyNoteResult, Vault, Workspace } from '../types';
 import { IconSpinner, XIcon } from '../icons';
 import { Modal } from './Modal';
+import { TERMS } from '../i18n';
 
 export type CopyKind = 'note' | 'folder';
 
@@ -89,7 +90,7 @@ export function CopyNoteDialog({
 
   return (
     <Modal
-      ariaLabel="Скопировать в организацию"
+      ariaLabel={`Скопировать в ${TERMS.organizationAccusative}`}
       onClose={onClose}
       className="copy-note-dialog"
     >
@@ -97,8 +98,8 @@ export function CopyNoteDialog({
           <div>
             <h2>
               {kind === 'folder'
-                ? 'Скопировать папку в организацию'
-                : 'Скопировать в организацию'}
+                ? `Скопировать папку в ${TERMS.organizationAccusative}`
+                : `Скопировать в ${TERMS.organizationAccusative}`}
             </h2>
             <p>{sourceTitle}</p>
           </div>
@@ -120,13 +121,13 @@ export function CopyNoteDialog({
 
           {organizations.length === 0 ? (
             <div className="system-empty">
-              <strong>Нет доступных организаций</strong>
-              <p>Сначала создайте организацию или примите приглашение.</p>
+              <strong>Нет доступных {TERMS.organizationPluralGenitive}</strong>
+              <p>Сначала создайте {TERMS.organizationAccusative} или примите приглашение.</p>
             </div>
           ) : (
             <>
               <label className="field">
-                <span>Организация</span>
+                <span>{TERMS.organization}</span>
                 <select
                   value={organizationId}
                   onChange={(event) => setOrganizationId(event.target.value)}
@@ -140,7 +141,7 @@ export function CopyNoteDialog({
               </label>
 
               <label className="field">
-                <span>Репозиторий</span>
+                <span>{TERMS.repository}</span>
                 <select
                   value={vaultId}
                   onChange={(event) => setVaultId(event.target.value)}
@@ -149,7 +150,7 @@ export function CopyNoteDialog({
                   {loading ? (
                     <option value="">Загружаю…</option>
                   ) : vaults.length === 0 ? (
-                    <option value="">В организации нет репозиториев</option>
+                    <option value="">В {TERMS.organizationGenitive} нет {TERMS.repositoryPluralGenitive}</option>
                   ) : (
                     vaults.map((vault) => (
                       <option key={vault.id} value={vault.id}>{vault.name}</option>
@@ -160,7 +161,7 @@ export function CopyNoteDialog({
 
               {!loading && vaults.length === 0 && (
                 <p className="settings-hint">
-                  Сначала создайте или подключите репозиторий в этой организации.
+                  Сначала создайте или подключите {TERMS.repositoryLower} в этой {TERMS.organizationGenitive}.
                 </p>
               )}
             </>
@@ -170,8 +171,8 @@ export function CopyNoteDialog({
 
           <p className="settings-hint">
             {kind === 'folder'
-              ? 'Папка со всеми файлами будет скопирована. Существующие файлы в организации не перезаписываются.'
-              : 'Заметка и локальные вложения будут скопированы. Ссылки на другие личные заметки могут не работать в организации.'}
+              ? `Папка со всеми файлами будет скопирована. Существующие файлы в ${TERMS.organizationGenitive} не перезаписываются.`
+              : `Заметка и локальные вложения будут скопированы. Ссылки на другие личные заметки могут не работать в ${TERMS.organizationGenitive}.`}
           </p>
         </div>
 

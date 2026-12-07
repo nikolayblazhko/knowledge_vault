@@ -5,6 +5,7 @@ import { IconSpinner, PlusIcon, XIcon } from '../icons';
 import { DepartmentsPanel } from './DepartmentsPanel';
 import { AccessPoliciesPanel } from './AccessPoliciesPanel';
 import { ConfirmDialog } from './ConfirmDialog';
+import { TERMS } from '../i18n';
 
 type Props = {
   workspace: Workspace;
@@ -125,7 +126,7 @@ export function WorkspaceMembersDialog({
   const header = (
     <div className={isPage ? 'org-admin-head' : 'modal-head'}>
       <div>
-        <h2>Администрирование организации</h2>
+        <h2>Администрирование {TERMS.organizationGenitive}</h2>
         <p>{workspace.name} · {members.length} участников</p>
       </div>
       {isPage ? (
@@ -144,14 +145,14 @@ export function WorkspaceMembersDialog({
             <PlusIcon /> Пригласить
           </button>
           <button className="btn" onClick={onConnectVault}>
-            <PlusIcon /> Новый репозиторий
+            <PlusIcon /> Новый {TERMS.repositoryLower}
           </button>
         </div>
       )}
 
       {error && <div className="form-error settings-error">{error}</div>}
 
-      <div className="org-tabs" role="tablist" aria-label="Разделы организации">
+      <div className="org-tabs" role="tablist" aria-label={`Разделы ${TERMS.organizationGenitive}`}>
         <button role="tab" aria-selected={tab === 'overview'} className={tab === 'overview' ? 'active' : ''} onClick={() => setTab('overview')}>Обзор</button>
         <button role="tab" aria-selected={tab === 'access'} className={tab === 'access' ? 'active' : ''} onClick={() => setTab('access')}>Доступ</button>
         <button role="tab" aria-selected={tab === 'members'} className={tab === 'members' ? 'active' : ''} onClick={() => setTab('members')}>Участники</button>
@@ -163,21 +164,21 @@ export function WorkspaceMembersDialog({
         <div className="org-overview">
           <div className="org-overview-stats">
             <div><strong>{members.length}</strong><span>участников</span></div>
-            <div><strong>{workspace.vaultsCount ?? 0}</strong><span>репозиториев</span></div>
+            <div><strong>{workspace.vaultsCount ?? 0}</strong><span>{TERMS.repositoryPluralGenitive}</span></div>
             <div><strong>{ROLE_LABELS[workspace.role] ?? workspace.role}</strong><span>ваша роль</span></div>
           </div>
           <div className="org-overview-grid">
             <button className="org-overview-card" onClick={() => setTab('access')}>
-              <strong>Доступ к репозиториям</strong>
+              <strong>Доступ к {TERMS.repositoryPluralDative}</strong>
               <span>Политики видимости и индивидуальные доступы</span>
             </button>
             <button className="org-overview-card" onClick={() => setTab('members')}>
               <strong>Участники</strong>
-              <span>Приглашения, роли и состав организации</span>
+              <span>Приглашения, роли и состав {TERMS.organizationGenitive}</span>
             </button>
             <button className="org-overview-card" onClick={() => setTab('departments')}>
               <strong>Отделы</strong>
-              <span>Группы участников и доступ к репозиториям</span>
+              <span>Группы участников и доступ к {TERMS.repositoryPluralDative}</span>
             </button>
           </div>
         </div>
@@ -246,7 +247,7 @@ export function WorkspaceMembersDialog({
                     <span className="member-role-label">{ROLE_LABELS[member.role] ?? member.role}</span>
                   )}
                   {canManage && member.role !== 'owner' && (
-                    <button className="icon-btn member-remove" onClick={() => setRemoveTarget(member)} title="Удалить из организации" aria-label={`Удалить ${member.name}`}>×</button>
+                    <button className="icon-btn member-remove" onClick={() => setRemoveTarget(member)} title={`Удалить из ${TERMS.organizationGenitive}`} aria-label={`Удалить ${member.name}`}>×</button>
                   )}
                 </div>
               ))
@@ -262,30 +263,30 @@ export function WorkspaceMembersDialog({
       {tab === 'settings' && (
         canManage ? (
           <section className="org-danger">
-            <div className="members-section-title">Удаление организации</div>
-            <p>Будут удалены участники, приглашения, настройки и все репозитории организации. Действие необратимо; git-история удалённых репозиториев также будет удалена.</p>
+            <div className="members-section-title">Удаление {TERMS.organizationGenitive}</div>
+            <p>Будут удалены участники, приглашения, настройки и все {TERMS.repositoryPlural} {TERMS.organizationGenitive}. Действие необратимо; git-история удалённых {TERMS.repositoryPluralGenitive} также будет удалена.</p>
             <div className="members-invite-row">
               <input
                 value={deleteConfirm}
                 onChange={(event) => setDeleteConfirm(event.target.value)}
                 placeholder={workspace.name}
-                aria-label="Название организации для подтверждения"
+                aria-label={`Название ${TERMS.organizationGenitive} для подтверждения`}
               />
               <button className="btn danger" disabled={deleteBusy || deleteConfirm.trim() !== workspace.name} onClick={() => void deleteOrganization()}>
                 {deleteBusy ? <IconSpinner className="spin" /> : null}
-                Удалить организацию
+                Удалить {TERMS.organizationAccusative}
               </button>
             </div>
           </section>
         ) : (
-          <p className="settings-hint">Управление настройками доступно владельцу и администратору организации.</p>
+          <p className="settings-hint">Управление настройками доступно владельцу и администратору {TERMS.organizationGenitive}.</p>
         )
       )}
 
       {removeTarget && (
         <ConfirmDialog
           title="Удалить участника?"
-          message={`${removeTarget.name} потеряет доступ к организации «${workspace.name}».`}
+          message={`${removeTarget.name} потеряет доступ к ${TERMS.organizationGenitive} «${workspace.name}».`}
           confirmLabel="Удалить участника"
           danger
           onClose={() => setRemoveTarget(null)}
@@ -301,7 +302,7 @@ export function WorkspaceMembersDialog({
 
   return (
     <div className="modal-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div className="modal workspace-members" role="dialog" aria-modal="true" aria-label="Участники организации">
+      <div className="modal workspace-members" role="dialog" aria-modal="true" aria-label={`Участники ${TERMS.organizationGenitive}`}>
         {header}
         {body}
       </div>

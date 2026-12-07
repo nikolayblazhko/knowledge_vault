@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Vault, Workspace } from '../types';
 import { ChevronIcon, PlusIcon } from '../icons';
+import { TERMS } from '../i18n';
 
 type Props = {
   workspaces: Workspace[];
@@ -49,7 +50,7 @@ export function ContextSwitcher({
   const workspaceName =
     currentWorkspace?.kind === 'organization'
       ? currentWorkspace.name
-      : 'Личное пространство';
+      : `Личное ${TERMS.spaceLower}`;
   const activeVault = vaults.find((vault) => vault.id === vaultId) ?? vaults[0] ?? null;
 
   useEffect(() => {
@@ -75,7 +76,7 @@ export function ContextSwitcher({
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label="Пространство и репозиторий"
+        aria-label={`${TERMS.space} и ${TERMS.repositoryLower}`}
       >
         <span className="context-avatar">
           {currentWorkspace?.kind === 'organization'
@@ -84,14 +85,14 @@ export function ContextSwitcher({
         </span>
         <span className="context-labels">
           <b>{workspaceName}</b>
-          <small>{activeVault?.name ?? 'Нет репозитория'}</small>
+          <small>{activeVault?.name ?? `Нет ${TERMS.repositoryGenitive}`}</small>
         </span>
         <ChevronIcon />
       </button>
 
       {open && (
-        <div className="space-menu" role="menu" aria-label="Переключение пространства">
-          <div className="context-section-label">Пространства</div>
+        <div className="space-menu" role="menu" aria-label={`Переключение ${TERMS.spaceGenitive}`}>
+          <div className="context-section-label">{TERMS.spacePlural}</div>
           <div className="context-scroll">
             {workspaces.map((workspace) => (
               <button
@@ -110,18 +111,18 @@ export function ContextSwitcher({
                     : '◇'}
                 </span>
                 <span className="context-option-text">
-                  <b>{workspace.kind === 'organization' ? workspace.name : 'Личное пространство'}</b>
-                  <small>{workspace.kind === 'organization' ? 'организация' : 'только вы'}</small>
+                  <b>{workspace.kind === 'organization' ? workspace.name : `Личное ${TERMS.spaceLower}`}</b>
+                  <small>{workspace.kind === 'organization' ? TERMS.organizationLower : 'только вы'}</small>
                 </span>
                 {workspace.id === workspaceId && <span className="context-check">✓</span>}
               </button>
             ))}
           </div>
 
-          <div className="context-section-label">Репозитории</div>
+          <div className="context-section-label">{TERMS.repositoryPluralCapital}</div>
           <div className="context-scroll context-vaults">
             {vaults.length === 0 ? (
-              <div className="context-empty">В пространстве нет репозиториев</div>
+              <div className="context-empty">В {TERMS.spacePrepositional} нет {TERMS.repositoryPluralGenitive}</div>
             ) : (
               vaults.map((vault) => (
                 <button
@@ -144,8 +145,8 @@ export function ContextSwitcher({
 
           <div className="context-footer">
             <span className="context-branch">⑂ {branch}{ahead ? ` ↑${ahead}` : ''}{behind ? ` ↓${behind}` : ''}</span>
-            <button onClick={() => { setOpen(false); onConnect(); }}><PlusIcon /> Репозиторий</button>
-            <button onClick={() => { setOpen(false); onOrganizations(); }}>Все пространства</button>
+            <button onClick={() => { setOpen(false); onConnect(); }}><PlusIcon /> {TERMS.repository}</button>
+            <button onClick={() => { setOpen(false); onOrganizations(); }}>Все {TERMS.spaceGenitive}</button>
             <button onClick={() => { setOpen(false); onSync(); }} disabled={syncing}>
               {syncing ? '↻ Синхронизация…' : '↻ Синхронизировать'}
             </button>
@@ -153,7 +154,7 @@ export function ContextSwitcher({
             {canAdmin && (
               <button onClick={() => { setOpen(false); onAdmin(); }}>Администрирование</button>
             )}
-            <button onClick={() => { setOpen(false); onCreateOrganization(); }}>Создать организацию</button>
+            <button onClick={() => { setOpen(false); onCreateOrganization(); }}>Создать {TERMS.organizationAccusative}</button>
           </div>
         </div>
       )}

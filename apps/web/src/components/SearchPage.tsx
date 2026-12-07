@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { api, describeError } from '../api';
 import type { SearchResult } from '../types';
 import { PagesIcon, SearchIcon } from '../icons';
+import { TERMS } from '../i18n';
 
 type Props = {
   vaultId: string;
@@ -83,7 +84,7 @@ export function SearchPage({ vaultId, folders, onOpen }: Props) {
         <div className="knowledge-title-row">
           <div>
             <h1>Поиск</h1>
-            <p>Поиск по заголовкам и тексту всех страниц текущего репозитория.</p>
+            <p>Поиск по заголовкам и тексту всех страниц текущего {TERMS.repositoryGenitive}.</p>
           </div>
         </div>
       </div>

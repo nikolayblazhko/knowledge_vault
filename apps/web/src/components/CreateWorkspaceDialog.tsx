@@ -4,6 +4,7 @@ import type { Vault, Workspace } from '../types';
 import { IconSpinner, XIcon } from '../icons';
 import { ConnectForm } from './ConnectForm';
 import { Modal } from './Modal';
+import { TERMS } from '../i18n';
 
 type Props = {
   onClose: () => void;
@@ -45,10 +46,10 @@ export function CreateWorkspaceDialog({ onClose, onCreated }: Props) {
 
   if (workspace) {
     return (
-      <Modal ariaLabel="Репозиторий организации" onClose={finish} className="workspace-create">
+      <Modal ariaLabel={`${TERMS.repository} ${TERMS.organizationGenitive}`} onClose={finish} className="workspace-create">
           <div className="modal-head">
             <div>
-              <h2>Репозиторий организации</h2>
+              <h2>{TERMS.repository} {TERMS.organizationGenitive}</h2>
               <p>{workspace.name} · выберите, где будет храниться база знаний</p>
             </div>
             <button className="icon-btn" onClick={() => finish()} aria-label="Закрыть">
@@ -57,7 +58,7 @@ export function CreateWorkspaceDialog({ onClose, onCreated }: Props) {
           </div>
           <p className="settings-hint" style={{ marginTop: 0 }}>
             Можно создать локальный git-репозиторий на сервере или подключить существующий
-            удалённый. Настроить позже тоже можно — организация уже создана.
+            удалённый. Настроить позже тоже можно — {TERMS.organizationLower} уже создана.
           </p>
           <ConnectForm
             workspaceId={workspace.id}
@@ -72,11 +73,11 @@ export function CreateWorkspaceDialog({ onClose, onCreated }: Props) {
   }
 
   return (
-    <Modal ariaLabel="Новая организация" onClose={onClose} className="narrow">
+    <Modal ariaLabel={`Новая ${TERMS.organizationLower}`} onClose={onClose} className="narrow">
         <div className="modal-head">
           <div>
-            <h2>Новая организация</h2>
-            <p>Общее пространство для команды. Личные заметки останутся отдельно.</p>
+            <h2>Новая {TERMS.organizationLower}</h2>
+            <p>Общее {TERMS.spaceLower} для команды. Личные заметки останутся отдельно.</p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Закрыть">
             <XIcon />
@@ -84,7 +85,7 @@ export function CreateWorkspaceDialog({ onClose, onCreated }: Props) {
         </div>
         <form className="connect-form" onSubmit={submit}>
           <label className="field">
-            <span>Название организации</span>
+            <span>Название {TERMS.organizationGenitive}</span>
             <input
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -96,7 +97,7 @@ export function CreateWorkspaceDialog({ onClose, onCreated }: Props) {
           </label>
           <p className="settings-hint">
             Вы станете владельцем и администратором. На следующем шаге выберете локальный или
-            удалённый репозиторий.
+            удалённый {TERMS.repositoryLower}.
           </p>
           {error && <div className="form-error">{error}</div>}
           <button className="btn primary block" disabled={busy || !name.trim()}>

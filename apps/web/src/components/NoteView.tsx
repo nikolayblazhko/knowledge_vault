@@ -25,7 +25,7 @@ import {
   XIcon,
 } from '../icons';
 import { formatDateTime } from '../utils';
-import { MODE_LABELS } from '../i18n';
+import { MODE_LABELS, TERMS } from '../i18n';
 import { formatDraftTime, type StoredDraft } from '../drafts';
 import type { MarkdownEditorHandle } from '../editor/MarkdownEditor';
 import type { MarkdownAction } from '../editor/formatActions';
@@ -329,11 +329,11 @@ export function NoteView({
         <div className="empty-icon">
           <BookIcon width={26} height={26} />
         </div>
-        <h2>{hasNotes ? 'Выберите заметку' : 'В репозитории пока нет заметок'}</h2>
+        <h2>{hasNotes ? 'Выберите заметку' : `В ${TERMS.repositoryPlural} пока нет заметок`}</h2>
         <p>
           {hasNotes
             ? 'Откройте файл в дереве слева или найдите заметку через поиск.'
-            : 'Создайте первую заметку — она сразу станет коммитом в вашем репозитории.'}
+            : `Создайте первую заметку — она сразу станет коммитом в вашем ${TERMS.repositoryPlural}.`}
         </p>
         {!hasNotes && (
           <button className="btn primary" onClick={onCreate}>
@@ -442,7 +442,7 @@ export function NoteView({
               onClick={() => onMode('live')}
               title="Живой предпросмотр: разметка скрыта вне активной строки"
             >
-              Live
+              {MODE_LABELS.live}
             </button>
             <button
               className={mode === 'source' ? 'active' : ''}
@@ -472,7 +472,7 @@ export function NoteView({
                       onCopyToOrganization();
                     }}
                   >
-                    <BookIcon /> Скопировать в организацию
+                    <BookIcon /> Скопировать в {TERMS.organizationAccusative}
                   </button>
                 )}
                 <button
@@ -671,7 +671,7 @@ export function NoteView({
 
           <div className="editor-hint">
             {mode === 'reading'
-              ? 'Переключитесь в Live или «Код», чтобы править Markdown'
+              ? `Переключитесь в ${MODE_LABELS.live} или «${MODE_LABELS.source}», чтобы править Markdown`
               : mode === 'live'
                 ? 'Ctrl+S — сохранить · вставьте изображение из буфера · выделите текст для форматирования'
                 : 'Ctrl+S — сохранить · Ctrl+V — вставить изображение · Esc — закрыть панели'}

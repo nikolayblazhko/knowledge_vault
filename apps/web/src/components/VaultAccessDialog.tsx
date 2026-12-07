@@ -3,6 +3,7 @@ import { api, describeError } from '../api';
 import type { VaultAccessInfo, VaultMember } from '../types';
 import { IconSpinner, PlusIcon, XIcon } from '../icons';
 import { Modal } from './Modal';
+import { TERMS } from '../i18n';
 
 type Props = {
   vaultId: string;
@@ -103,10 +104,10 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
     ) ?? [];
 
   return (
-    <Modal ariaLabel="Доступ к репозиторию" onClose={onClose} className="vault-access">
+    <Modal ariaLabel={`Доступ к ${TERMS.repositoryDative}`} onClose={onClose} className="vault-access">
         <div className="modal-head">
           <div>
-            <h2>Доступ к репозиторию</h2>
+            <h2>Доступ к {TERMS.repositoryDative}</h2>
             <p>{info?.vault.name ?? 'Настройки доступа'}</p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Закрыть"><XIcon /></button>
@@ -120,10 +121,10 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
         ) : info ? (
           <>
             <section className="settings-section">
-              <h3>Кто видит репозиторий</h3>
+              <h3>Кто видит {TERMS.repositoryLower}</h3>
               {info.vault.workspaceKind === 'personal' ? (
                 <p className="settings-hint">
-                  Это личное пространство. Доступ есть только у владельца.
+                  Это личное {TERMS.spaceLower}. Доступ есть только у владельца.
                 </p>
               ) : (
               <div className="access-choice">
@@ -133,8 +134,8 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
                   disabled={!info.canManageWorkspace}
                   aria-pressed={accessMode === 'workspace'}
                 >
-                  <strong>Вся организация</strong>
-                  <span>Все участники организации получают доступ по своим ролям.</span>
+                  <strong>Вся {TERMS.organizationLower}</strong>
+                  <span>Все участники {TERMS.organizationGenitive} получают доступ по своим ролям.</span>
                 </button>
                 <button
                   className={accessMode === 'restricted' ? 'active' : ''}
@@ -142,13 +143,13 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
                   aria-pressed={accessMode === 'restricted'}
                 >
                   <strong>Только выбранные</strong>
-                  <span>Доступ получают участники отдела и приглашённые в репозиторий.</span>
+                  <span>Доступ получают участники отдела и приглашённые в {TERMS.repositoryLower}.</span>
                 </button>
               </div>
               )}
               {!info.canManageWorkspace && (
                 <p className="settings-hint">
-                  Открыть репозиторий всей организации может только администратор организации.
+                  Открыть {TERMS.repositoryLower} всей {TERMS.organizationGenitive} может только администратор {TERMS.organizationGenitive}.
                 </p>
               )}
             </section>
@@ -215,7 +216,7 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
 
                 {members.length === 0 && !departmentId && (
                   <p className="settings-hint access-warning">
-                    Репозиторий будет доступен только администраторам организации. Добавьте себя или
+                    {TERMS.repository} будет доступен только администраторам {TERMS.organizationGenitive}. Добавьте себя или
                     выберите отдел, чтобы не потерять доступ.
                   </p>
                 )}
@@ -224,7 +225,7 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
                   <select
                     value={addUserId}
                     onChange={(event) => setAddUserId(event.target.value)}
-                    aria-label="Участник организации"
+                    aria-label={`Участник ${TERMS.organizationGenitive}`}
                   >
                     <option value="">Добавить участника…</option>
                     {availableMembers.map((member) => (
@@ -240,7 +241,7 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
                         event.target.value as 'admin' | 'editor' | 'commenter' | 'viewer',
                       )
                     }
-                    aria-label="Роль в репозитории"
+                    aria-label={`Роль в ${TERMS.repositoryPlural}`}
                   >
                     <option value="admin">Администратор</option>
                     <option value="editor">Редактор</option>
@@ -257,7 +258,7 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
             <div className="vault-access-actions">
               <span className="settings-hint">
                 {accessMode === 'workspace'
-                  ? 'Доступ наследуется от роли в организации.'
+                  ? `Доступ наследуется от роли в ${TERMS.organizationGenitive}.`
                   : `Индивидуальный доступ: ${members.length} · отдел: ${
                       info.departments.find((item) => item.id === departmentId)?.name ?? 'нет'
                     }`}

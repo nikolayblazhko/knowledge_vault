@@ -2,6 +2,7 @@ import type { PageSummary } from '../types';
 import { ListSkeleton } from './Skeletons';
 import { ClockIcon, FolderIcon, HomeIcon, PagesIcon, PlusIcon } from '../icons';
 import { formatDateTime, pluralNotes } from '../utils';
+import { TERMS } from '../i18n';
 
 export type CollectionSummary = {
   path: string;
@@ -104,7 +105,7 @@ export function KnowledgeHome({
             <ListSkeleton />
           ) : recent.length === 0 ? (
             <div className="knowledge-empty">
-              В репозитории пока нет заметок. Создайте первую страницу.
+              В {TERMS.repositoryPlural} пока нет заметок. Создайте первую страницу.
             </div>
           ) : (
             <div className="knowledge-recent">

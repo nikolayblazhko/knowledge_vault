@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import type { SearchResult } from '../types';
 import { FileIcon, SearchIcon } from '../icons';
+import { TERMS } from '../i18n';
 
 type NoteEntry = { path: string; name: string };
 
@@ -160,14 +161,14 @@ export function SearchBox({
       },
       {
         key: 'vault-settings',
-        title: 'Настройки репозитория',
-        hint: 'репозиторий',
-        keywords: 'vault repo remote ssh настройки репозиторий',
+        title: `Настройки ${TERMS.repositoryGenitive}`,
+        hint: TERMS.repositoryLower,
+        keywords: `vault repo remote ssh настройки ${TERMS.repositoryLower}`,
         run: onVaultSettings,
       },
       {
         key: 'connect',
-        title: 'Подключить репозиторий',
+        title: `Подключить ${TERMS.repositoryLower}`,
         hint: 'HTTPS или SSH',
         keywords: 'repo git remote подключить',
         run: onConnect,
@@ -363,7 +364,7 @@ export function SearchBox({
       ? 'Команда…'
       : mode === 'quick'
         ? 'Перейти к заметке…'
-        : 'Поиск по репозиторию…';
+        : `Поиск по ${TERMS.repositoryDative}…`;
 
   const sectionTitle =
     mode === 'commands' ? 'Команды' : mode === 'quick' ? 'Заметки' : 'Поиск';

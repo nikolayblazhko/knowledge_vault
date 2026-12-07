@@ -5,6 +5,7 @@ import { IconSpinner, XIcon } from '../icons';
 import { ProviderLogo } from './ProviderLogo';
 import { VaultAccessDialog } from './VaultAccessDialog';
 import { Modal } from './Modal';
+import { TERMS } from '../i18n';
 
 type Props = {
   vault: Vault;
@@ -133,13 +134,13 @@ export function VaultSettingsDialog({
   return (
     <>
     <Modal
-      ariaLabel="Настройки репозитория"
+      ariaLabel={`Настройки ${TERMS.repositoryGenitive}`}
       onClose={onClose}
       className="vault-settings"
     >
         <div className="modal-head">
           <div>
-            <h2>Настройки репозитория</h2>
+            <h2>Настройки {TERMS.repositoryGenitive}</h2>
             <p>{name || vault.name}</p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Закрыть">
@@ -152,15 +153,15 @@ export function VaultSettingsDialog({
 
         {loading ? (
           <div className="settings-loading">
-            <IconSpinner className="spin" /> Загружаю репозиторий…
+            <IconSpinner className="spin" /> Загружаю {TERMS.repositoryLower}…
           </div>
         ) : (
           <div className="vault-settings-body">
             <section className="settings-section">
-              <h3>Репозиторий</h3>
+              <h3>{TERMS.repository}</h3>
 
               <label className="field">
-                <span>Название репозитория</span>
+                <span>Название {TERMS.repositoryGenitive}</span>
                 <input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} />
               </label>
 
@@ -205,17 +206,17 @@ export function VaultSettingsDialog({
                 <div>
                   <strong>
                     {info?.vault.workspaceKind === 'personal'
-                      ? 'Личное пространство'
+                      ? `Личное ${TERMS.spaceLower}`
                       : accessMode === 'workspace'
-                        ? 'Вся организация'
+                        ? `Вся ${TERMS.organizationLower}`
                         : 'Только выбранные'}
                   </strong>
                   <p className="settings-hint">
                     {info?.vault.workspaceKind === 'personal'
-                      ? 'Доступ к личному репозиторию есть только у владельца.'
+                      ? `Доступ к личному ${TERMS.repositoryDative} есть только у владельца.`
                       : accessMode === 'workspace'
-                        ? 'Репозиторий видят все участники организации по своим ролям.'
-                        : 'Доступ получают участники отдела и приглашённые в репозиторий.'}
+                        ? `${TERMS.repository} видят все участники ${TERMS.organizationGenitive} по своим ролям.`
+                        : `Доступ получают участники отдела и приглашённые в ${TERMS.repositoryLower}.`}
                   </p>
                 </div>
                 {info?.vault.workspaceKind === 'organization' && (
@@ -226,7 +227,7 @@ export function VaultSettingsDialog({
                     title={
                       info?.canManageAccess
                         ? 'Настроить доступ'
-                        : 'Нужны права администратора репозитория'
+                        : `Нужны права администратора ${TERMS.repositoryGenitive}`
                     }
                   >
                     Настроить доступ
@@ -270,7 +271,7 @@ export function VaultSettingsDialog({
 
               <div className="danger-row">
                 <div>
-                  <strong>Удалить репозиторий</strong>
+                  <strong>Удалить {TERMS.repositoryLower}</strong>
                   <p className="settings-hint">
                     База и рабочая копия удаляются. Введите имя «{serverName}» для
                     подтверждения.
@@ -289,7 +290,7 @@ export function VaultSettingsDialog({
                   disabled={deleteBusy || deleteConfirm.trim() !== serverName}
                 >
                   {deleteBusy && <IconSpinner className="spin" />}
-                  Удалить репозиторий
+                  Удалить {TERMS.repositoryLower}
                 </button>
               </div>
             </section>

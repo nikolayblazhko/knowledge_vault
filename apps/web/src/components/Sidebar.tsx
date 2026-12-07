@@ -26,6 +26,7 @@ import {
   TrashIcon,
   XIcon,
 } from '../icons';
+import { TERMS } from '../i18n';
 
 type Props = {
   tree: TreeNode[];
@@ -256,7 +257,7 @@ export function Sidebar({
         onMove={onMove}
       />
 
-      <button className="side-vault" onClick={onVaultSettings} title="Настройки репозитория">
+      <button className="side-vault" onClick={onVaultSettings} title={`Настройки ${TERMS.repositoryGenitive}`}>
         <FolderIcon />
         <span className="side-vault-name">{vaultName}</span>
         <GearIcon className="side-vault-gear" />
@@ -343,8 +344,8 @@ export function Sidebar({
                   >
                     <BookIcon />{' '}
                     {menu.node.type === 'dir'
-                      ? 'Скопировать папку в организацию'
-                      : 'Скопировать в организацию'}
+                      ? `Скопировать папку в ${TERMS.organizationAccusative}`
+                      : `Скопировать в ${TERMS.organizationAccusative}`}
                   </button>
                 )}
               <button
@@ -390,7 +391,7 @@ export function Sidebar({
                   setMenu(null);
                 }}
               >
-                <GearIcon /> Настройки репозитория
+                <GearIcon /> Настройки {TERMS.repositoryGenitive}
               </button>
             </>
           )}

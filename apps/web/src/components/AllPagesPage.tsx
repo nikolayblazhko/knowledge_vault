@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import type { PageSummary } from '../types';
 import { PagesIcon, PlusIcon, SearchIcon } from '../icons';
 import { formatDateTime, pluralNotes } from '../utils';
+import { TERMS } from '../i18n';
 
 type Props = {
   pages: PageSummary[];
@@ -96,7 +97,7 @@ export function AllPagesPage({
       ) : filtered.length === 0 ? (
         <div className="knowledge-empty">
           {pages.length === 0
-            ? 'В репозитории пока нет заметок.'
+            ? `В ${TERMS.repositoryPlural} пока нет заметок.`
             : 'По этому фильтру ничего не найдено.'}
         </div>
       ) : (

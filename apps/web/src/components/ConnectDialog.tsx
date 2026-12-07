@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { ConnectForm } from './ConnectForm';
 import { XIcon } from '../icons';
 import type { Vault } from '../types';
+import { TERMS } from '../i18n';
 
 type Props = {
   onClose: () => void;
@@ -20,10 +21,10 @@ export function ConnectDialog({ onClose, onConnected, workspaceId }: Props) {
   }, [onClose]);
 
   return (
-    <Modal ariaLabel="Подключить репозиторий" onClose={onClose}>
+    <Modal ariaLabel={`Подключить ${TERMS.repositoryLower}`} onClose={onClose}>
         <div className="modal-head">
           <div>
-            <h2>Подключить репозиторий</h2>
+            <h2>Подключить {TERMS.repositoryLower}</h2>
             <p>Вставьте ссылку — остальное сделаем сами</p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Закрыть">

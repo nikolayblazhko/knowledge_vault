@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { GearIcon, LogOutIcon, MenuIcon } from '../icons';
 import { initials } from '../utils';
+import { TERMS } from '../i18n';
 
 type Props = {
   displayName: string;
@@ -89,7 +90,7 @@ export function WorkspaceTopbar({
               </button>
               <div className="menu-sep" />
               <button className="menu-item" onClick={onOrganizations}>
-                <MenuIcon /> Пространства и организации
+                <MenuIcon /> {TERMS.spacePlural} и {TERMS.organizationGenitive}
               </button>
               {isSystemAdmin && (
                 <button className="menu-item menu-admin" onClick={onSystemAdmin}>

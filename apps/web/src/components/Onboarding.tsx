@@ -1,6 +1,7 @@
 import { CheckIcon } from '../icons';
 import type { User, Vault, Workspace } from '../types';
 import { ConnectForm } from './ConnectForm';
+import { TERMS } from '../i18n';
 
 type Props = {
   user: User;
@@ -32,11 +33,11 @@ export function Onboarding({
             className="workspace-select"
             value={workspaceId}
             onChange={(event) => onSwitchWorkspace(event.target.value)}
-            aria-label="Организация или личное пространство"
+            aria-label={`${TERMS.organization} или личное ${TERMS.spaceLower}`}
           >
             {workspaces.map((workspace) => (
               <option key={workspace.id} value={workspace.id}>
-                {workspace.kind === 'organization' ? workspace.name : 'Личное пространство'}
+                {workspace.kind === 'organization' ? workspace.name : `Личное ${TERMS.spaceLower}`}
               </option>
             ))}
           </select>
@@ -56,7 +57,7 @@ export function Onboarding({
             которая живёт в git
           </h1>
           <p className="onboard-lead">
-            Заметки — обычные markdown-файлы в вашем репозитории. Каждое сохранение становится
+            Заметки — обычные markdown-файлы в вашем {TERMS.repositoryPlural}. Каждое сохранение становится
             коммитом, поэтому история, откат и бэкап уже есть.
           </p>
 
@@ -70,7 +71,7 @@ export function Onboarding({
             <li>
               <CheckIcon />
               <span>
-                <b>Простое подключение.</b> Вставьте ссылку — публичный репозиторий подключится
+                <b>Простое подключение.</b> Вставьте ссылку — публичный {TERMS.repositoryLower} подключится
                 без токена.
               </span>
             </li>
