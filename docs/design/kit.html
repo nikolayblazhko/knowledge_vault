@@ -1,0 +1,49 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><link rel="stylesheet" href="proposal.css"><title>Vault — UI kit proposal</title></head>
+<body><div class="board-page">
+  <div class="board-head"><div><h1>UI-кит: типографика, контраст и состояния</h1><p>Базовая сетка 4 px · rem · минимум 11 px для интерактивного текста.</p></div><span class="tag">design tokens</span></div>
+  <div class="board-grid">
+    <div class="board-card">
+      <h2>Шкала шрифтов</h2><p>8–9.5 px убираем. Подписи — 11 px, основной текст — 12–13 px.</p>
+      <div class="type-row"><code>11/13</code><span style="font-size:11px">Подпись, счётчик, метка</span><small>--fs-xs</small></div>
+      <div class="type-row"><code>12/16</code><span style="font-size:12px">Меню, таблицы, элементы управления</span><small>--fs-sm</small></div>
+      <div class="type-row"><code>13/20</code><span style="font-size:13px">Основной текст интерфейса</span><small>--fs-md</small></div>
+      <div class="type-row"><code>15/24</code><span style="font-size:15px">Лид и важные описания</span><small>--fs-lg</small></div>
+      <div class="type-row"><code>20/28</code><span style="font-size:20px">Заголовок раздела</span><small>--fs-xl</small></div>
+      <div class="type-row"><code>28/34</code><span style="font-size:28px">Заголовок страницы</span><small>--fs-2xl</small></div>
+      <div class="swatches" style="margin-top:14px">
+        <div class="swatch"><i style="background:#e7eef3"></i>--text <small>12.6</small></div>
+        <div class="swatch"><i style="background:#b7c5cf"></i>--text-2 <small>8.5</small></div>
+        <div class="swatch"><i style="background:#8495a0"></i>--muted <small>5.7</small></div>
+        <div class="swatch"><i style="background:#7d8794"></i>--faint <small>4.5</small></div>
+      </div>
+    </div>
+    <div class="board-card">
+      <h2>Обратная связь</h2><p>Один набор состояний для сохранения, загрузки и ошибок.</p>
+      <div class="state-list">
+        <div class="state-row"><span class="dot" style="background:var(--accent)"></span><span class="save-state">Сохранено · 2 с назад</span></div>
+        <div class="state-row"><span class="dot" style="background:var(--amber)"></span><span class="save-state warn">Сохраняется…</span></div>
+        <div class="state-row"><span class="dot" style="background:var(--danger)"></span><span class="save-state error">Не сохранено · повторить</span></div>
+        <div class="state-row" style="display:block;padding:10px"><div class="skeleton" style="width:100%;margin-bottom:7px"></div><div class="skeleton" style="width:82%;margin-bottom:7px"></div><div class="skeleton short"></div></div>
+        <div class="state-row" style="display:block;padding:10px"><div class="skeleton" style="width:65%;margin-bottom:7px"></div><div class="skeleton" style="width:90%"></div></div>
+      </div>
+      <h2 style="margin-top:16px">Фокус и клавиатура</h2><p>Один видимый focus-ring для всех интерактивных элементов.</p>
+      <div style="display:flex;gap:7px;flex-wrap:wrap"><button class="btn" style="outline:2px solid var(--accent);outline-offset:2px">Кнопка в фокусе</button><button class="btn">Обычная кнопка</button></div>
+    </div>
+    <div class="board-card">
+      <h2>Опасное действие</h2><p>Ввод названия вместо window.confirm. Кнопка неактивна до совпадения.</p>
+      <div class="confirm-box"><h3>Удалить организацию «Acme»?</h3><p>Будут удалены участники, приглашения и рабочие репозитории. Это действие необратимо.</p><div class="confirm-input">Acme</div><div class="confirm-actions"><button class="btn">Отмена</button><button class="btn danger">Удалить организацию</button></div></div>
+      <h2 style="margin-top:16px">Уведомления</h2><div class="state-row"><span class="dot" style="background:var(--accent)"></span>Инструкция создана</div><div class="state-row" style="margin-top:6px"><span class="dot" style="background:var(--danger)"></span>Не удалось сохранить · проверьте сеть</div>
+    </div>
+    <div class="board-card">
+      <h2>Словарь терминов</h2><p>Один термин — одно место. В API остаётся vault, в интерфейсе — репозиторий.</p>
+      <div class="state-list">
+        <div class="state-row"><b>Организация</b><span style="margin-left:auto;color:var(--muted)">Acme</span></div>
+        <div class="state-row"><b>Пространство</b><span style="margin-left:auto;color:var(--muted)">Handbook</span></div>
+        <div class="state-row"><b>Репозиторий</b><span style="margin-left:auto;color:var(--muted)">Runbooks</span></div>
+      </div>
+      <h2 style="margin-top:16px">Режимы</h2><div style="display:flex;gap:5px"><button class="btn">Чтение</button><button class="btn">Live</button><button class="btn">Код</button></div>
+      <h2 style="margin-top:16px">Сетка и слои</h2><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px"><div class="state-row" style="justify-content:center">4</div><div class="state-row" style="justify-content:center">8</div><div class="state-row" style="justify-content:center">12</div><div class="state-row" style="justify-content:center">16</div></div>
+      <p style="margin-top:10px">z-index: dropdown 20 · modal 50 · toast 70 · tooltip 80.</p>
+    </div>
+  </div>
+</div></body></html>
