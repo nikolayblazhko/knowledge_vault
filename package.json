@@ -14,7 +14,11 @@
     "dev:web": "npm -w @vault/web run dev",
     "build": "npm -w @vault/api run build && npm -w @vault/web run build",
     "start": "npm -w @vault/api run start",
-    "typecheck": "npm -w @vault/api run typecheck && npm -w @vault/web run typecheck"
+    "typecheck": "npm -w @vault/api run typecheck && npm -w @vault/web run typecheck",
+    "test:visual": "playwright test"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
 }

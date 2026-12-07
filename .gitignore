@@ -12,3 +12,5 @@ apps/*/dist/
 .tmp-ui/
 .tmp-ansible/
 .tmp-caddy/
+test-results/
+playwright-report/
