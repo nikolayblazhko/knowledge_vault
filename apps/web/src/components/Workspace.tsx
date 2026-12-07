@@ -72,21 +72,18 @@ import { readFavorites, writeFavorites } from '../favorites';
 import { instructionSkeleton, updateInstructionContent } from '../routeTemplate';
 import { PathPreviewDialog } from './PathPreviewDialog';
 import { ConfirmDialog } from './ConfirmDialog';
-import { HistoryPanel } from './HistoryPanel';
 import type { ViewMode } from './NoteView';
 import { NoteArea } from './NoteArea';
 import { WorkspaceEmpty } from './WorkspaceEmpty';
 import { OrganizationsDialog } from './OrganizationsDialog';
 import { CopyNoteDialog } from './CopyNoteDialog';
-import { Toast } from './Toast';
 import { WorkspaceTopbar } from './WorkspaceTopbar';
 import { TabsBar } from './TabsBar';
 import { WorkspaceStatusBar } from './WorkspaceStatusBar';
+import { WorkspaceOverlays } from './WorkspaceOverlays';
 import { ContextSwitcher } from './ContextSwitcher';
 import { SystemAdminDialog } from './SystemAdminDialog';
 import { SearchBox } from './SearchBox';
-import { SettingsDialog } from './SettingsDialog';
-import { VaultSettingsDialog } from './VaultSettingsDialog';
 import { Sidebar } from './Sidebar';
 
 const LAST_VAULT = 'vault.lastVault';
@@ -2537,17 +2534,6 @@ export function Workspace({
         busy={busy}
       />
 
-      {historyOpen && (
-        <HistoryPanel
-          vaultId={activeVault.id}
-          notePath={historyPath}
-          onClose={() => {
-            setHistoryOpen(false);
-            setHistoryPath(null);
-          }}
-          onRestored={(path) => void handleRestored(path)}
-        />
-      )}
       {connectOpen && (
         <ConnectDialog
           onClose={() => setConnectOpen(false)}
@@ -2731,60 +2717,61 @@ export function Workspace({
           }}
         />
       )}
-      {settingsOpen && (
-        <SettingsDialog
-          userName={displayName}
-          userEmail={session.user.email}
-          onClose={() => setSettingsOpen(false)}
-          onPreview={setUserSettings}
-          onSaved={(saved, name) => {
-            setUserSettings(saved);
-            setDisplayName(name);
-            setToast('Настройки сохранены');
-          }}
-        />
-      )}
-      {vaultSettingsOpen && activeVault && (
-        <VaultSettingsDialog
-          vault={activeVault}
-          onClose={() => setVaultSettingsOpen(false)}
-          onVaultRenamed={(name) => {
+      <WorkspaceOverlays
+        historyOpen={historyOpen}
+        vaultId={activeVault.id}
+        historyPath={historyPath}
+        onCloseHistory={() => {
+          setHistoryOpen(false);
+          setHistoryPath(null);
+        }}
+        onRestored={(path) => void handleRestored(path)}
+        settingsOpen={settingsOpen}
+        userName={displayName}
+        userEmail={session.user.email}
+        onCloseSettings={() => setSettingsOpen(false)}
+        onPreviewSettings={setUserSettings}
+        onSettingsSaved={(saved, name) => {
+          setUserSettings(saved);
+          setDisplayName(name);
+          setToast('Настройки сохранены');
+        }}
+        vaultSettingsOpen={vaultSettingsOpen}
+        vault={activeVault}
+        onCloseVaultSettings={() => setVaultSettingsOpen(false)}
+        onVaultRenamed={(name) => {
+          setVaults((previous) =>
+            previous.map((vault) => (vault.id === activeVault.id ? { ...vault, name } : vault)),
+          );
+        }}
+        onVaultSettingsSaved={(value) => {
+          setNotesOnly(value.notesOnlyDefault);
+          localStorage.setItem('vault.notesOnly', value.notesOnlyDefault ? '1' : '0');
+          setToast('Настройки репозитория сохранены');
+        }}
+        onVaultDeleted={() => {
+          const remaining = vaults.filter((vault) => vault.id !== activeVault.id);
+          setVaults(remaining);
+          setVaultSettingsOpen(false);
+          setCurrentId(remaining[0]?.id ?? null);
+          setToast('Репозиторий удалён');
+        }}
+        onRemoteDisconnected={() => {
+          if (!currentId) return;
+          void api.vault(currentId).then((info) => {
             setVaults((previous) =>
-              previous.map((vault) => (vault.id === activeVault.id ? { ...vault, name } : vault)),
+              previous.map((vault) => (vault.id === currentId ? info.vault : vault)),
             );
-          }}
-          onVaultSettingsSaved={(value) => {
-            setNotesOnly(value.notesOnlyDefault);
-            localStorage.setItem('vault.notesOnly', value.notesOnlyDefault ? '1' : '0');
-            setToast('Настройки репозитория сохранены');
-          }}
-          onVaultDeleted={() => {
-            const remaining = vaults.filter((vault) => vault.id !== activeVault.id);
-            setVaults(remaining);
-            setVaultSettingsOpen(false);
-            setCurrentId(remaining[0]?.id ?? null);
-            setToast('Vault удалён');
-          }}
-          onRemoteDisconnected={() => {
-            if (!currentId) return;
-            void api.vault(currentId).then((info) => {
-              setVaults((previous) =>
-                previous.map((vault) => (vault.id === currentId ? info.vault : vault)),
-              );
-              setToast('Remote отключён, коммиты остались локально');
-            });
-          }}
-          onSync={() => sync()}
-        />
-      )}
-      {focusMode && (
-        <button className="focus-exit" onClick={() => setFocusMode(false)}>
-          Выйти из фокуса <kbd>Esc</kbd>
-        </button>
-      )}
-      {toast && (userSettings?.notifications.toasts ?? true) && (
-        <Toast message={toast} onClose={() => setToast(null)} />
-      )}
+            setToast('Remote отключён, коммиты остались локально');
+          });
+        }}
+        onSync={() => sync()}
+        focusMode={focusMode}
+        onExitFocus={() => setFocusMode(false)}
+        toast={toast}
+        toastsEnabled={userSettings?.notifications.toasts ?? true}
+        onCloseToast={() => setToast(null)}
+      />
     </div>
   );
 }
