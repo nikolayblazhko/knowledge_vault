@@ -57,9 +57,6 @@ import { readTabs, writeTabs } from '../tabs';
 import { ConnectDialog } from './ConnectDialog';
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog';
 import { WorkspaceMembersDialog } from './WorkspaceMembersDialog';
-import { UnsavedCloseDialog } from './UnsavedCloseDialog';
-import { CreateNoteDialog } from './CreateNoteDialog';
-import { RenameDialog } from './RenameDialog';
 import { KnowledgeHome, type CollectionSummary } from './KnowledgeHome';
 import { AllPagesPage } from './AllPagesPage';
 import { HealthPage } from './HealthPage';
@@ -67,21 +64,18 @@ import { ActivityPage } from './ActivityPage';
 import { SearchPage } from './SearchPage';
 import { FavoritesPage } from './FavoritesPage';
 import { InstructionsPage } from './InstructionsPage';
-import { InstructionBuilderDialog } from './InstructionBuilderDialog';
 import { readFavorites, writeFavorites } from '../favorites';
 import { instructionSkeleton, updateInstructionContent } from '../routeTemplate';
-import { PathPreviewDialog } from './PathPreviewDialog';
-import { ConfirmDialog } from './ConfirmDialog';
 import type { ViewMode } from './NoteView';
 import { NoteArea } from './NoteArea';
 import { WorkspaceEmpty } from './WorkspaceEmpty';
 import { OrganizationsDialog } from './OrganizationsDialog';
-import { CopyNoteDialog } from './CopyNoteDialog';
 import { WorkspaceTopbar } from './WorkspaceTopbar';
 import { TabsBar } from './TabsBar';
 import { WorkspaceStatusBar } from './WorkspaceStatusBar';
 import { WorkspaceOverlays } from './WorkspaceOverlays';
 import { WorkspaceTeamDialogs } from './WorkspaceTeamDialogs';
+import { WorkspaceEditDialogs } from './WorkspaceEditDialogs';
 import { ContextSwitcher } from './ContextSwitcher';
 import { SystemAdminDialog } from './SystemAdminDialog';
 import { SearchBox } from './SearchBox';
@@ -2570,137 +2564,82 @@ export function Workspace({
           setCreateWorkspaceOpen(true);
         }}
       />
-      {copySource && (
-        <CopyNoteDialog
-          sourceVaultId={copySource.vaultId}
-          sourcePath={copySource.path}
-          sourceTitle={copySource.title}
-          kind={copySource.kind}
-          organizations={organizationWorkspaces}
-          onClose={() => setCopySource(null)}
-          onCopied={(result) => {
-            setCopySource(null);
-            if ('files' in result) {
-              setToast(
-                result.attachments > 0
-                  ? `Папка скопирована · ${result.files} ${pluralRu(result.files, 'файл', 'файла', 'файлов')} и ${result.attachments} ${pluralRu(result.attachments, 'вложение', 'вложения', 'вложений')}`
-                  : `Папка скопирована · ${result.files} ${pluralRu(result.files, 'файл', 'файла', 'файлов')}`,
-              );
-            } else {
-              setToast(
-                result.copiedAttachments > 0
-                  ? `Заметка скопирована · ${result.copiedAttachments} вложений`
-                  : 'Заметка скопирована в организацию',
-              );
-            }
-          }}
-        />
-      )}
-      {instructionBuilderOpen && (
-        <InstructionBuilderDialog
-          pages={pages}
-          folders={collections.map((collection) => collection.path)}
-          editing={Boolean(instructionEditor)}
-          initialTitle={instructionEditor?.summary.title ?? instructionNewTitle}
-          initialDescription={instructionEditor?.summary.description ?? ''}
-          initialSteps={instructionInitialSteps}
-          onClose={() => {
-            setInstructionBuilderOpen(false);
-            setInstructionEditor(null);
-            setInstructionNewTitle('');
-          }}
-          onCreate={createInstruction}
-        />
-      )}
-      {createDialog && (
-        <CreateNoteDialog
-          kind={createDialog.kind}
-          dir={createDialog.dir}
-          initialTitle={createDialog.initialTitle}
-          onClose={() => setCreateDialog(null)}
-          onCreate={createEntry}
-        />
-      )}
-      {renameTarget && (
-        <RenameDialog
-          initial={baseOf(renameTarget).replace(/\.md$/i, '')}
-          dir={dirOf(renameTarget)}
-          isMarkdown={/\.md$/i.test(renameTarget)}
-          onClose={() => setRenameTarget(null)}
-          onRename={renameEntry}
-          onPreview={previewRename}
-        />
-      )}
-      {moveRequest && currentId && (
-        <PathPreviewDialog
-          vaultId={currentId}
-          from={moveRequest.from}
-          to={moveRequest.to}
-          onClose={() => setMoveRequest(null)}
-          onConfirm={performMove}
-          onDontAsk={disableMoveConfirm}
-        />
-      )}
-      {deleteTarget && (
-        <ConfirmDialog
-          title={findTreeNode(tree, deleteTarget)?.type === 'dir' ? 'Удалить папку?' : 'Удалить заметку?'}
-          message={
-            findTreeNode(tree, deleteTarget)?.type === 'dir'
-              ? `Папка «${deleteTarget}» и всё её содержимое будут удалены. Файлы останутся в истории git.`
-              : `Файл «${deleteTarget}» будет удалён. Вернуть его можно через историю git.`
+      <WorkspaceEditDialogs
+        copySource={copySource}
+        organizations={organizationWorkspaces}
+        onCloseCopy={() => setCopySource(null)}
+        onCopied={(result) => {
+          setCopySource(null);
+          if ('files' in result) {
+            setToast(
+              result.attachments > 0
+                ? `Папка скопирована · ${result.files} ${pluralRu(result.files, 'файл', 'файла', 'файлов')} и ${result.attachments} ${pluralRu(result.attachments, 'вложение', 'вложения', 'вложений')}`
+                : `Папка скопирована · ${result.files} ${pluralRu(result.files, 'файл', 'файла', 'файлов')}`,
+            );
+          } else {
+            setToast(
+              result.copiedAttachments > 0
+                ? `Заметка скопирована · ${result.copiedAttachments} вложений`
+                : 'Заметка скопирована в организацию',
+            );
           }
-          confirmLabel="Удалить"
-          danger
-          onClose={() => setDeleteTarget(null)}
-          onConfirm={removeEntry}
-        />
-      )}
-      {closeRequest && (
-        <UnsavedCloseDialog
-          path={closeRequest}
-          busy={busy === 'save'}
-          onCancel={() => setCloseRequest(null)}
-          onSave={() => {
-            void (async () => {
-              const ok = await save();
-              if (!ok) return;
-              const path = closeRequest;
-              setCloseRequest(null);
-              closeTab(path, true);
-            })();
-          }}
-          onDiscard={() => {
-            flushDraft();
+        }}
+        instructionOpen={instructionBuilderOpen}
+        instructionEditor={instructionEditor}
+        instructionNewTitle={instructionNewTitle}
+        instructionPages={pages}
+        instructionFolders={collections.map((collection) => collection.path)}
+        instructionInitialSteps={instructionInitialSteps}
+        onCloseInstruction={() => {
+          setInstructionBuilderOpen(false);
+          setInstructionEditor(null);
+          setInstructionNewTitle('');
+        }}
+        onCreateInstruction={createInstruction}
+        createDialog={createDialog}
+        onCloseCreate={() => setCreateDialog(null)}
+        onCreateEntry={createEntry}
+        renameTarget={renameTarget}
+        onCloseRename={() => setRenameTarget(null)}
+        onRename={renameEntry}
+        onPreviewRename={previewRename}
+        moveRequest={moveRequest}
+        vaultId={currentId}
+        onCloseMove={() => setMoveRequest(null)}
+        onConfirmMove={performMove}
+        onDontAskMove={disableMoveConfirm}
+        deleteTarget={deleteTarget}
+        deleteIsDir={findTreeNode(tree, deleteTarget ?? '')?.type === 'dir'}
+        onCloseDelete={() => setDeleteTarget(null)}
+        onDelete={removeEntry}
+        closeRequest={closeRequest}
+        saving={busy === 'save'}
+        onCancelClose={() => setCloseRequest(null)}
+        onSaveClose={async () => {
+          const ok = await save();
+          if (!ok || !closeRequest) return;
+          const path = closeRequest;
+          setCloseRequest(null);
+          closeTab(path, true);
+        }}
+        onDiscardClose={() => {
+          flushDraft();
+          if (closeRequest) {
             const path = closeRequest;
             setCloseRequest(null);
             closeTab(path, true);
-          }}
-        />
-      )}
-      {splitCloseOpen && (
-        <ConfirmDialog
-          title="Закрыть вторую панель?"
-          message="Есть несохранённые изменения. Они сохранятся в черновик и останутся доступны при следующем открытии."
-          confirmLabel="Закрыть панель"
-          onClose={() => setSplitCloseOpen(false)}
-          onConfirm={async () => {
-            closeSplit(true);
-          }}
-        />
-      )}
-      {revertOpen && (
-        <ConfirmDialog
-          title="Отменить изменения?"
-          message="Заметка вернётся к версии с сервера, черновик будет удалён."
-          confirmLabel="Отменить изменения"
-          danger
-          onClose={() => setRevertOpen(false)}
-          onConfirm={async () => {
-            revertDraft();
-            setRevertOpen(false);
-          }}
-        />
-      )}
+          }
+        }}
+        splitCloseOpen={splitCloseOpen}
+        onCloseSplitClose={() => setSplitCloseOpen(false)}
+        onConfirmSplitClose={() => closeSplit(true)}
+        revertOpen={revertOpen}
+        onCloseRevert={() => setRevertOpen(false)}
+        onConfirmRevert={() => {
+          revertDraft();
+          setRevertOpen(false);
+        }}
+      />
       <WorkspaceOverlays
         historyOpen={historyOpen}
         vaultId={activeVault.id}
