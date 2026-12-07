@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
-import type { SearchResult } from '../types';
+import type { SearchResult, Workspace } from '../types';
 import { FileIcon, SearchIcon } from '../icons';
 import { TERMS } from '../i18n';
 
@@ -10,6 +10,8 @@ type Props = {
   vaultId: string;
   notes: NoteEntry[];
   notesOnly: boolean;
+  workspaces: Workspace[];
+  workspaceId: string;
   onOpenNote: (path: string) => void;
   onNewNote: () => void;
   onNewFolder: () => void;
@@ -21,9 +23,11 @@ type Props = {
   onSettings: () => void;
   onVaultSettings: () => void;
   onFocusMode: () => void;
+  onSwitchWorkspace: (workspaceId: string) => void;
+  onToggleTheme: () => void;
 };
 
-type Mode = 'search' | 'quick' | 'commands';
+type Mode = 'search' | 'quick' | 'commands' | 'palette';
 
 type Item = {
   key: string;
@@ -31,6 +35,8 @@ type Item = {
   path?: string;
   snippet?: string;
   hint?: string;
+  kind: 'command' | 'note';
+  section?: 'commands' | 'notes';
   run: () => void;
 };
 
@@ -77,6 +83,8 @@ export function SearchBox({
   vaultId,
   notes,
   notesOnly,
+  workspaces,
+  workspaceId,
   onOpenNote,
   onNewNote,
   onNewFolder,
@@ -88,6 +96,8 @@ export function SearchBox({
   onSettings,
   onVaultSettings,
   onFocusMode,
+  onSwitchWorkspace,
+  onToggleTheme,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>('search');
@@ -152,6 +162,22 @@ export function SearchBox({
         keywords: 'settings настройки профиль',
         run: onSettings,
       },
+      ...workspaces
+        .filter((workspace) => workspace.id !== workspaceId)
+        .map((workspace) => ({
+          key: `workspace-${workspace.id}`,
+          title: `Переключить на «${workspace.name}»`,
+          hint: workspace.kind === 'personal' ? 'личное' : TERMS.organizationLower,
+          keywords: `workspace switch пространство ${workspace.name}`,
+          run: () => onSwitchWorkspace(workspace.id),
+        })),
+      {
+        key: 'theme',
+        title: 'Переключить тему',
+        hint: 'тёмная / светлая',
+        keywords: 'theme dark light тема тёмная светлая оформление',
+        run: onToggleTheme,
+      },
       {
         key: 'focus-mode',
         title: 'Режим фокуса',
@@ -176,6 +202,8 @@ export function SearchBox({
     ],
     [
       notesOnly,
+      workspaces,
+      workspaceId,
       onNewNote,
       onNewFolder,
       onSync,
@@ -186,6 +214,8 @@ export function SearchBox({
       onSettings,
       onVaultSettings,
       onFocusMode,
+      onSwitchWorkspace,
+      onToggleTheme,
     ],
   );
 
@@ -205,7 +235,7 @@ export function SearchBox({
       const mod = event.metaKey || event.ctrlKey;
       if (mod && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        focusInput('search');
+        focusInput('palette');
       } else if (mod && event.key.toLowerCase() === 'o') {
         event.preventDefault();
         focusInput('quick');
@@ -225,7 +255,9 @@ export function SearchBox({
   useEffect(() => {
     const handler = (event: Event) => {
       const mode = (event as CustomEvent<Mode>).detail;
-      focusInput(mode === 'quick' || mode === 'commands' ? mode : 'search');
+      focusInput(
+        mode === 'quick' || mode === 'commands' || mode === 'palette' ? mode : 'search',
+      );
     };
     window.addEventListener('vault:search', handler);
     return () => window.removeEventListener('vault:search', handler);
@@ -304,16 +336,53 @@ export function SearchBox({
         key: command.key,
         title: command.title,
         hint: command.hint,
+        kind: 'command',
         run: () => {
           setOpen(false);
           command.run();
         },
       }));
+    } else if (mode === 'palette') {
+      const paletteCommands = commands.filter(
+        (command) =>
+          command.key === 'new-note' ||
+          command.key === 'sync' ||
+          command.key === 'settings' ||
+          command.key === 'theme' ||
+          command.key.startsWith('workspace-'),
+      );
+      list = [
+        ...filterCommands(paletteCommands, value).map((command) => ({
+          key: `command:${command.key}`,
+          title: command.title,
+          hint: command.hint,
+          kind: 'command' as const,
+          section: 'commands' as const,
+          run: () => {
+            setOpen(false);
+            setValue('');
+            command.run();
+          },
+        })),
+        ...quickNotes.map((note) => ({
+          key: `note:${note.path}`,
+          title: note.name,
+          path: note.path,
+          kind: 'note' as const,
+          section: 'notes' as const,
+          run: () => {
+            setOpen(false);
+            setValue('');
+            onOpenNote(note.path);
+          },
+        })),
+      ];
     } else if (mode === 'quick') {
       list = quickNotes.map((note) => ({
         key: note.path,
         title: note.name,
         path: note.path,
+        kind: 'note',
         run: () => {
           setOpen(false);
           setValue('');
@@ -326,6 +395,7 @@ export function SearchBox({
         title: result.title,
         path: result.path,
         snippet: result.snippet ?? undefined,
+        kind: 'note',
         run: () => {
           setOpen(false);
           setValue('');
@@ -364,10 +434,18 @@ export function SearchBox({
       ? 'Команда…'
       : mode === 'quick'
         ? 'Перейти к заметке…'
-        : `Поиск по ${TERMS.repositoryDative}…`;
+        : mode === 'palette'
+          ? 'Заметка или команда…'
+          : `Поиск по ${TERMS.repositoryDative}…`;
 
   const sectionTitle =
-    mode === 'commands' ? 'Команды' : mode === 'quick' ? 'Заметки' : 'Поиск';
+    mode === 'commands'
+      ? 'Команды'
+      : mode === 'quick'
+        ? 'Заметки'
+        : mode === 'palette'
+          ? 'Палитра команд'
+          : 'Поиск';
 
   const showEmpty =
     items.length === 0 &&
@@ -386,7 +464,7 @@ export function SearchBox({
           aria-label="Поиск или команда"
           onFocus={() => {
             setOpen(true);
-            if (mode === 'commands' || mode === 'quick') {
+            if (mode === 'commands' || mode === 'quick' || mode === 'palette') {
               // keep the current mode when refocusing after a command
             } else {
               setMode('search');
@@ -406,12 +484,14 @@ export function SearchBox({
 
       {open && (
         <div className="search-dropdown" role="listbox" aria-label={sectionTitle}>
-          <div className="search-section">
-            <span>{sectionTitle}</span>
-            {mode === 'search' && value.trim().length >= 2 && (
-              <span className="search-count">{loading ? '…' : `${items.length}`}</span>
-            )}
-          </div>
+          {mode !== 'palette' && (
+            <div className="search-section">
+              <span>{sectionTitle}</span>
+              {mode === 'search' && value.trim().length >= 2 && (
+                <span className="search-count">{loading ? '…' : `${items.length}`}</span>
+              )}
+            </div>
+          )}
 
           {loading && mode === 'search' && <div className="search-state">Ищу…</div>}
 
@@ -427,32 +507,46 @@ export function SearchBox({
             </div>
           )}
 
-          {items.map((item, index) => (
-            <button
-              key={`${mode}-${item.key}`}
-              type="button"
-              data-index={index}
-              className={index === activeIndex ? 'search-item active' : 'search-item'}
-              onMouseEnter={() => setActiveIndex(index)}
-              onClick={item.run}
-            >
-              {mode === 'commands' ? (
-                <span className="command-mark">›</span>
-              ) : (
-                <FileIcon className="search-item-icon" />
-              )}
-              <span className="search-item-main">
-                <span className="search-item-title">{item.title}</span>
-                {item.path && <span className="search-item-path">{item.path}</span>}
-                {item.snippet && (
-                  <span className="search-item-snippet">
-                    <Highlight text={item.snippet} />
-                  </span>
+          {items.map((item, index) => {
+            const showSection =
+              mode === 'palette' &&
+              (index === 0 || items[index - 1]?.section !== item.section);
+            return (
+              <Fragment key={`${mode}-${item.key}`}>
+                {showSection && (
+                  <div className="search-section palette-section">
+                    <span>{item.section === 'commands' ? 'Команды' : 'Заметки'}</span>
+                    <span className="search-count">
+                      {items.filter((entry) => entry.section === item.section).length}
+                    </span>
+                  </div>
                 )}
-              </span>
-              {item.hint && <span className="search-item-hint">{item.hint}</span>}
-            </button>
-          ))}
+                <button
+                  type="button"
+                  data-index={index}
+                  className={index === activeIndex ? 'search-item active' : 'search-item'}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={item.run}
+                >
+                  {item.kind === 'command' ? (
+                    <span className="command-mark">›</span>
+                  ) : (
+                    <FileIcon className="search-item-icon" />
+                  )}
+                  <span className="search-item-main">
+                    <span className="search-item-title">{item.title}</span>
+                    {item.path && <span className="search-item-path">{item.path}</span>}
+                    {item.snippet && (
+                      <span className="search-item-snippet">
+                        <Highlight text={item.snippet} />
+                      </span>
+                    )}
+                  </span>
+                  {item.hint && <span className="search-item-hint">{item.hint}</span>}
+                </button>
+              </Fragment>
+            );
+          })}
 
           <div className="search-foot">
             <span>↑↓ — выбор</span>

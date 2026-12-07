@@ -563,6 +563,16 @@
   text-transform: uppercase;
 }
 
+.search-section.palette-section {
+  margin-top: 4px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.search-section.palette-section:first-child {
+  margin-top: 0;
+  border-top: 0;
+}
+
 .search-count {
   font-weight: 400;
   letter-spacing: 0;

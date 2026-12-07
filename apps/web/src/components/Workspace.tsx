@@ -330,6 +330,30 @@ export function Workspace({
     return () => media.removeEventListener('change', apply);
   }, [themeSetting]);
 
+  const toggleTheme = useCallback(() => {
+    const root = document.documentElement;
+    const current = root.dataset.theme === 'light' ? 'light' : 'dark';
+    const next = current === 'dark' ? 'light' : 'dark';
+
+    root.dataset.theme = next;
+    setUserSettings((settings) =>
+      settings ? { ...settings, appearance: { ...settings.appearance, theme: next } } : settings,
+    );
+
+    api
+      .saveSettings({ appearance: { theme: next } })
+      .then((response) => setUserSettings(response.settings))
+      .catch(() => {
+        root.dataset.theme = current;
+        setUserSettings((settings) =>
+          settings
+            ? { ...settings, appearance: { ...settings.appearance, theme: current } }
+            : settings,
+        );
+        setToast('Не удалось переключить тему');
+      });
+  }, []);
+
   useEffect(() => {
     if (!userSettings) return;
     const root = document.documentElement;
@@ -2269,6 +2293,8 @@ export function Workspace({
             vaultId={activeVault.id}
             notes={searchNotes}
             notesOnly={notesOnly}
+            workspaces={workspaces}
+            workspaceId={workspaceId ?? activeVault.workspaceId}
             onOpenNote={openNote}
             onNewNote={() => setCreateDialog({ kind: 'note', dir: activeDir })}
             onNewFolder={() => setCreateDialog({ kind: 'folder', dir: activeDir })}
@@ -2288,6 +2314,8 @@ export function Workspace({
             onSettings={() => setSettingsOpen(true)}
             onVaultSettings={() => setVaultSettingsOpen(true)}
             onFocusMode={() => setFocusMode((value) => !value)}
+            onSwitchWorkspace={switchWorkspace}
+            onToggleTheme={toggleTheme}
           />
         }
         onToggleMenu={() => setMenuOpen((value) => !value)}
