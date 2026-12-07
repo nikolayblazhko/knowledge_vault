@@ -1,4 +1,5 @@
-import type { DragEvent } from 'react';
+import { useEffect, useState, type DragEvent } from 'react';
+import { createPortal } from 'react-dom';
 import type { Tab } from '../types';
 import { XIcon } from '../icons';
 
@@ -13,7 +14,10 @@ type Props = {
   flipSnapshotRef: { current: Map<string, DOMRect> | null };
   onOpen: (path: string) => void;
   onClose: (path: string) => void;
-  onMenu: (path: string, x: number, y: number) => void;
+  onOpenSplit: (path: string) => void;
+  onCloseOthers: (path: string) => void;
+  onCloseRight: (path: string) => void;
+  onCloseAll: () => void;
   onDragTab: (path: string | null) => void;
   onDropTarget: (target: TabDropTarget) => void;
   onReorder: (from: string, to: string, side: 'before' | 'after') => void;
@@ -42,11 +46,30 @@ export function TabsBar({
   flipSnapshotRef,
   onOpen,
   onClose,
-  onMenu,
+  onOpenSplit,
+  onCloseOthers,
+  onCloseRight,
+  onCloseAll,
   onDragTab,
   onDropTarget,
   onReorder,
 }: Props) {
+  const [menu, setMenu] = useState<{ path: string; x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenu(null);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', key);
+    };
+  }, [menu]);
+
   if (tabs.length <= 1) return null;
 
   return (
@@ -103,11 +126,11 @@ export function TabsBar({
           onContextMenu={(event) => {
             event.preventDefault();
             event.stopPropagation();
-            onMenu(
-              tab.path,
-              Math.min(event.clientX, window.innerWidth - 230),
-              Math.min(event.clientY, window.innerHeight - 190),
-            );
+            setMenu({
+              path: tab.path,
+              x: Math.min(event.clientX, window.innerWidth - 230),
+              y: Math.min(event.clientY, window.innerHeight - 190),
+            });
           }}
           draggable
           onDragStart={(event: DragEvent<HTMLDivElement>) => {
@@ -173,6 +196,63 @@ export function TabsBar({
           </button>
         </div>
       ))}
+
+      {menu && createPortal(
+        <div
+          className="context-menu tab-context-menu"
+          style={{ left: menu.x, top: menu.y }}
+          onMouseDown={(event) => event.stopPropagation()}
+        >
+          <button
+            disabled={menu.path === activePath}
+            onClick={() => {
+              const path = menu.path;
+              setMenu(null);
+              onOpenSplit(path);
+            }}
+          >
+            В соседней панели
+          </button>
+          <button
+            onClick={() => {
+              const path = menu.path;
+              setMenu(null);
+              onClose(path);
+            }}
+          >
+            Закрыть
+          </button>
+          <button
+            disabled={tabs.length < 2}
+            onClick={() => {
+              const path = menu.path;
+              setMenu(null);
+              onCloseOthers(path);
+            }}
+          >
+            Закрыть другие
+          </button>
+          <button
+            disabled={tabs.findIndex((tab) => tab.path === menu.path) === tabs.length - 1}
+            onClick={() => {
+              const path = menu.path;
+              setMenu(null);
+              onCloseRight(path);
+            }}
+          >
+            Закрыть справа
+          </button>
+          <button
+            onClick={() => {
+              setMenu(null);
+              onCloseAll();
+            }}
+          >
+            Закрыть все
+          </button>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

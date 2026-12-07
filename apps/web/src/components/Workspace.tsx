@@ -210,7 +210,6 @@ export function Workspace({
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   const [draftSaving, setDraftSaving] = useState(false);
   const [closeRequest, setCloseRequest] = useState<string | null>(null);
-  const [tabMenu, setTabMenu] = useState<{ path: string; x: number; y: number } | null>(null);
   const [revealedPath, setRevealedPath] = useState<string | null>(null);
   const [jumpLine, setJumpLine] = useState<number | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -814,20 +813,6 @@ export function Workspace({
     if (!currentId || tabsVaultRef.current !== currentId) return;
     writeTabs(currentId, tabs.map((tab) => tab.path), activePath);
   }, [currentId, tabs, activePath]);
-
-  useEffect(() => {
-    if (!tabMenu) return;
-    const close = () => setTabMenu(null);
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setTabMenu(null);
-    };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [tabMenu]);
 
   const revealInTree = useCallback((path: string) => {
     setOpenDirs((previous) => {
@@ -1771,7 +1756,6 @@ export function Workspace({
     (next: Tab[], preferred: string | null) => {
       flushDraft();
       setTabs(next);
-      setTabMenu(null);
 
       const preferredExists = preferred && next.some((tab) => tab.path === preferred);
       const activeExists = activePath && next.some((tab) => tab.path === activePath);
@@ -2288,7 +2272,10 @@ export function Workspace({
             flipSnapshotRef={flipSnapshotRef}
             onOpen={openNote}
             onClose={closeTab}
-            onMenu={(path, x, y) => setTabMenu({ path, x, y })}
+            onOpenSplit={openInSplit}
+            onCloseOthers={closeOtherTabs}
+            onCloseRight={closeTabsToRight}
+            onCloseAll={closeAllTabs}
             onDragTab={setDragTab}
             onDropTarget={setDropTarget}
             onReorder={reorderTabs}
@@ -2715,46 +2702,6 @@ export function Workspace({
           onClose={() => setDeleteTarget(null)}
           onConfirm={removeEntry}
         />
-      )}
-      {tabMenu && (
-        <div
-          className="context-menu"
-          style={{ left: tabMenu.x, top: tabMenu.y }}
-          onMouseDown={(event) => event.stopPropagation()}
-        >
-          <button
-            disabled={tabMenu.path === activePath}
-            onClick={() => {
-              const path = tabMenu.path;
-              setTabMenu(null);
-              openInSplit(path);
-            }}
-          >
-            В соседней панели
-          </button>
-          <button
-            onClick={() => {
-              const path = tabMenu.path;
-              setTabMenu(null);
-              closeTab(path);
-            }}
-          >
-            Закрыть
-          </button>
-          <button
-            disabled={tabs.length < 2}
-            onClick={() => closeOtherTabs(tabMenu.path)}
-          >
-            Закрыть другие
-          </button>
-          <button
-            disabled={tabs.findIndex((tab) => tab.path === tabMenu.path) === tabs.length - 1}
-            onClick={() => closeTabsToRight(tabMenu.path)}
-          >
-            Закрыть справа
-          </button>
-          <button onClick={closeAllTabs}>Закрыть все</button>
-        </div>
       )}
       {closeRequest && (
         <UnsavedCloseDialog
