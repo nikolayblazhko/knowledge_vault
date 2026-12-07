@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, describeError } from '../api';
 import type { Workspace, WorkspaceInvitation, WorkspaceMember } from '../types';
-import { IconSpinner, XIcon } from '../icons';
+import { IconSpinner, PlusIcon, XIcon } from '../icons';
 import { DepartmentsPanel } from './DepartmentsPanel';
 import { AccessPoliciesPanel } from './AccessPoliciesPanel';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -14,6 +14,8 @@ type Props = {
   variant?: 'modal' | 'page';
   onConnectVault?: () => void;
 };
+
+type Tab = 'overview' | 'access' | 'members' | 'departments' | 'settings';
 
 const ROLE_LABELS: Record<string, string> = {
   owner: 'Владелец',
@@ -38,7 +40,7 @@ export function WorkspaceMembersDialog({
   const [inviteBusy, setInviteBusy] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const [tab, setTab] = useState<'members' | 'departments' | 'access'>('members');
+  const [tab, setTab] = useState<Tab>(variant === 'page' ? 'overview' : 'members');
   const [removeTarget, setRemoveTarget] = useState<WorkspaceMember | null>(null);
 
   const canManage = workspace.role === 'owner' || workspace.role === 'admin';
@@ -118,146 +120,150 @@ export function WorkspaceMembersDialog({
     await load();
   }
 
-  return (
-    <div
-      className="modal-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="modal workspace-members" role="dialog" aria-modal="true" aria-label="Участники организации">
-        <div className="modal-head">
-          <div>
-            <h2>Администрирование организации</h2>
-            <p>{workspace.name} · {members.length} участников</p>
+  const isPage = variant === 'page';
+
+  const header = (
+    <div className={isPage ? 'org-admin-head' : 'modal-head'}>
+      <div>
+        <h2>Администрирование организации</h2>
+        <p>{workspace.name} · {members.length} участников</p>
+      </div>
+      {isPage ? (
+        <button className="btn" onClick={onClose}>← Назад</button>
+      ) : (
+        <button className="icon-btn" onClick={onClose} aria-label="Закрыть"><XIcon /></button>
+      )}
+    </div>
+  );
+
+  const body = (
+    <>
+      {isPage && (
+        <div className="org-admin-actions">
+          <button className="btn primary" onClick={() => setTab('members')}>
+            <PlusIcon /> Пригласить
+          </button>
+          <button className="btn" onClick={onConnectVault}>
+            <PlusIcon /> Новый репозиторий
+          </button>
+        </div>
+      )}
+
+      {error && <div className="form-error settings-error">{error}</div>}
+
+      <div className="org-tabs" role="tablist" aria-label="Разделы организации">
+        <button role="tab" aria-selected={tab === 'overview'} className={tab === 'overview' ? 'active' : ''} onClick={() => setTab('overview')}>Обзор</button>
+        <button role="tab" aria-selected={tab === 'access'} className={tab === 'access' ? 'active' : ''} onClick={() => setTab('access')}>Доступ</button>
+        <button role="tab" aria-selected={tab === 'members'} className={tab === 'members' ? 'active' : ''} onClick={() => setTab('members')}>Участники</button>
+        <button role="tab" aria-selected={tab === 'departments'} className={tab === 'departments' ? 'active' : ''} onClick={() => setTab('departments')}>Отделы</button>
+        <button role="tab" aria-selected={tab === 'settings'} className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>Настройки</button>
+      </div>
+
+      {tab === 'overview' && (
+        <div className="org-overview">
+          <div className="org-overview-stats">
+            <div><strong>{members.length}</strong><span>участников</span></div>
+            <div><strong>{workspace.vaultsCount ?? 0}</strong><span>репозиториев</span></div>
+            <div><strong>{ROLE_LABELS[workspace.role] ?? workspace.role}</strong><span>ваша роль</span></div>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Закрыть"><XIcon /></button>
+          <div className="org-overview-grid">
+            <button className="org-overview-card" onClick={() => setTab('access')}>
+              <strong>Доступ к репозиториям</strong>
+              <span>Политики видимости и индивидуальные доступы</span>
+            </button>
+            <button className="org-overview-card" onClick={() => setTab('members')}>
+              <strong>Участники</strong>
+              <span>Приглашения, роли и состав организации</span>
+            </button>
+            <button className="org-overview-card" onClick={() => setTab('departments')}>
+              <strong>Отделы</strong>
+              <span>Группы участников и доступ к репозиториям</span>
+            </button>
+          </div>
         </div>
+      )}
 
-        {error && <div className="form-error settings-error">{error}</div>}
+      {tab === 'access' && (
+        <AccessPoliciesPanel
+          workspaceId={workspace.id}
+          onConnectVault={() => {
+            onClose();
+            onConnectVault?.();
+          }}
+        />
+      )}
 
-        <div className="org-tabs" role="tablist" aria-label="Разделы организации">
-          <button
-            role="tab"
-            aria-selected={tab === 'members'}
-            className={tab === 'members' ? 'active' : ''}
-            onClick={() => setTab('members')}
-          >
-            Участники
-          </button>
-          <button
-            role="tab"
-            aria-selected={tab === 'departments'}
-            className={tab === 'departments' ? 'active' : ''}
-            onClick={() => setTab('departments')}
-          >
-            Отделы
-          </button>
-          <button
-            role="tab"
-            aria-selected={tab === 'access'}
-            className={tab === 'access' ? 'active' : ''}
-            onClick={() => setTab('access')}
-          >
-            Доступ
-          </button>
-        </div>
-
-        {tab === 'members' && (
-          <>
-        {canManage && (
-          <section className="members-invite">
-            <div className="members-section-title">Пригласить по ссылке</div>
-            <div className="members-invite-row">
-              <select
-                value={inviteRole}
-                onChange={(event) => setInviteRole(event.target.value as typeof inviteRole)}
-              >
-                <option value="editor">Редактор</option>
-                <option value="viewer">Читатель</option>
-                <option value="admin">Администратор</option>
-              </select>
-              <button className="btn primary" onClick={() => void createInvite()} disabled={inviteBusy}>
-                {inviteBusy && <IconSpinner className="spin" />}
-                Создать ссылку
-              </button>
-            </div>
-            {invitation && (
-              <div className="members-link">
-                <input readOnly value={inviteLink} onFocus={(event) => event.target.select()} />
-                <button className="btn" onClick={() => void copyLink()}>Копировать</button>
-                <small>Одноразовая ссылка, действует 7 дней.</small>
+      {tab === 'members' && (
+        <>
+          {canManage && (
+            <section className="members-invite">
+              <div className="members-section-title">Пригласить по ссылке</div>
+              <div className="members-invite-row">
+                <select value={inviteRole} onChange={(event) => setInviteRole(event.target.value as typeof inviteRole)}>
+                  <option value="editor">Редактор</option>
+                  <option value="viewer">Читатель</option>
+                  <option value="admin">Администратор</option>
+                </select>
+                <button className="btn primary" onClick={() => void createInvite()} disabled={inviteBusy}>
+                  {inviteBusy && <IconSpinner className="spin" />}
+                  Создать ссылку
+                </button>
               </div>
+              {invitation && (
+                <div className="members-link">
+                  <input readOnly value={inviteLink} onFocus={(event) => event.target.select()} />
+                  <button className="btn" onClick={() => void copyLink()}>Копировать</button>
+                  <small>Одноразовая ссылка, действует 7 дней.</small>
+                </div>
+              )}
+            </section>
+          )}
+
+          <section className="members-list">
+            <div className="members-section-title">Состав</div>
+            {loading ? (
+              <div className="settings-loading"><IconSpinner className="spin" /> Загружаю…</div>
+            ) : (
+              members.map((member) => (
+                <div className="member-row" key={member.id}>
+                  <span className="member-avatar">{member.name.slice(0, 2).toUpperCase()}</span>
+                  <span className="member-main">
+                    <strong>{member.name}{member.id === currentUserId ? ' · вы' : ''}</strong>
+                    <small>{member.email}</small>
+                  </span>
+                  {canManage && member.role !== 'owner' ? (
+                    <select
+                      className="member-role"
+                      value={member.role}
+                      onChange={(event) => void changeRole(member, event.target.value as 'admin' | 'editor' | 'viewer')}
+                      aria-label={`Роль ${member.name}`}
+                    >
+                      <option value="admin">Администратор</option>
+                      <option value="editor">Редактор</option>
+                      <option value="viewer">Читатель</option>
+                    </select>
+                  ) : (
+                    <span className="member-role-label">{ROLE_LABELS[member.role] ?? member.role}</span>
+                  )}
+                  {canManage && member.role !== 'owner' && (
+                    <button className="icon-btn member-remove" onClick={() => setRemoveTarget(member)} title="Удалить из организации" aria-label={`Удалить ${member.name}`}>×</button>
+                  )}
+                </div>
+              ))
             )}
           </section>
-        )}
+        </>
+      )}
 
-        <section className="members-list">
-          <div className="members-section-title">Состав</div>
-          {loading ? (
-            <div className="settings-loading"><IconSpinner className="spin" /> Загружаю…</div>
-          ) : (
-            members.map((member) => (
-              <div className="member-row" key={member.id}>
-                <span className="member-avatar">{member.name.slice(0, 2).toUpperCase()}</span>
-                <span className="member-main">
-                  <strong>{member.name}{member.id === currentUserId ? ' · вы' : ''}</strong>
-                  <small>{member.email}</small>
-                </span>
-                {canManage && member.role !== 'owner' ? (
-                  <select
-                    className="member-role"
-                    value={member.role}
-                    onChange={(event) =>
-                      void changeRole(member, event.target.value as 'admin' | 'editor' | 'viewer')
-                    }
-                    aria-label={`Роль ${member.name}`}
-                  >
-                    <option value="admin">Администратор</option>
-                    <option value="editor">Редактор</option>
-                    <option value="viewer">Читатель</option>
-                  </select>
-                ) : (
-                  <span className="member-role-label">{ROLE_LABELS[member.role] ?? member.role}</span>
-                )}
-                {canManage && member.role !== 'owner' && (
-                  <button
-                    className="icon-btn member-remove"
-                    onClick={() => setRemoveTarget(member)}
-                    title="Удалить из организации"
-                    aria-label={`Удалить ${member.name}`}
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-            ))
-          )}
-        </section>
-          </>
-        )}
+      {tab === 'departments' && (
+        <DepartmentsPanel workspaceId={workspace.id} members={members} canManage={canManage} />
+      )}
 
-        {tab === 'departments' && (
-          <DepartmentsPanel workspaceId={workspace.id} members={members} canManage={canManage} />
-        )}
-
-        {tab === 'access' && (
-          <AccessPoliciesPanel
-            workspaceId={workspace.id}
-            onConnectVault={() => {
-              onClose();
-              onConnectVault?.();
-            }}
-          />
-        )}
-
-        {tab === 'members' && canManage && (
+      {tab === 'settings' && (
+        canManage ? (
           <section className="org-danger">
             <div className="members-section-title">Удаление организации</div>
-            <p>
-              Будут удалены участники, приглашения, настройки и все репозитории организации.
-              Действие необратимо; git-история удалённых репозиториев также будет удалена.
-            </p>
+            <p>Будут удалены участники, приглашения, настройки и все репозитории организации. Действие необратимо; git-история удалённых репозиториев также будет удалена.</p>
             <div className="members-invite-row">
               <input
                 value={deleteConfirm}
@@ -265,18 +271,16 @@ export function WorkspaceMembersDialog({
                 placeholder={workspace.name}
                 aria-label="Название организации для подтверждения"
               />
-              <button
-                className="btn danger"
-                disabled={deleteBusy || deleteConfirm.trim() !== workspace.name}
-                onClick={() => void deleteOrganization()}
-              >
+              <button className="btn danger" disabled={deleteBusy || deleteConfirm.trim() !== workspace.name} onClick={() => void deleteOrganization()}>
                 {deleteBusy ? <IconSpinner className="spin" /> : null}
                 Удалить организацию
               </button>
             </div>
           </section>
-        )}
-      </div>
+        ) : (
+          <p className="settings-hint">Управление настройками доступно владельцу и администратору организации.</p>
+        )
+      )}
 
       {removeTarget && (
         <ConfirmDialog
@@ -288,6 +292,19 @@ export function WorkspaceMembersDialog({
           onConfirm={() => removeMember(removeTarget)}
         />
       )}
+    </>
+  );
+
+  if (isPage) {
+    return <section className="org-admin-page">{header}{body}</section>;
+  }
+
+  return (
+    <div className="modal-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className="modal workspace-members" role="dialog" aria-modal="true" aria-label="Участники организации">
+        {header}
+        {body}
+      </div>
     </div>
   );
 }

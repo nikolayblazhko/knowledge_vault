@@ -2194,6 +2194,15 @@ export function Workspace({
                 setCreateWorkspaceOpen(true);
               }}
             />
+          ) : membersWorkspace ? (
+            <WorkspaceMembersDialog
+              variant="page"
+              workspace={membersWorkspace}
+              currentUserId={session.user.id}
+              onClose={() => setMembersWorkspace(null)}
+              onDeleted={handleWorkspaceDeleted}
+              onConnectVault={() => setConnectOpen(true)}
+            />
           ) : (
             <>
           {mainView === 'note' && (
@@ -2497,11 +2506,6 @@ export function Workspace({
           setOrganizationsOpen(false);
           setCreateWorkspaceOpen(true);
         }}
-        membersWorkspace={membersWorkspace}
-        currentUserId={session.user.id}
-        onCloseMembers={() => setMembersWorkspace(null)}
-        onWorkspaceDeleted={handleWorkspaceDeleted}
-        onConnectVault={() => setConnectOpen(true)}
       />
       <WorkspaceEditDialogs
         copySource={copySource}

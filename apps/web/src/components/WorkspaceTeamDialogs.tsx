@@ -2,7 +2,6 @@ import type { Vault, Workspace } from '../types';
 import { ConnectDialog } from './ConnectDialog';
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog';
 import { OrganizationsDialog } from './OrganizationsDialog';
-import { WorkspaceMembersDialog } from './WorkspaceMembersDialog';
 
 type Props = {
   connectOpen: boolean;
@@ -21,11 +20,6 @@ type Props = {
   onAdminWorkspace: (workspace: Workspace) => void;
   onCreateOrganization: () => void;
 
-  membersWorkspace: Workspace | null;
-  currentUserId: string;
-  onCloseMembers: () => void;
-  onWorkspaceDeleted: (workspaces: Workspace[]) => void;
-  onConnectVault: () => void;
 
 };
 
@@ -43,11 +37,6 @@ export function WorkspaceTeamDialogs({
   onSwitchWorkspace,
   onAdminWorkspace,
   onCreateOrganization,
-  membersWorkspace,
-  currentUserId,
-  onCloseMembers,
-  onWorkspaceDeleted,
-  onConnectVault,
 }: Props) {
   return (
     <>
@@ -72,16 +61,6 @@ export function WorkspaceTeamDialogs({
           onOpen={onSwitchWorkspace}
           onAdmin={onAdminWorkspace}
           onCreate={onCreateOrganization}
-        />
-      )}
-      {membersWorkspace && (
-        <WorkspaceMembersDialog
-          workspace={membersWorkspace}
-          currentUserId={currentUserId}
-          onClose={onCloseMembers}
-          onDeleted={onWorkspaceDeleted}
-          variant="page"
-          onConnectVault={onConnectVault}
         />
       )}
     </>

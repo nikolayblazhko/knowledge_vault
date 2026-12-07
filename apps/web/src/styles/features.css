@@ -2109,3 +2109,124 @@ textarea:focus-visible,
   min-height: 100vh;
   background: var(--bg);
 }
+
+/* Organization administration page, following the admin mockup. */
+.org-admin-page {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 36px 56px;
+  overflow: auto;
+}
+
+.org-admin-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.org-admin-head h2 {
+  margin: 0 0 5px;
+  font-size: 21px;
+  letter-spacing: -0.015em;
+}
+
+.org-admin-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.org-admin-head .btn {
+  flex: none;
+}
+
+.org-admin-actions {
+  display: flex;
+  gap: 8px;
+  padding: 16px 0 4px;
+}
+
+.org-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 18px;
+}
+
+.org-overview-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.org-overview-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 14px 15px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+}
+
+.org-overview-stats strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.org-overview-stats span {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+.org-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.org-overview-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 92px;
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.org-overview-card:hover {
+  border-color: var(--accent-line);
+}
+
+.org-overview-card strong {
+  font-size: var(--fs-sm);
+}
+
+.org-overview-card span {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  .org-admin-page {
+    padding: 20px 18px 40px;
+  }
+
+  .org-overview-stats,
+  .org-overview-grid {
+    grid-template-columns: 1fr;
+  }
+}
