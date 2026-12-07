@@ -6,7 +6,8 @@ import {
   useState,
   type CSSProperties,
 } from 'react';
-import { api, ApiError, describeError } from '../api';
+import { api, describeError } from '../api';
+import type { SaveResult } from '../api';
 import {
   AlertIcon,
   BranchIcon,
@@ -43,7 +44,7 @@ import {
 import { initials, pluralNotes, pluralRu, relativeFilePath } from '../utils';
 import { TERMS } from '../i18n';
 import { useWorkspaceLayout } from '../hooks/useWorkspaceLayout';
-import { clearDraft, readDraft, writeDraft, type StoredDraft } from '../drafts';
+import { clearDraft, writeDraft } from '../drafts';
 import { readTabs } from '../tabs';
 import { ConnectDialog } from './ConnectDialog';
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog';
@@ -58,6 +59,7 @@ import { useFavorites } from '../hooks/useFavorites';
 import { useDialogs } from '../hooks/useDialogs';
 import { useTabs } from '../hooks/useTabs';
 import { useVaultContext } from '../hooks/useVaultContext';
+import { useNoteEditor } from '../hooks/useNoteEditor';
 import type { ViewMode } from './NoteView';
 import { NoteArea } from './NoteArea';
 import { WorkspaceEmpty } from './WorkspaceEmpty';
@@ -214,13 +216,7 @@ export function Workspace({
     reorderTabs,
   } = useTabs({ currentId });
   const [selectedDir, setSelectedDir] = useState('');
-  const [note, setNote] = useState<Note | null>(null);
   const [mode, setMode] = useState<'reading' | 'live' | 'source'>('reading');
-  const [draft, setDraft] = useState('');
-  const [dirty, setDirty] = useState(false);
-  const [recoveredDraft, setRecoveredDraft] = useState<StoredDraft | null>(null);
-  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
-  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   const [draftSaving, setDraftSaving] = useState(false);
   const [closeRequest, setCloseRequest] = useState<string | null>(null);
   const [jumpLine, setJumpLine] = useState<number | null>(null);
@@ -238,23 +234,116 @@ export function Workspace({
     startResize,
   } = useWorkspaceLayout();
   const { favorites, toggleFavorite } = useFavorites(currentId);
-  const [conflict, setConflict] = useState<Note | null>(null);
   const [splitOpen, setSplitOpen] = useState(false);
   const [splitPath, setSplitPath] = useState<string | null>(null);
-  const [splitNote, setSplitNote] = useState<Note | null>(null);
-  const [splitDraft, setSplitDraft] = useState('');
-  const [splitDirty, setSplitDirty] = useState(false);
   const [splitSaving, setSplitSaving] = useState(false);
-  const [splitConflict, setSplitConflict] = useState<Note | null>(null);
   const [splitMode, setSplitMode] = useState<ViewMode>('reading');
-  const [splitLastSavedAt, setSplitLastSavedAt] = useState<string | null>(null);
-  const [splitDraftSavedAt, setSplitDraftSavedAt] = useState<number | null>(null);
-  const [splitRecoveredDraft, setSplitRecoveredDraft] = useState<StoredDraft | null>(null);
   const [splitCloseOpen, setSplitCloseOpen] = useState(false);
 
   const [busy, setBusy] = useState<Busy>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  const handleSaved = useCallback(
+    (saved: Note, result: SaveResult) => {
+      setTabs((previous) =>
+        previous.map((tab) =>
+          tab.path === saved.path ? { ...tab, title: saved.title, dirty: false } : tab,
+        ),
+      );
+      setStatus((previous) =>
+        previous ? { ...previous, ahead: previous.ahead + 1 } : previous,
+      );
+      setVaults((previous) =>
+        previous.map((vault) =>
+          vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
+        ),
+      );
+      setToast(
+        result.push && !result.push.ok
+          ? `Сохранено локально, push не удался: ${result.push.error ?? 'ошибка'}`
+          : `Сохранено · коммит ${result.commit.short}`,
+      );
+    },
+    [currentId, setStatus, setTabs, setToast, setVaults],
+  );
+
+  const primaryEditor = useNoteEditor({
+    vaultId: currentId,
+    path: activePath,
+    onPathChange: setActivePath,
+    saving: busy === 'save',
+    setSaving: (value) => setBusy(value ? 'save' : null),
+    onLoading: (value) => setBusy(value ? 'note' : null),
+    onError: setError,
+    onSaved: handleSaved,
+    onAccessIssue: setAccessIssue,
+    onNotFound: () => setMainView('home'),
+    onLoaded: (loaded, loadedPath, loadedVaultId) => {
+      const tabTitle = baseOf(loadedPath).replace(/\.md$/i, '');
+      setTabs((previous) =>
+        previous.some((tab) => tab.path === loadedPath)
+          ? previous.map((tab) =>
+              tab.path === loadedPath
+                ? { ...tab, title: tabTitle, dirty: false }
+                : tab,
+            )
+          : [...previous, { path: loadedPath, title: tabTitle }],
+      );
+      localStorage.setItem(lastNoteKey(loadedVaultId), loadedPath);
+    },
+    onDraftSaving: setDraftSaving,
+  });
+  const {
+    note,
+    setNote,
+    draft,
+    setDraft,
+    dirty,
+    setDirty,
+    conflict,
+    setConflict,
+    saveError,
+    setSaveError,
+    recoveredDraft,
+    setRecoveredDraft,
+    lastSavedAt,
+    draftSavedAt,
+    setDraftSavedAt,
+    words,
+    load: loadNote,
+    save,
+    flushDraft,
+  } = primaryEditor;
+
+  const splitEditor = useNoteEditor({
+    vaultId: currentId,
+    path: splitPath,
+    onPathChange: setSplitPath,
+    saving: splitSaving,
+    setSaving: setSplitSaving,
+    onError: setError,
+    onSaveError: setError,
+    onSaved: handleSaved,
+  });
+  const {
+    note: splitNote,
+    setNote: setSplitNote,
+    draft: splitDraft,
+    setDraft: setSplitDraft,
+    dirty: splitDirty,
+    setDirty: setSplitDirty,
+    conflict: splitConflict,
+    setConflict: setSplitConflict,
+    recoveredDraft: splitRecoveredDraft,
+    setRecoveredDraft: setSplitRecoveredDraft,
+    lastSavedAt: splitLastSavedAt,
+    draftSavedAt: splitDraftSavedAt,
+    setDraftSavedAt: setSplitDraftSavedAt,
+    load: loadSplit,
+    save: saveSplit,
+    flushDraft: flushSplitDraft,
+  } = splitEditor;
+
 
   const [pageFolder, setPageFolder] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -394,87 +483,6 @@ export function Workspace({
     root.style.setProperty('--editor-font-size', `${userSettings.appearance.editorFont}px`);
     root.style.setProperty('--content-width', `${userSettings.appearance.contentWidth}px`);
   }, [userSettings]);
-
-  const loadNote = useCallback(async (vaultId: string, notePath: string) => {
-    setBusy('note');
-    try {
-      const response = await api.note(vaultId, notePath);
-      setNote(response.note);
-      setDraft(response.note.content);
-      setDirty(false);
-      setConflict(null);
-      setSaveError(null);
-      setLastSavedAt(response.note.updatedAt);
-      setDraftSavedAt(null);
-      setActivePath(notePath);
-
-      const storedDraft = readDraft(vaultId, notePath);
-      if (storedDraft && storedDraft.content !== response.note.content) {
-        setRecoveredDraft(storedDraft);
-      } else {
-        setRecoveredDraft(null);
-        if (storedDraft) clearDraft(vaultId, notePath);
-      }
-      const tabTitle = baseOf(notePath).replace(/\.md$/i, '');
-      setTabs((previous) =>
-        previous.some((tab) => tab.path === notePath)
-          ? previous.map((tab) =>
-              tab.path === notePath ? { ...tab, title: tabTitle, dirty: false } : tab,
-            )
-          : [...previous, { path: notePath, title: tabTitle }],
-      );
-      localStorage.setItem(lastNoteKey(vaultId), notePath);
-      setError(null);
-      return true;
-    } catch (err) {
-      if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
-        setNote(null);
-        setActivePath(null);
-        setDraft('');
-        setDirty(false);
-        setMainView('home');
-        setAccessIssue(
-          err.status === 403
-            ? {
-                title: 'Нет доступа',
-                message: 'У вас нет прав на просмотр этой страницы в данном хранилище.',
-              }
-            : {
-                title: 'Страница не найдена',
-                message: 'Такой страницы нет — возможно, её переименовали или удалили.',
-              },
-        );
-        return false;
-      }
-      setError(describeError(err));
-      return false;
-    } finally {
-      setBusy(null);
-    }
-  }, []);
-
-  const loadSplit = useCallback(async (vaultId: string, notePath: string) => {
-    try {
-      const response = await api.note(vaultId, notePath);
-      setSplitNote(response.note);
-      setSplitDraft(response.note.content);
-      setSplitDirty(false);
-      setSplitConflict(null);
-      setSplitLastSavedAt(response.note.updatedAt);
-      setSplitDraftSavedAt(null);
-      setSplitPath(notePath);
-
-      const storedDraft = readDraft(vaultId, notePath);
-      if (storedDraft && storedDraft.content !== response.note.content) {
-        setSplitRecoveredDraft(storedDraft);
-      } else {
-        setSplitRecoveredDraft(null);
-        if (storedDraft) clearDraft(vaultId, notePath);
-      }
-    } catch (err) {
-      setError(describeError(err));
-    }
-  }, []);
 
   useEffect(() => {
     if (!currentId) {
@@ -659,23 +667,6 @@ export function Workspace({
       window.clearInterval(timer);
     };
   }, [currentId, pendingSync]);
-
-  const words = useMemo(() => {
-    const text = (draft || note?.body || '').trim();
-    return text ? text.split(/\s+/).length : 0;
-  }, [draft, note]);
-
-  const flushDraft = useCallback(() => {
-    if (!currentId || !activePath || !note || !dirty) return;
-    const savedAt = Date.now();
-    if (writeDraft(currentId, activePath, {
-      content: draft,
-      savedAt,
-      baseSha: note.blobSha,
-    })) {
-      setDraftSavedAt(savedAt);
-    }
-  }, [currentId, activePath, note, draft, dirty]);
 
   const goHome = useCallback(() => {
     setMainView('home');
@@ -926,182 +917,16 @@ export function Workspace({
   }, [currentId]);
 
   useEffect(() => {
-    if (!currentId || !activePath || !note || !dirty) {
-      setDraftSaving(false);
-      return;
-    }
-    setDraftSaving(true);
-    const timer = window.setTimeout(() => {
-      const savedAt = Date.now();
-      if (writeDraft(currentId, activePath, {
-        content: draft,
-        savedAt,
-        baseSha: note.blobSha,
-      })) {
-        setDraftSavedAt(savedAt);
-      }
-      setDraftSaving(false);
-    }, 1200);
-    return () => {
-      window.clearTimeout(timer);
-      setDraftSaving(false);
-    };
-  }, [currentId, activePath, note, draft, dirty]);
-
-  useEffect(() => {
-    if (!currentId || !splitPath || !splitNote || !splitDirty) return;
-    const timer = window.setTimeout(() => {
-      const savedAt = Date.now();
-      if (writeDraft(currentId, splitPath, {
-        content: splitDraft,
-        savedAt,
-        baseSha: splitNote.blobSha,
-      })) {
-        setSplitDraftSavedAt(savedAt);
-      }
-    }, 1200);
-    return () => window.clearTimeout(timer);
-  }, [currentId, splitPath, splitNote, splitDraft, splitDirty]);
-
-  useEffect(() => {
     if (!dirty && !splitDirty) return;
     const handler = (event: BeforeUnloadEvent) => {
       if (dirty) flushDraft();
-      if (currentId && splitPath && splitNote && splitDirty) {
-        writeDraft(currentId, splitPath, {
-          content: splitDraft,
-          savedAt: Date.now(),
-          baseSha: splitNote.blobSha,
-        });
-      }
+      if (splitDirty) flushSplitDraft();
       event.preventDefault();
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [dirty, splitDirty, flushDraft, currentId, splitPath, splitNote, splitDraft]);
-
-  const save = useCallback(
-    async (force = false): Promise<boolean> => {
-      if (!currentId || !note || busy === 'save') return false;
-      setBusy('save');
-      setSaveError(null);
-      try {
-        const result = await api.saveNote(
-          currentId,
-          note.path,
-          draft,
-          force ? undefined : note.blobSha,
-        );
-        setNote(result.note);
-        setDraft(result.note.content);
-        setDirty(false);
-        setConflict(null);
-        setSaveError(null);
-        setLastSavedAt(new Date().toISOString());
-        setDraftSavedAt(null);
-        setRecoveredDraft(null);
-        clearDraft(currentId, result.note.path);
-        setTabs((previous) =>
-          previous.map((tab) =>
-            tab.path === result.note.path
-              ? { ...tab, title: result.note.title, dirty: false }
-              : tab,
-          ),
-        );
-        setStatus((previous) =>
-          previous ? { ...previous, ahead: previous.ahead + 1 } : previous,
-        );
-        setVaults((previous) =>
-          previous.map((vault) =>
-            vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
-          ),
-        );
-        setToast(
-          result.push && !result.push.ok
-            ? `Сохранено локально, push не удался: ${result.push.error ?? 'ошибка'}`
-            : `Сохранено · коммит ${result.commit.short}`,
-        );
-        return true;
-      } catch (err) {
-        if (
-          err instanceof ApiError &&
-          err.status === 409 &&
-          err.details &&
-          typeof err.details === 'object' &&
-          'current' in err.details
-        ) {
-          setConflict((err.details as { current: Note }).current);
-        } else {
-          setSaveError(describeError(err));
-        }
-        return false;
-      } finally {
-        setBusy(null);
-      }
-    },
-    [currentId, note, draft, busy],
-  );
-
-  const saveSplit = useCallback(
-    async (force = false): Promise<boolean> => {
-      if (!currentId || !splitNote || splitSaving) return false;
-      setSplitSaving(true);
-      try {
-        const result = await api.saveNote(
-          currentId,
-          splitNote.path,
-          splitDraft,
-          force ? undefined : splitNote.blobSha,
-        );
-        setSplitNote(result.note);
-        setSplitDraft(result.note.content);
-        setSplitDirty(false);
-        setSplitConflict(null);
-        setSplitLastSavedAt(new Date().toISOString());
-        setSplitDraftSavedAt(null);
-        setSplitRecoveredDraft(null);
-        clearDraft(currentId, result.note.path);
-        setTabs((previous) =>
-          previous.map((tab) =>
-            tab.path === result.note.path
-              ? { ...tab, title: result.note.title, dirty: false }
-              : tab,
-          ),
-        );
-        setStatus((previous) =>
-          previous ? { ...previous, ahead: previous.ahead + 1 } : previous,
-        );
-        setVaults((previous) =>
-          previous.map((vault) =>
-            vault.id === currentId ? { ...vault, syncState: result.syncState } : vault,
-          ),
-        );
-        setToast(
-          result.push && !result.push.ok
-            ? `Сохранено локально, push не удался: ${result.push.error ?? 'ошибка'}`
-            : `Сохранено · коммит ${result.commit.short}`,
-        );
-        return true;
-      } catch (err) {
-        if (
-          err instanceof ApiError &&
-          err.status === 409 &&
-          err.details &&
-          typeof err.details === 'object' &&
-          'current' in err.details
-        ) {
-          setSplitConflict((err.details as { current: Note }).current);
-        } else {
-          setError(describeError(err));
-        }
-        return false;
-      } finally {
-        setSplitSaving(false);
-      }
-    },
-    [currentId, splitNote, splitDraft, splitSaving],
-  );
+  }, [dirty, splitDirty, flushDraft, flushSplitDraft]);
 
   const closeSplit = useCallback((force = false) => {
     if (!force && splitDirty && splitPath && splitNote && currentId) {
