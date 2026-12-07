@@ -28,9 +28,11 @@ import {
   statusRepo,
 } from '../git.js';
 import { indexVault, noteTypesForVault, titlesForVault } from '../indexer.js';
+import { readFolderToc, writeFolderToc } from '../folderToc.js';
 import { mimeFor, readTree, resolveInside, walkFiles } from '../files.js';
 import { tokenUsername, vaultDir } from '../storage.js';
 import { withVaultLock } from '../locks.js';
+import { publishCommit } from '../publish.js';
 import { enqueuePush } from '../jobs.js';
 import {
   generateSshIdentity,
@@ -695,6 +697,54 @@ function routeLinkTargets(body: string): { target: string; label?: string }[] {
     return {
       commits: await logRepoWithFiles(vaultDir(vaultId), Number.isFinite(limit) ? limit : 30),
     };
+  });
+
+  app.get('/vaults/:vaultId/folder-toc', async (request) => {
+    const user = await requireUser(request);
+    const { vaultId } = request.params as { vaultId: string };
+    const { path: folderPath = '' } = request.query as { path?: string };
+    await requireVaultAccess(user.id, vaultId, 'viewer');
+    return { folderToc: await readFolderToc(vaultId, vaultDir(vaultId), folderPath) };
+  });
+
+  app.patch('/vaults/:vaultId/folder-toc', async (request) => {
+    const user = await requireUser(request);
+    const { vaultId } = request.params as { vaultId: string };
+    const access = await requireVaultAccess(user.id, vaultId, 'editor');
+    const body = parseInput(
+      z.object({
+        path: z.string().trim().max(1000).default(''),
+        title: z.string().trim().max(200).optional(),
+        description: z.string().max(4000).optional(),
+        sort: z.enum(['manual', 'name', 'updated']).optional(),
+        includeSubfolders: z.boolean().optional(),
+        showDescriptions: z.boolean().optional(),
+        order: z.array(z.string().max(1000)).max(5000).optional(),
+        hidden: z.array(z.string().max(1000)).max(5000).optional(),
+      }),
+      request.body,
+    );
+
+    return withVaultLock(vaultId, async () => {
+      const folderToc = await writeFolderToc(vaultId, vaultDir(vaultId), { ...body, path: body.path ?? '' });
+      const { commit, push, syncState } = await publishCommit({
+        vaultId,
+        dir: vaultDir(vaultId),
+        access,
+        message: `folder: ${folderToc.title}`,
+        author: { name: user.name, email: user.email },
+        trailers: [`Folder-Toc=${folderToc.path || '/'}`],
+      });
+      await logAudit(
+        request,
+        user.id,
+        'folder.toc',
+        'folder',
+        { path: folderToc.path || '/', commit: commit.short },
+        access.workspaceId,
+      );
+      return { folderToc, commit, push, syncState };
+    });
   });
 
   app.get('/vaults/:vaultId/instructions', async (request) => {

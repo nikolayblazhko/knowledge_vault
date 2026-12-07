@@ -63,7 +63,6 @@ import { HealthPage } from './HealthPage';
 import { ActivityPage } from './ActivityPage';
 import { SearchPage } from './SearchPage';
 import { FavoritesPage } from './FavoritesPage';
-import { InstructionsPage } from './InstructionsPage';
 import { useFavorites } from '../hooks/useFavorites';
 import { instructionSkeleton, updateInstructionContent } from '../routeTemplate';
 import type { ViewMode } from './NoteView';
@@ -78,6 +77,7 @@ import { WorkspaceTeamDialogs } from './WorkspaceTeamDialogs';
 import { SystemAdminDialog } from './SystemAdminDialog';
 import { AdminTabsBar, type AdminTab } from './AdminTabsBar';
 import { WorkspaceEditDialogs } from './WorkspaceEditDialogs';
+import { FolderTocPage } from './FolderTocPage';
 import { ContextSwitcher } from './ContextSwitcher';
 import { SearchBox } from './SearchBox';
 import { Sidebar } from './Sidebar';
@@ -170,6 +170,7 @@ export function Workspace({
   const [organizationsOpen, setOrganizationsOpen] = useState(false);
   const [systemAdminOpen, setSystemAdminOpen] = useState(false);
   const [adminTabs, setAdminTabs] = useState<AdminTab[]>([]);
+  const [folderTocPath, setFolderTocPath] = useState<string | null>(null);
   const [activeAdminId, setActiveAdminId] = useState<string | null>(null);
   const [copySource, setCopySource] = useState<{
     vaultId: string;
@@ -800,6 +801,14 @@ export function Workspace({
     }
   }, [currentId, activePath, note, draft, dirty]);
 
+  const openFolderToc = useCallback((path: string) => {
+    setFolderTocPath(path);
+    setSystemAdminOpen(false);
+    setMembersWorkspace(null);
+    setActiveAdminId(null);
+    setMobileNavOpen(false);
+  }, []);
+
   const openSystemAdmin = useCallback(() => {
     const tab: AdminTab = {
       id: 'system',
@@ -875,6 +884,7 @@ export function Workspace({
       setSystemAdminOpen(false);
       setMembersWorkspace(null);
       setActiveAdminId(null);
+      setFolderTocPath(null);
       if (!/\.md$/i.test(notePath)) {
         window.open(
           `/api/vaults/${currentId}/raw?path=${encodeURIComponent(notePath)}`,
@@ -2123,14 +2133,6 @@ export function Workspace({
             <PagesIcon />
           </button>
           <button
-            className={mainView === 'instructions' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
-            onClick={() => setMainView('instructions')}
-            title="Инструкции"
-            aria-label="Инструкции"
-          >
-            <RouteIcon />
-          </button>
-          <button
             className={mainView === 'favorites' ? 'icon-btn ribbon-nav active' : 'icon-btn ribbon-nav'}
             onClick={() => setMainView('favorites')}
             title="Избранное"
@@ -2207,18 +2209,13 @@ export function Workspace({
           onToggleNotesOnly={toggleNotesOnly}
           activeDir={activeDir}
           onSelectDir={setSelectedDir}
+          onOpenFolder={openFolderToc}
           onToggle={toggleDir}
           onCreateNote={(dir) => setCreateDialog({ kind: 'note', dir })}
           onCreateFolder={(dir) => setCreateDialog({ kind: 'folder', dir })}
           onRename={(path) => setRenameTarget(path)}
           onDelete={(path) => setDeleteTarget(path)}
           onMove={(from, toDir) => void moveEntry(from, toDir)}
-          onCreateInstruction={(dir) => {
-            setSelectedDir(dir);
-            setInstructionEditor(null);
-            setInstructionNewTitle('');
-            setInstructionBuilderOpen(true);
-          }}
           onCopyToOrganization={
             currentWorkspace?.kind === 'personal' && organizationWorkspaces.length > 0
               ? async (path, kind) => {
@@ -2253,7 +2250,6 @@ export function Workspace({
             setMainView('all');
             setPageFolder('');
           }}
-          onOpenInstructions={() => setMainView('instructions')}
           onOpenFavorites={() => setMainView('favorites')}
           favoritesCount={favorites.length}
           onOpenSearch={() => setMainView('search')}
@@ -2283,6 +2279,14 @@ export function Workspace({
                 setSystemAdminOpen(false);
                 setCreateWorkspaceOpen(true);
               }}
+            />
+          ) : folderTocPath !== null ? (
+            <FolderTocPage
+              vaultId={activeVault.id}
+              path={folderTocPath}
+              onBack={() => setFolderTocPath(null)}
+              onOpenNote={openNote}
+              onCreateNote={(dir) => setCreateDialog({ kind: 'note', dir })}
             />
           ) : membersWorkspace ? (
             <WorkspaceMembersDialog
@@ -2502,23 +2506,6 @@ export function Workspace({
             />
           )}
 
-          {mainView === 'instructions' && (
-            <InstructionsPage
-              instructions={instructions}
-              loading={instructionsLoading}
-              onOpenPage={openNote}
-              onEdit={(instruction) => void openInstructionEditor(instruction)}
-              onCreate={() => {
-                setInstructionEditor(null);
-                setInstructionNewTitle('');
-                setInstructionBuilderOpen(true);
-              }}
-              onRefresh={() => {
-                if (currentId) void loadInstructions(currentId);
-              }}
-            />
-          )}
-
           {mainView === 'favorites' && (
             <FavoritesPage
               pages={pages}
@@ -2621,18 +2608,6 @@ export function Workspace({
             );
           }
         }}
-        instructionOpen={instructionBuilderOpen}
-        instructionEditor={instructionEditor}
-        instructionNewTitle={instructionNewTitle}
-        instructionPages={pages}
-        instructionFolders={collections.map((collection) => collection.path)}
-        instructionInitialSteps={instructionInitialSteps}
-        onCloseInstruction={() => {
-          setInstructionBuilderOpen(false);
-          setInstructionEditor(null);
-          setInstructionNewTitle('');
-        }}
-        onCreateInstruction={createInstruction}
         createDialog={createDialog}
         onCloseCreate={() => setCreateDialog(null)}
         onCreateEntry={createEntry}

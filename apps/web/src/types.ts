@@ -31,6 +31,29 @@ export type Vault = {
   notesCount: number;
 };
 
+
+export type FolderTocItem = {
+  path: string;
+  name: string;
+  title: string;
+  description: string | null;
+  updatedAt: string | null;
+  visible: boolean;
+  manual: boolean;
+};
+
+export type FolderToc = {
+  path: string;
+  title: string;
+  description: string;
+  sort: 'manual' | 'name' | 'updated';
+  includeSubfolders: boolean;
+  showDescriptions: boolean;
+  order: string[];
+  hidden: string[];
+  items: FolderTocItem[];
+};
+
 export type TreeNode = {
   name: string;
   path: string;

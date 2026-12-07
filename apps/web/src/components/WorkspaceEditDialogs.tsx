@@ -1,7 +1,6 @@
 import type { InstructionSummary, PageSummary, PathPreview, CopyFolderResult, CopyNoteResult, Workspace } from '../types';
 import { pluralRu } from '../utils';
 import { CopyNoteDialog } from './CopyNoteDialog';
-import { InstructionBuilderDialog } from './InstructionBuilderDialog';
 import { CreateNoteDialog } from './CreateNoteDialog';
 import { RenameDialog } from './RenameDialog';
 import { PathPreviewDialog } from './PathPreviewDialog';
@@ -34,15 +33,6 @@ type Props = {
   organizations: Workspace[];
   onCloseCopy: () => void;
   onCopied: (result: CopyNoteResult | CopyFolderResult) => void;
-
-  instructionOpen: boolean;
-  instructionEditor: InstructionEditorState | null;
-  instructionNewTitle: string;
-  instructionPages: PageSummary[];
-  instructionFolders: string[];
-  instructionInitialSteps: PageSummary[];
-  onCloseInstruction: () => void;
-  onCreateInstruction: (title: string, description: string, steps: PageSummary[]) => Promise<void>;
 
   createDialog: CreateDialogState | null;
   onCloseCreate: () => void;
@@ -84,14 +74,6 @@ export function WorkspaceEditDialogs({
   organizations,
   onCloseCopy,
   onCopied,
-  instructionOpen,
-  instructionEditor,
-  instructionNewTitle,
-  instructionPages,
-  instructionFolders,
-  instructionInitialSteps,
-  onCloseInstruction,
-  onCreateInstruction,
   createDialog,
   onCloseCreate,
   onCreateEntry,
@@ -147,18 +129,6 @@ export function WorkspaceEditDialogs({
               onCopied(result);
             }
           }}
-        />
-      )}
-      {instructionOpen && (
-        <InstructionBuilderDialog
-          pages={instructionPages}
-          folders={instructionFolders}
-          editing={Boolean(instructionEditor)}
-          initialTitle={instructionEditor?.summary.title ?? instructionNewTitle}
-          initialDescription={instructionEditor?.summary.description ?? ''}
-          initialSteps={instructionInitialSteps}
-          onClose={onCloseInstruction}
-          onCreate={onCreateInstruction}
         />
       )}
       {createDialog && (

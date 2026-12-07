@@ -25,6 +25,7 @@ import type {
   Vault,
   VaultSettings,
   VaultSettingsInfo,
+  FolderToc,
   PathPreview,
   Workspace,
   WorkspaceInvitation,
@@ -207,6 +208,29 @@ export const api = {
   removeDepartmentMember: (departmentId: string, userId: string) =>
     request<{ ok: true }>(`/departments/${departmentId}/members/${userId}`, {
       method: 'DELETE',
+    }),
+
+  folderToc: (vaultId: string, path: string) =>
+    request<{ folderToc: FolderToc }>(
+      `/vaults/${vaultId}/folder-toc?path=${encodeURIComponent(path)}`,
+    ),
+
+  saveFolderToc: (
+    vaultId: string,
+    payload: {
+      path: string;
+      title?: string;
+      description?: string;
+      sort?: 'manual' | 'name' | 'updated';
+      includeSubfolders?: boolean;
+      showDescriptions?: boolean;
+      order?: string[];
+      hidden?: string[];
+    },
+  ) =>
+    request<{ folderToc: FolderToc }>(`/vaults/${vaultId}/folder-toc`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
     }),
 
   workspaceMembers: (workspaceId: string) =>

@@ -4,7 +4,6 @@ import {
   ChevronIcon,
   FileIcon,
   FolderIcon,
-  RouteIcon,
 } from '../icons';
 import { TreeSkeleton } from './Skeletons';
 
@@ -20,6 +19,7 @@ type Props = {
   setDropDir: (path: string | null) => void;
   revealedPath: string | null;
   onSelectDir: (dir: string) => void;
+  onOpenFolder: (path: string) => void;
   onToggle: (path: string) => void;
   onOpen: (path: string) => void;
   onMenu: (event: MouseEvent, node: TreeNode) => void;
@@ -40,6 +40,7 @@ function TreeItem({
   activePath,
   activeDir,
   onSelectDir,
+  onOpenFolder,
   onToggle,
   onOpen,
   onMenu,
@@ -79,9 +80,10 @@ function TreeItem({
             activeDir === node.path ? ' selected' : ''
           }${revealedPath === node.path ? ' revealed' : ''}${dragging ? ' dragging' : ''}`}
           style={{ paddingLeft: 6 + depth * 14 }}
-          onClick={() => {
+          onClick={(event) => {
             onSelectDir(node.path);
-            onToggle(node.path);
+            if ((event.target as HTMLElement).closest('.twisty')) onToggle(node.path);
+            else onOpenFolder(node.path);
           }}
           aria-expanded={open}
           title={node.path}
@@ -128,11 +130,7 @@ function TreeItem({
       onKeyDown={onKeyDown}
       {...dragProps}
     >
-      {node.noteType === 'instruction' || node.noteType === 'route' ? (
-        <RouteIcon className="row-icon instruction-icon" />
-      ) : (
-        <FileIcon className="row-icon" />
-      )}
+      <FileIcon className="row-icon" />
       <span className="row-name">{node.name}</span>
       {node.type === 'file' && <span className="row-ext">файл</span>}
     </button>
@@ -164,6 +162,7 @@ export function FileTree({
   setDropDir,
   revealedPath,
   onSelectDir,
+  onOpenFolder,
   onToggle,
   onOpen,
   onMenu,
@@ -235,7 +234,10 @@ export function FileTree({
         className={`tree-root${activeDir === '' ? ' active' : ''}${
           dropDir === '__root__' ? ' drop-target' : ''
         }`}
-        onClick={() => onSelectDir('')}
+        onClick={() => {
+          onSelectDir('');
+          onOpenFolder('');
+        }}
         onDragOver={(event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -268,6 +270,7 @@ export function FileTree({
               activePath={activePath}
               activeDir={activeDir}
               onSelectDir={onSelectDir}
+              onOpenFolder={onOpenFolder}
               onToggle={onToggle}
               onOpen={onOpen}
               onMenu={onMenu}

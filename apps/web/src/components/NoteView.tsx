@@ -661,32 +661,7 @@ export function NoteView({
                   {favorite ? 'В избранном' : 'В избранное'}
                 </button>
               )}
-              {isInstruction && onEditInstruction ? (
-                <button
-                  className="meta-action"
-                  onClick={onEditInstruction}
-                  title="Редактировать инструкцию"
-                >
-                  <PencilIcon />
-                  Редактировать
-                </button>
-              ) : onMakeInstruction ? (
-                <button
-                  className="meta-action"
-                  onClick={onMakeInstruction}
-                  title="Открыть мастер создания инструкции"
-                >
-                  <RouteIcon />
-                  Сделать инструкцией
-                </button>
-              ) : null}
             </div>
-            {isInstruction && (
-              <>
-                <span className="note-type-badge">Инструкция</span>
-                <span className="dot">·</span>
-              </>
-            )}
             <SaveStatus
               savedAt={savedAt}
               saving={saving}

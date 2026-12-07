@@ -34,6 +34,7 @@ type Props = {
   activePath: string | null;
   activeDir: string;
   onSelectDir: (dir: string) => void;
+  onOpenFolder: (path: string) => void;
   loading: boolean;
   notesCount: number;
   notesOnly: boolean;
@@ -46,7 +47,6 @@ type Props = {
   onDelete: (path: string) => void;
   onMove: (from: string, toDir: string) => void;
   onCopyToOrganization?: (path: string, kind: 'note' | 'folder') => void;
-  onCreateInstruction: (dir: string) => void;
   vaultName: string;
   onVaultSettings: () => void;
   revealedPath: string | null;
@@ -58,7 +58,6 @@ type Props = {
   view: 'home' | 'all' | 'instructions' | 'favorites' | 'search' | 'health' | 'activity' | 'note';
   onOpenHome: () => void;
   onOpenAll: () => void;
-  onOpenInstructions: () => void;
   onOpenFavorites: () => void;
   favoritesCount: number;
   onOpenSearch: () => void;
@@ -74,6 +73,7 @@ export function Sidebar({
   activePath,
   activeDir,
   onSelectDir,
+  onOpenFolder,
   loading,
   notesCount,
   notesOnly,
@@ -86,7 +86,6 @@ export function Sidebar({
   onDelete,
   onMove,
   onCopyToOrganization,
-  onCreateInstruction,
   vaultName,
   onVaultSettings,
   revealedPath,
@@ -98,7 +97,6 @@ export function Sidebar({
   view,
   onOpenHome,
   onOpenAll,
-  onOpenInstructions,
   onOpenFavorites,
   favoritesCount,
   onOpenSearch,
@@ -177,12 +175,6 @@ export function Sidebar({
           <span>{notesCount}</span>
         </button>
         <button
-          className={view === 'instructions' ? 'side-nav-item active' : 'side-nav-item'}
-          onClick={onOpenInstructions}
-        >
-          <RouteIcon /> Инструкции
-        </button>
-        <button
           className={view === 'favorites' ? 'side-nav-item active' : 'side-nav-item'}
           onClick={onOpenFavorites}
         >
@@ -256,6 +248,7 @@ export function Sidebar({
         setDropDir={setDropDir}
         revealedPath={revealedPath}
         onSelectDir={onSelectDir}
+        onOpenFolder={onOpenFolder}
         onToggle={onToggle}
         onOpen={onOpen}
         onMenu={openMenu}
@@ -309,14 +302,6 @@ export function Sidebar({
                   >
                     <FolderPlusIcon /> Новая папка здесь
                   </button>
-                  <button
-                    onClick={() => {
-                      onCreateInstruction(menu.node!.path);
-                      setMenu(null);
-                    }}
-                  >
-                    <RouteIcon /> Новая инструкция здесь
-                  </button>
                   <div className="context-sep" />
                 </>
               )}
@@ -363,19 +348,6 @@ export function Sidebar({
                       : 'Скопировать в организацию'}
                   </button>
                 )}
-              {menu.node.type !== 'dir' && (
-                <button
-                  onClick={() => {
-                    const dir = menu.node!.path.includes('/')
-                      ? menu.node!.path.slice(0, menu.node!.path.lastIndexOf('/'))
-                      : '';
-                    onCreateInstruction(dir);
-                    setMenu(null);
-                  }}
-                >
-                  <RouteIcon /> Новая инструкция в этой папке
-                </button>
-              )}
               <button
                 className="danger"
                 onClick={() => {
@@ -403,14 +375,6 @@ export function Sidebar({
                 }}
               >
                 <FolderPlusIcon /> Новая папка {activeDir ? `в «${activeDir}»` : 'в корне'}
-              </button>
-              <button
-                onClick={() => {
-                  onCreateInstruction(activeDir);
-                  setMenu(null);
-                }}
-              >
-                <RouteIcon /> Новая инструкция {activeDir ? `в «${activeDir}»` : 'в корне'}
               </button>
               <div className="context-sep" />
               <button
