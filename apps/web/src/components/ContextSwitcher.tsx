@@ -90,7 +90,7 @@ export function ContextSwitcher({
       </button>
 
       {open && (
-        <div className="context-menu" role="menu" aria-label="Переключение пространства">
+        <div className="space-menu" role="menu" aria-label="Переключение пространства">
           <div className="context-section-label">Пространства</div>
           <div className="context-scroll">
             {workspaces.map((workspace) => (

@@ -78,8 +78,9 @@ import { NoteView, type ViewMode } from './NoteView';
 import { WorkspaceEmpty } from './WorkspaceEmpty';
 import { OrganizationsDialog } from './OrganizationsDialog';
 import { CopyNoteDialog } from './CopyNoteDialog';
-import { ContextSwitcher } from './ContextSwitcher';
 import { Toast } from './Toast';
+import { WorkspaceTopbar } from './WorkspaceTopbar';
+import { ContextSwitcher } from './ContextSwitcher';
 import { SystemAdminDialog } from './SystemAdminDialog';
 import { SearchBox } from './SearchBox';
 import { SettingsDialog } from './SettingsDialog';
@@ -2037,159 +2038,94 @@ export function Workspace({
         } as CSSProperties
       }
     >
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark">V</span>
-          <span className="brand-name">Vault</span>
-        </div>
-
-        <button
-          className="icon-btn mobile-nav-toggle"
-          onClick={() => setMobileNavOpen((value) => !value)}
-          aria-label="Файлы"
-          aria-expanded={mobileNavOpen}
-        >
-          <MenuIcon />
-        </button>
-
-        <ContextSwitcher
-          workspaces={workspaces}
-          workspaceId={workspaceId}
-          currentWorkspace={currentWorkspace}
-          vaults={vaults}
-          vaultId={activeVault.id}
-          branch={status?.branch ?? activeVault.defaultBranch}
-          ahead={status?.ahead ?? 0}
-          behind={status?.behind ?? 0}
-          onSwitchWorkspace={switchWorkspace}
-          onSwitchVault={switchVault}
-          onCreateOrganization={() => setCreateWorkspaceOpen(true)}
-          onOrganizations={() => setOrganizationsOpen(true)}
-          onAdmin={() => {
-            if (currentWorkspace) setMembersWorkspace(currentWorkspace);
-          }}
-          onConnect={() => setConnectOpen(true)}
-          onSync={() => void sync()}
-          onHistory={() => {
-            setHistoryPath(null);
-            setHistoryOpen(true);
-          }}
-          syncing={busy === 'sync'}
-        />
-
-        <span
-          className={`sync-indicator${
-            busy === 'sync'
-              ? ' syncing'
-              : status?.dirty
-                ? ' dirty'
-                : activeVault.syncState === 'error'
-                  ? ' error'
-                  : ' ok'
-          }`}
-          title={syncLabel}
-          aria-label={syncLabel}
-        >
-          <span />
-        </span>
-
-        <SearchBox
-          vaultId={activeVault.id}
-          notes={searchNotes}
-          notesOnly={notesOnly}
-          onOpenNote={openNote}
-          onNewNote={() => setCreateDialog({ kind: 'note', dir: activeDir })}
-          onNewFolder={() => setCreateDialog({ kind: 'folder', dir: activeDir })}
-          onSync={() => void sync()}
-          onHistory={() => {
-            if (!activePath) return;
-            setHistoryPath(activePath);
-            setHistoryOpen(true);
-          }}
-          onToggleMode={() =>
-            setMode((current) =>
-              current === 'reading' ? 'live' : current === 'live' ? 'source' : 'reading',
-            )
-          }
-          onToggleNotesOnly={toggleNotesOnly}
-          onConnect={() => setConnectOpen(true)}
-          onSettings={() => setSettingsOpen(true)}
-          onVaultSettings={() => setVaultSettingsOpen(true)}
-          onFocusMode={() => setFocusMode((value) => !value)}
-        />
-
-        <div className="user-menu">
-          <button
-            className="avatar"
-            onClick={() => setMenuOpen((value) => !value)}
-            title={session.user.email}
-          >
-            {initials(displayName)}
-          </button>
-          {menuOpen && (
-            <>
-              <div className="menu-backdrop" onClick={() => setMenuOpen(false)} />
-              <div className="menu">
-                <div className="menu-user">
-                  <span className="menu-avatar">{initials(displayName)}</span>
-                  <span className="menu-user-text">
-                    <b>{displayName}</b>
-                    <span>{session.user.email}</span>
-                    {session.user.isSystemAdmin && (
-                      <em className="menu-role">Системный администратор</em>
-                    )}
-                  </span>
-                </div>
-                <div className="menu-sep" />
-                <button
-                  className="menu-item"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setSettingsOpen(true);
-                  }}
-                >
-                  <GearIcon />
-                  Настройки профиля
-                </button>
-                <div className="menu-sep" />
-                <button
-                  className="menu-item"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setOrganizationsOpen(true);
-                  }}
-                >
-                  <MenuIcon />
-                  Пространства и организации
-                </button>
-                {session.user.isSystemAdmin && (
-                  <button
-                    className="menu-item menu-admin"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setSystemAdminOpen(true);
-                    }}
-                  >
-                    <GearIcon />
-                    Администрирование системы
-                  </button>
-                )}
-                <div className="menu-sep" />
-                <button
-                  className="menu-item menu-danger"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    void onLogout();
-                  }}
-                >
-                  <LogOutIcon />
-                  Выйти
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      </header>
+      <WorkspaceTopbar
+        displayName={displayName}
+        email={session.user.email}
+        isSystemAdmin={session.user.isSystemAdmin}
+        menuOpen={menuOpen}
+        mobileOpen={mobileNavOpen}
+        syncTone={
+          busy === 'sync'
+            ? 'syncing'
+            : status?.dirty
+              ? 'dirty'
+              : activeVault.syncState === 'error'
+                ? 'error'
+                : 'ok'
+        }
+        syncLabel={syncLabel}
+        context={
+          <ContextSwitcher
+            workspaces={workspaces}
+            workspaceId={workspaceId}
+            currentWorkspace={currentWorkspace}
+            vaults={vaults}
+            vaultId={activeVault.id}
+            branch={status?.branch ?? activeVault.defaultBranch}
+            ahead={status?.ahead ?? 0}
+            behind={status?.behind ?? 0}
+            onSwitchWorkspace={switchWorkspace}
+            onSwitchVault={switchVault}
+            onCreateOrganization={() => setCreateWorkspaceOpen(true)}
+            onOrganizations={() => setOrganizationsOpen(true)}
+            onAdmin={() => {
+              if (currentWorkspace) setMembersWorkspace(currentWorkspace);
+            }}
+            onConnect={() => setConnectOpen(true)}
+            onSync={() => void sync()}
+            onHistory={() => {
+              setHistoryPath(null);
+              setHistoryOpen(true);
+            }}
+            syncing={busy === 'sync'}
+          />
+        }
+        search={
+          <SearchBox
+            vaultId={activeVault.id}
+            notes={searchNotes}
+            notesOnly={notesOnly}
+            onOpenNote={openNote}
+            onNewNote={() => setCreateDialog({ kind: 'note', dir: activeDir })}
+            onNewFolder={() => setCreateDialog({ kind: 'folder', dir: activeDir })}
+            onSync={() => void sync()}
+            onHistory={() => {
+              if (!activePath) return;
+              setHistoryPath(activePath);
+              setHistoryOpen(true);
+            }}
+            onToggleMode={() =>
+              setMode((current) =>
+                current === 'reading' ? 'live' : current === 'live' ? 'source' : 'reading',
+              )
+            }
+            onToggleNotesOnly={toggleNotesOnly}
+            onConnect={() => setConnectOpen(true)}
+            onSettings={() => setSettingsOpen(true)}
+            onVaultSettings={() => setVaultSettingsOpen(true)}
+            onFocusMode={() => setFocusMode((value) => !value)}
+          />
+        }
+        onToggleMenu={() => setMenuOpen((value) => !value)}
+        onCloseMenu={() => setMenuOpen(false)}
+        onToggleMobile={() => setMobileNavOpen((value) => !value)}
+        onSettings={() => {
+          setMenuOpen(false);
+          setSettingsOpen(true);
+        }}
+        onOrganizations={() => {
+          setMenuOpen(false);
+          setOrganizationsOpen(true);
+        }}
+        onSystemAdmin={() => {
+          setMenuOpen(false);
+          setSystemAdminOpen(true);
+        }}
+        onLogout={() => {
+          setMenuOpen(false);
+          void onLogout();
+        }}
+      />
 
       {mobileNavOpen && (
         <div className="mobile-scrim" onClick={() => setMobileNavOpen(false)} />
