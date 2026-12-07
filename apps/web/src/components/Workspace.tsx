@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -52,7 +51,7 @@ import { initials, pluralNotes, pluralRu, relativeFilePath } from '../utils';
 import { TERMS } from '../i18n';
 import { useWorkspaceLayout } from '../hooks/useWorkspaceLayout';
 import { clearDraft, readDraft, writeDraft, type StoredDraft } from '../drafts';
-import { readTabs, writeTabs } from '../tabs';
+import { readTabs } from '../tabs';
 import { ConnectDialog } from './ConnectDialog';
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog';
 import { WorkspaceMembersDialog } from './WorkspaceMembersDialog';
@@ -64,6 +63,7 @@ import { SearchPage } from './SearchPage';
 import { FavoritesPage } from './FavoritesPage';
 import { useFavorites } from '../hooks/useFavorites';
 import { useDialogs } from '../hooks/useDialogs';
+import { useTabs } from '../hooks/useTabs';
 import type { ViewMode } from './NoteView';
 import { NoteArea } from './NoteArea';
 import { WorkspaceEmpty } from './WorkspaceEmpty';
@@ -172,16 +172,21 @@ export function Workspace({
     () => localStorage.getItem('vault.notesOnly') === '1',
   );
 
-  const [tabs, setTabs] = useState<Tab[]>([]);
-  const [activePath, setActivePath] = useState<string | null>(null);
+  const {
+    tabs,
+    setTabs,
+    activePath,
+    setActivePath,
+    dragTab,
+    setDragTab,
+    dropTarget,
+    setDropTarget,
+    tabsVaultRef,
+    tabElementsRef,
+    flipSnapshotRef,
+    reorderTabs,
+  } = useTabs({ currentId });
   const [selectedDir, setSelectedDir] = useState('');
-  const [dragTab, setDragTab] = useState<string | null>(null);
-  const [dropTarget, setDropTarget] = useState<{ path: string; side: 'before' | 'after' } | null>(
-    null,
-  );
-  const tabsVaultRef = useRef<string | null>(null);
-  const tabElementsRef = useRef<Map<string, HTMLDivElement>>(new Map());
-  const flipSnapshotRef = useRef<Map<string, DOMRect> | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   const [mode, setMode] = useState<'reading' | 'live' | 'source'>('reading');
   const [draft, setDraft] = useState('');
@@ -826,11 +831,6 @@ export function Workspace({
       // Storage can be full or disabled; the tree still works for this session.
     }
   }, [currentId, openDirs, treeVaultId]);
-
-  useEffect(() => {
-    if (!currentId || tabsVaultRef.current !== currentId) return;
-    writeTabs(currentId, tabs.map((tab) => tab.path), activePath);
-  }, [currentId, tabs, activePath]);
 
   const revealInTree = useCallback((path: string) => {
     setOpenDirs((previous) => {
@@ -1805,51 +1805,6 @@ export function Workspace({
     },
     [currentId, flushDraft, navigate],
   );
-
-  const reorderTabs = useCallback(
-    (from: string, to: string, side: 'before' | 'after' = 'before') => {
-      setTabs((previous) => {
-        const fromIndex = previous.findIndex((tab) => tab.path === from);
-        if (fromIndex < 0) return previous;
-        const next = [...previous];
-        const [moved] = next.splice(fromIndex, 1);
-        const targetIndex = next.findIndex((tab) => tab.path === to);
-        if (targetIndex < 0) return previous;
-        next.splice(targetIndex + (side === 'after' ? 1 : 0), 0, moved);
-        return next;
-      });
-    },
-    [],
-  );
-
-  useLayoutEffect(() => {
-    const snapshot = flipSnapshotRef.current;
-    flipSnapshotRef.current = null;
-    if (!snapshot) return;
-
-    for (const [path, element] of tabElementsRef.current) {
-      const before = snapshot.get(path);
-      if (!before) continue;
-      const after = element.getBoundingClientRect();
-      const delta = before.left - after.left;
-      if (Math.abs(delta) < 1) continue;
-
-      element.style.transition = 'none';
-      element.style.transform = `translateX(${delta}px)`;
-      void element.offsetWidth;
-
-      requestAnimationFrame(() => {
-        element.style.transition = 'transform 190ms cubic-bezier(0.2, 0.8, 0.2, 1)';
-        element.style.transform = '';
-        const cleanup = () => {
-          element.style.transition = '';
-          element.style.transform = '';
-          element.removeEventListener('transitionend', cleanup);
-        };
-        element.addEventListener('transitionend', cleanup);
-      });
-    }
-  }, [tabs]);
 
   const closeTab = useCallback(
     (path: string, force = false) => {
