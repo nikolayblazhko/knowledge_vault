@@ -26,23 +26,15 @@ export default async function searchRoutes(app: FastifyInstance): Promise<void> 
     const { workspaceId } = request.params as { workspaceId: string };
     await requireWorkspaceRole(user.id, workspaceId, 'viewer');
 
-    const params = request.query as { q?: string; vaultId?: string };
-    const raw = String(params.q ?? '').trim();
-    const requestedVaultId = String(params.vaultId ?? '').trim();
+    const raw = String((request.query as { q?: string }).q ?? '').trim();
 
     const vaults = await accessibleVaults(user.id, workspaceId);
-    const selected = requestedVaultId
-      ? vaults.filter((vault) => vault.id === requestedVaultId)
-      : vaults;
-    if (requestedVaultId && selected.length === 0) {
-      throw new HttpError(404, 'Vault не найден', 'vault_not_found');
-    }
     if (raw.length < 2) {
-      return { results: [], query: raw, scope: requestedVaultId ? 'vault' : 'workspace', vaultId: requestedVaultId || null };
+      return { results: [], query: raw };
     }
     if (raw.length > 200) throw new HttpError(400, 'Слишком длинный запрос', 'query_too_long');
-    if (selected.length === 0) {
-      return { results: [], query: raw, scope: 'workspace', vaultId: null };
+    if (vaults.length === 0) {
+      return { results: [], query: raw };
     }
 
     const result = await query<WorkspaceSearchRow>(
@@ -67,7 +59,7 @@ export default async function searchRoutes(app: FastifyInstance): Promise<void> 
           and (n.search_vector @@ q.tsq or n.title ilike '%' || $2 || '%')
         order by rank desc, v.name asc, n.title asc
         limit 50`,
-      [selected.map((vault) => vault.id), raw],
+      [vaults.map((vault) => vault.id), raw],
     );
 
     return {
@@ -80,8 +72,6 @@ export default async function searchRoutes(app: FastifyInstance): Promise<void> 
         vaultName: row.vaultName,
       })),
       query: raw,
-      scope: requestedVaultId ? 'vault' : 'workspace',
-      vaultId: requestedVaultId || null,
     };
   });
 
