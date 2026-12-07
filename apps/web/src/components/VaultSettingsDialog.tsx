@@ -4,6 +4,7 @@ import type { Vault, VaultSettingsInfo } from '../types';
 import { IconSpinner, XIcon } from '../icons';
 import { ProviderLogo } from './ProviderLogo';
 import { VaultAccessDialog } from './VaultAccessDialog';
+import { Modal } from './Modal';
 
 type Props = {
   vault: Vault;
@@ -131,18 +132,11 @@ export function VaultSettingsDialog({
 
   return (
     <>
-    <div
-      className="modal-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <Modal
+      ariaLabel="Настройки репозитория"
+      onClose={onClose}
+      className="vault-settings"
     >
-      <div
-        className="modal vault-settings"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Настройки репозитория"
-      >
         <div className="modal-head">
           <div>
             <h2>Настройки репозитория</h2>
@@ -311,8 +305,7 @@ export function VaultSettingsDialog({
             Сохранить
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
     {accessOpen && (
       <VaultAccessDialog
         vaultId={vault.id}

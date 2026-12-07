@@ -1,3 +1,4 @@
+import { ListSkeleton } from './Skeletons';
 import { useEffect, useState } from 'react';
 import type { InstructionSummary } from '../types';
 import { PencilIcon, RefreshIcon, RouteIcon } from '../icons';
@@ -109,7 +110,7 @@ export function InstructionsPage({
       </div>
 
       {loading ? (
-        <div className="knowledge-loading">Загружаю инструкции…</div>
+        <ListSkeleton />
       ) : instructions.length === 0 ? (
         <div className="route-empty">
           <RouteIcon />

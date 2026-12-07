@@ -3,6 +3,7 @@ import { api, describeError } from '../api';
 import type { AdminOverview, AdminUser, AdminWorkspace } from '../types';
 import { IconSpinner, PlusIcon, XIcon } from '../icons';
 import { ConfirmDialog } from './ConfirmDialog';
+import { Modal } from './Modal';
 import { formatDateTime, pluralRu } from '../utils';
 
 type Props = {
@@ -62,13 +63,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
   }
 
   return (
-    <div
-      className="modal-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="modal system-admin" role="dialog" aria-modal="true" aria-label="Администрирование системы">
+    <Modal ariaLabel="Администрирование системы" onClose={onClose} className="system-admin">
         <div className="modal-head">
           <div>
             <h2>Администрирование системы</h2>
@@ -177,7 +172,6 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
             ))}
           </div>
         )}
-      </div>
 
       {deleteTarget && (
         <ConfirmDialog
@@ -190,6 +184,6 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
           onConfirm={() => deleteOrganization(deleteTarget)}
         />
       )}
-    </div>
+    </Modal>
   );
 }

@@ -1,4 +1,5 @@
 import type { ActivityCommit } from '../types';
+import { ListSkeleton } from './Skeletons';
 import { HistoryIcon, RefreshIcon } from '../icons';
 import { formatDateTime, initials } from '../utils';
 
@@ -42,7 +43,7 @@ export function ActivityPage({ commits, loading, onOpen, onRefresh, onOpenHistor
       </div>
 
       {loading ? (
-        <div className="knowledge-loading">Загружаю историю…</div>
+        <ListSkeleton />
       ) : commits.length === 0 ? (
         <div className="knowledge-empty">В репозитории пока нет коммитов.</div>
       ) : (

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, describeError } from '../api';
 import type { VaultAccessInfo, VaultMember } from '../types';
 import { IconSpinner, PlusIcon, XIcon } from '../icons';
+import { Modal } from './Modal';
 
 type Props = {
   vaultId: string;
@@ -102,13 +103,7 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
     ) ?? [];
 
   return (
-    <div
-      className="modal-scrim vault-access-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="modal vault-access" role="dialog" aria-modal="true" aria-label="Доступ к репозиторию">
+    <Modal ariaLabel="Доступ к репозиторию" onClose={onClose} className="vault-access">
         <div className="modal-head">
           <div>
             <h2>Доступ к репозиторию</h2>
@@ -275,7 +270,6 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
             </div>
           </>
         ) : null}
-      </div>
-    </div>
+    </Modal>
   );
 }

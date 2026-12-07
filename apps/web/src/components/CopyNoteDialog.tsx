@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, describeError } from '../api';
 import type { CopyFolderResult, CopyNoteResult, Vault, Workspace } from '../types';
 import { IconSpinner, XIcon } from '../icons';
+import { Modal } from './Modal';
 
 export type CopyKind = 'note' | 'folder';
 
@@ -87,13 +88,11 @@ export function CopyNoteDialog({
   }
 
   return (
-    <div
-      className="modal-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <Modal
+      ariaLabel="Скопировать в организацию"
+      onClose={onClose}
+      className="copy-note-dialog"
     >
-      <div className="modal copy-note-dialog" role="dialog" aria-modal="true" aria-label="Скопировать заметку в организацию">
         <div className="modal-head">
           <div>
             <h2>
@@ -187,7 +186,6 @@ export function CopyNoteDialog({
             {busy ? 'Копирую…' : 'Скопировать'}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

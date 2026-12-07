@@ -1,4 +1,5 @@
 import type { PageSummary } from '../types';
+import { ListSkeleton } from './Skeletons';
 import { ClockIcon, FolderIcon, HomeIcon, PagesIcon, PlusIcon } from '../icons';
 import { formatDateTime, pluralNotes } from '../utils';
 
@@ -100,7 +101,7 @@ export function KnowledgeHome({
             </button>
           </div>
           {loading ? (
-            <div className="knowledge-loading">Загружаю страницы…</div>
+            <ListSkeleton />
           ) : recent.length === 0 ? (
             <div className="knowledge-empty">
               В репозитории пока нет заметок. Создайте первую страницу.

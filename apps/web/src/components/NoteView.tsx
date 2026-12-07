@@ -31,6 +31,7 @@ import { formatDraftTime, type StoredDraft } from '../drafts';
 import type { MarkdownEditorHandle } from '../editor/MarkdownEditor';
 import type { MarkdownAction } from '../editor/formatActions';
 import { MarkdownToolbar } from './MarkdownToolbar';
+import { SaveStatus } from './SaveStatus';
 const MarkdownEditor = lazy(() =>
   import('../editor/MarkdownEditor').then((module) => ({ default: module.MarkdownEditor })),
 );
@@ -686,6 +687,13 @@ export function NoteView({
                 <span className="dot">·</span>
               </>
             )}
+            <SaveStatus
+              savedAt={savedAt}
+              saving={saving}
+              dirty={dirty}
+              error={saveError ?? null}
+              onRetry={onRetrySave}
+            />
             <span>Обновлено {formatDateTime(note.updatedAt)}</span>
             <span className="dot">·</span>
             <span>{words} слов</span>

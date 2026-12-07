@@ -79,6 +79,7 @@ import { WorkspaceEmpty } from './WorkspaceEmpty';
 import { OrganizationsDialog } from './OrganizationsDialog';
 import { CopyNoteDialog } from './CopyNoteDialog';
 import { ContextSwitcher } from './ContextSwitcher';
+import { Toast } from './Toast';
 import { SystemAdminDialog } from './SystemAdminDialog';
 import { SearchBox } from './SearchBox';
 import { SettingsDialog } from './SettingsDialog';
@@ -2076,6 +2077,22 @@ export function Workspace({
           syncing={busy === 'sync'}
         />
 
+        <span
+          className={`sync-indicator${
+            busy === 'sync'
+              ? ' syncing'
+              : status?.dirty
+                ? ' dirty'
+                : activeVault.syncState === 'error'
+                  ? ' error'
+                  : ' ok'
+          }`}
+          title={syncLabel}
+          aria-label={syncLabel}
+        >
+          <span />
+        </span>
+
         <SearchBox
           vaultId={activeVault.id}
           notes={searchNotes}
@@ -3066,7 +3083,7 @@ export function Workspace({
         </button>
       )}
       {toast && (userSettings?.notifications.toasts ?? true) && (
-        <div className="toast">{toast}</div>
+        <Toast message={toast} onClose={() => setToast(null)} />
       )}
     </div>
   );

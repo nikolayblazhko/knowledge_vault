@@ -9,6 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { TreeSkeleton } from './Skeletons';
 import type { TreeNode } from '../types';
 import {
   BookIcon,
@@ -281,7 +282,7 @@ export function Sidebar({
         </button>
 
         {loading ? (
-          <div className="tree-state">Загрузка дерева…</div>
+          <TreeSkeleton />
         ) : tree.length === 0 ? (
           <div className="tree-state">
             {notesOnly ? 'В репозитории нет .md-заметок' : 'В репозитории пока нет файлов'}

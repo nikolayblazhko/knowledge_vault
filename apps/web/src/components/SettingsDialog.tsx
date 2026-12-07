@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, describeError } from '../api';
+import { Modal } from './Modal';
 import { MODE_LABELS } from '../i18n';
 import type { UserSettings } from '../types';
 import { IconSpinner, XIcon } from '../icons';
@@ -131,13 +132,7 @@ export function SettingsDialog({ userName, userEmail, onClose, onPreview, onSave
   }
 
   return (
-    <div
-      className="modal-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) close();
-      }}
-    >
-      <div className="modal settings" role="dialog" aria-modal="true" aria-label="Настройки">
+    <Modal ariaLabel="Настройки" onClose={close} className="settings">
         <div className="modal-head">
           <div>
             <h2>Настройки</h2>
@@ -493,7 +488,6 @@ export function SettingsDialog({ userName, userEmail, onClose, onPreview, onSave
             Сохранить
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

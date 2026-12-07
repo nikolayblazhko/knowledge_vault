@@ -1,3 +1,4 @@
+import { ListSkeleton } from './Skeletons';
 import { useMemo, useState } from 'react';
 import type { PageSummary } from '../types';
 import { PagesIcon, PlusIcon, SearchIcon } from '../icons';
@@ -115,7 +116,7 @@ export function AllPagesPage({
       </div>
 
       {loading ? (
-        <div className="knowledge-loading">Загружаю страницы…</div>
+        <ListSkeleton />
       ) : filtered.length === 0 ? (
         <div className="knowledge-empty">
           {pages.length === 0

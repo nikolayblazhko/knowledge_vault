@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { describeError } from '../api';
 import { IconSpinner, XIcon } from '../icons';
+import { Modal } from './Modal';
 
 type Props = {
   title: string;
@@ -43,13 +44,7 @@ export function ConfirmDialog({
   }
 
   return (
-    <div
-      className="modal-scrim"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="modal narrow" role="dialog" aria-modal="true" aria-label={title}>
+    <Modal ariaLabel={title} onClose={onClose} className="narrow">
         <div className="modal-head">
           <div>
             <h2>{title}</h2>
@@ -87,7 +82,6 @@ export function ConfirmDialog({
             {busy ? 'Выполняю…' : confirmLabel}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
