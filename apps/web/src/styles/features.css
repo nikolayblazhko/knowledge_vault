@@ -2041,3 +2041,17 @@ textarea:focus-visible,
 .toast {
   z-index: var(--z-toast);
 }
+
+/* CSS-level list virtualization: off-screen rows skip layout and paint.
+   This is a safe first step before a full windowed tree. */
+.tree-row {
+  content-visibility: auto;
+  contain-intrinsic-size: 29px;
+}
+
+.all-pages-row,
+.activity-page-row,
+.route-step {
+  content-visibility: auto;
+  contain-intrinsic-size: 48px;
+}

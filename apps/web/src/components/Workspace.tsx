@@ -64,7 +64,7 @@ import { ActivityPage } from './ActivityPage';
 import { SearchPage } from './SearchPage';
 import { FavoritesPage } from './FavoritesPage';
 import { InstructionsPage } from './InstructionsPage';
-import { readFavorites, writeFavorites } from '../favorites';
+import { useFavorites } from '../hooks/useFavorites';
 import { instructionSkeleton, updateInstructionContent } from '../routeTemplate';
 import type { ViewMode } from './NoteView';
 import { NoteArea } from './NoteArea';
@@ -217,6 +217,7 @@ export function Workspace({
     setPanelOpen,
     startResize,
   } = useWorkspaceLayout();
+  const { favorites, toggleFavorite } = useFavorites(currentId);
   const revealTimerRef = useRef<number | null>(null);
   const [revertOpen, setRevertOpen] = useState(false);
   const [conflict, setConflict] = useState<Note | null>(null);
@@ -253,7 +254,6 @@ export function Workspace({
   const [healthLoading, setHealthLoading] = useState(false);
   const [activity, setActivity] = useState<ActivityCommit[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
-  const [favorites, setFavorites] = useState<string[]>([]);
   const [instructionBuilderOpen, setInstructionBuilderOpen] = useState(false);
   const [instructionNewTitle, setInstructionNewTitle] = useState('');
   const [instructionEditor, setInstructionEditor] = useState<{
@@ -606,30 +606,12 @@ export function Workspace({
     void loadPages(currentId);
   }, [currentId, mainView, loadPages]);
 
-  useEffect(() => {
-    setFavorites(currentId ? readFavorites(currentId) : []);
-  }, [currentId]);
-
   const disableMoveConfirm = useCallback(() => {
     setUserSettings((current) =>
       current ? { ...current, editor: { ...current.editor, confirmMove: false } } : current,
     );
     void api.saveSettings({ editor: { confirmMove: false } }).catch(() => undefined);
   }, []);
-
-  const toggleFavorite = useCallback(
-    (path: string) => {
-      if (!currentId) return;
-      setFavorites((previous) => {
-        const next = previous.includes(path)
-          ? previous.filter((item) => item !== path)
-          : [...previous, path];
-        writeFavorites(currentId, next);
-        return next;
-      });
-    },
-    [currentId],
-  );
 
   useEffect(() => {
     if (!currentId) return;
