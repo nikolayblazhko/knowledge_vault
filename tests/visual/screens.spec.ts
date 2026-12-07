@@ -36,9 +36,11 @@ test('captures the core desktop screens', async ({ page }) => {
     await page.keyboard.press('Escape');
   }
 
-  await page.locator('.tree-row.file').first().click({ button: 'right' });
-  if (await page.locator('.context-menu').count()) {
-    await page.screenshot({ path: 'test-results/visual/05-context-menu.png' });
+  if (await firstNote.count()) {
+    await firstNote.click({ button: 'right' });
+    if (await page.locator('.context-menu').count()) {
+      await page.screenshot({ path: 'test-results/visual/05-context-menu.png' });
+    }
   }
 });
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import type { TreeNode } from '../types';
 import {
   ChevronIcon,
@@ -172,32 +172,45 @@ export function FileTree({
   onMove,
 }: Props) {
   const rows = useMemo(() => flattenTree(tree, openDirs), [tree, openDirs]);
-  const [visibleCount, setVisibleCount] = useState(200);
-  const moreRef = useRef<HTMLButtonElement>(null);
+  const treeRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLButtonElement>(null);
+  const [range, setRange] = useState({ start: 0, end: 120 });
+  const ROW = 29;
+  const OVERSCAN = 8;
+  const virtual = rows.length > 200 && !revealedPath;
 
-  useEffect(() => {
-    setVisibleCount(200);
-  }, [tree, notesOnly]);
-
-  const forceAll = Boolean(revealedPath);
-  const visibleRows = forceAll ? rows : rows.slice(0, visibleCount);
-  const hidden = rows.length - visibleRows.length;
-
-  useEffect(() => {
-    const element = moreRef.current;
-    if (!element || hidden <= 0) return;
-    const root = element.closest('.tree');
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setVisibleCount((count) => count + 200);
-        }
-      },
-      { root, rootMargin: '120px' },
+  const updateRange = useCallback(() => {
+    const element = treeRef.current;
+    if (!element) return;
+    const rootHeight = rootRef.current?.offsetHeight ?? 0;
+    const top = Math.max(0, element.scrollTop - rootHeight);
+    const start = Math.max(0, Math.floor(top / ROW) - OVERSCAN);
+    const end = Math.min(
+      rows.length,
+      Math.ceil((top + element.clientHeight) / ROW) + OVERSCAN,
     );
+    setRange((previous) =>
+      previous.start === start && previous.end === end ? previous : { start, end },
+    );
+  }, [rows.length]);
+
+  useLayoutEffect(() => {
+    if (!virtual) return;
+    updateRange();
+    const element = treeRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(updateRange);
     observer.observe(element);
-    return () => observer.disconnect();
-  }, [hidden]);
+    window.addEventListener('resize', updateRange);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateRange);
+    };
+  }, [virtual, updateRange]);
+
+  const visibleRows = virtual ? rows.slice(range.start, range.end) : rows;
+  const topSpacer = virtual ? range.start * ROW : 0;
+  const bottomSpacer = virtual ? Math.max(0, (rows.length - range.end) * ROW) : 0;
 
   function handleRootDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
@@ -210,8 +223,15 @@ export function FileTree({
   }
 
   return (
-    <div className="tree" onDragOver={(event) => event.preventDefault()} onDrop={handleRootDrop}>
+    <div
+      ref={treeRef}
+      className="tree"
+      onScroll={virtual ? updateRange : undefined}
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={handleRootDrop}
+    >
       <button
+        ref={rootRef}
         className={`tree-root${activeDir === '' ? ' active' : ''}${
           dropDir === '__root__' ? ' drop-target' : ''
         }`}
@@ -238,6 +258,7 @@ export function FileTree({
         </div>
       ) : (
         <>
+          {topSpacer > 0 && <div style={{ height: topSpacer }} />}
           {visibleRows.map(({ node, depth }) => (
             <TreeItem
               key={node.path}
@@ -258,15 +279,7 @@ export function FileTree({
               revealedPath={revealedPath}
             />
           ))}
-          {hidden > 0 && (
-            <button
-              ref={moreRef}
-              className="tree-more"
-              onClick={() => setVisibleCount((count) => count + 200)}
-            >
-              Показать ещё {Math.min(200, hidden)}
-            </button>
-          )}
+          {bottomSpacer > 0 && <div style={{ height: bottomSpacer }} />}
         </>
       )}
     </div>
