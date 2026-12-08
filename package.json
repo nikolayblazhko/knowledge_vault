@@ -16,11 +16,13 @@
     "start": "npm -w @vault/api run start",
     "typecheck": "npm -w @vault/api run typecheck && npm -w @vault/web run typecheck",
     "test:api": "npm -w @vault/api run test",
+    "seed": "tsx scripts/seed.ts",
     "test:visual": "playwright test",
     "test:visual:update": "playwright test --update-snapshots"
   },
   "license": "Apache-2.0",
   "devDependencies": {
-    "@playwright/test": "^1.65.2"
+    "@playwright/test": "^1.65.2",
+    "tsx": "^4.19.2"
   }
 }
