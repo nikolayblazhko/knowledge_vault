@@ -14,7 +14,7 @@ async function login(page: import('@playwright/test').Page) {
   await page.waitForTimeout(300);
 }
 
-test('desktop shell baseline', async ({ page }) => {
+test('desktop shell baseline @pixel', async ({ page }) => {
   await login(page);
   await expect(page).toHaveScreenshot('desktop-shell.png', {
     animations: 'disabled',
@@ -22,7 +22,7 @@ test('desktop shell baseline', async ({ page }) => {
   });
 });
 
-test('mobile shell baseline', async ({ page }) => {
+test('mobile shell baseline @pixel', async ({ page }) => {
   await page.setViewportSize({ width: 700, height: 900 });
   await login(page);
   await expect(page).toHaveScreenshot('mobile-shell.png', {

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { ensureWorkspaceShell } from './helpers';
 
 const email = process.env.VAULT_TEST_EMAIL;
 const password = process.env.VAULT_TEST_PASSWORD;
@@ -71,6 +72,7 @@ test('system administration is a page, not a modal', async ({ page }) => {
   await page.locator('input[type="password"]').fill(password!);
   await page.getByRole('button', { name: 'Войти' }).click();
   await expect(page.locator('.app, .empty-workspace')).toBeVisible({ timeout: 15_000 });
+  await ensureWorkspaceShell(page);
 
   await page.locator('.avatar').click();
   await page.getByRole('button', { name: 'Администрирование системы' }).click();

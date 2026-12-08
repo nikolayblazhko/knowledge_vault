@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { ensureWorkspaceShell } from './helpers';
 
 const email = process.env.VAULT_TEST_EMAIL;
 const password = process.env.VAULT_TEST_PASSWORD;
@@ -19,7 +20,7 @@ test('organization administration is a page with the mockup tabs', async ({ page
     if (body?.user) body.user.isSystemAdmin = false;
     // Keep the real id and slug so the workspace still resolves its vaults and
     // the shell renders with the user menu; only the labels are faked.
-    const real = body?.workspaces?.find((workspace: { kind: string }) => workspace.kind === 'personal');
+    const real = body?.workspaces?.find((workspace: { kind: string }) => workspace.kind === 'organization');
     if (Array.isArray(body?.workspaces) && real) {
       body.workspaces = [{ ...real, ...organization }];
     }
@@ -48,6 +49,7 @@ test('organization administration is a page with the mockup tabs', async ({ page
   await page.locator('input[type="password"]').fill(password!);
   await page.getByRole('button', { name: 'Войти' }).click();
   await expect(page.locator('.app, .empty-workspace')).toBeVisible({ timeout: 15_000 });
+  await ensureWorkspaceShell(page);
 
   await page.locator('.avatar').click();
   await page.getByRole('button', { name: 'Пространства и организации' }).click();
