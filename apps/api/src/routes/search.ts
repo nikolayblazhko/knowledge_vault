@@ -39,7 +39,9 @@ export default async function searchRoutes(app: FastifyInstance): Promise<void> 
 
     const result = await query<WorkspaceSearchRow>(
       `with q as (
-         select plainto_tsquery('russian', $2) || plainto_tsquery('english', $2) as tsq
+         select plainto_tsquery('russian', public.vault_lower($2)) ||
+                plainto_tsquery('english', public.vault_lower($2)) as tsq,
+                public.vault_lower($2) as needle
        )
        select n.path,
               n.title,
@@ -56,7 +58,7 @@ export default async function searchRoutes(app: FastifyInstance): Promise<void> 
          from notes n
          join vaults v on v.id = n.vault_id, q
         where n.vault_id = any($1::uuid[])
-          and (n.search_vector @@ q.tsq or n.title ilike '%' || $2 || '%')
+          and (n.search_vector @@ q.tsq or public.vault_lower(n.title) like '%' || q.needle || '%')
         order by rank desc, v.name asc, n.title asc
         limit 50`,
       [vaults.map((vault) => vault.id), raw],
@@ -89,7 +91,9 @@ export default async function searchRoutes(app: FastifyInstance): Promise<void> 
 
     const result = await query<SearchRow>(
       `with q as (
-         select plainto_tsquery('russian', $2) || plainto_tsquery('english', $2) as tsq
+         select plainto_tsquery('russian', public.vault_lower($2)) ||
+                plainto_tsquery('english', public.vault_lower($2)) as tsq,
+                public.vault_lower($2) as needle
        )
        select n.path,
               n.title,
@@ -103,7 +107,7 @@ export default async function searchRoutes(app: FastifyInstance): Promise<void> 
               n.frontmatter->>'type' as type
          from notes n, q
         where n.vault_id = $1
-          and (n.search_vector @@ q.tsq or n.title ilike '%' || $2 || '%')
+          and (n.search_vector @@ q.tsq or public.vault_lower(n.title) like '%' || q.needle || '%')
         order by rank desc, n.title asc
         limit 25`,
       [vaultId, raw],

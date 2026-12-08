@@ -132,7 +132,7 @@ export default async function linksRoutes(app: FastifyInstance) {
         `select path, title, body
            from notes
           where vault_id = $1 and path <> $2
-            and strpos(lower(body), lower($3)) > 0
+            and strpos(public.vault_lower(body), public.vault_lower($3)) > 0
           limit 40`,
         [vaultId, note.path, needle],
       );
