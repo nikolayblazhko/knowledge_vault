@@ -6,6 +6,7 @@ import { HttpError } from './http.js';
 import authRoutes from './routes/auth.js';
 import workspaceRoutes from './routes/workspaces.js';
 import adminRoutes from './routes/admin.js';
+import mailRoutes from './routes/mail.js';
 import departmentRoutes from './routes/departments.js';
 import vaultAccessRoutes from './routes/vaultAccess.js';
 import vaultRoutes from './routes/vaults.js';
@@ -108,6 +109,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await app.register(authRoutes, { prefix: '/api' });
   await app.register(workspaceRoutes, { prefix: '/api' });
   await app.register(adminRoutes, { prefix: '/api' });
+  await app.register(mailRoutes, { prefix: '/api' });
   await app.register(departmentRoutes, { prefix: '/api' });
   await app.register(vaultAccessRoutes, { prefix: '/api' });
   await app.register(vaultRoutes, { prefix: '/api' });

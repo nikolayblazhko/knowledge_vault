@@ -9,6 +9,8 @@ import type {
   AdminOverview,
   AdminUser,
   AdminWorkspace,
+  MailSettings,
+  MailSettingsInput,
   Department,
   DepartmentMember,
   VaultAccessInfo,
@@ -138,6 +140,20 @@ export const api = {
 
   adminDeleteWorkspace: (workspaceId: string) =>
     request<{ ok: true }>(`/admin/workspaces/${workspaceId}`, { method: 'DELETE' }),
+
+  adminMail: () => request<{ settings: MailSettings }>('/admin/mail'),
+
+  saveAdminMail: (input: MailSettingsInput) =>
+    request<{ settings: MailSettings }>('/admin/mail', {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+
+  testAdminMail: (to?: string) =>
+    request<{ ok: true; to: string }>('/admin/mail/test', {
+      method: 'POST',
+      body: JSON.stringify(to ? { to } : {}),
+    }),
 
   deleteWorkspace: (workspaceId: string) =>
     request<{ workspaces: Workspace[] }>(`/workspaces/${workspaceId}`, {

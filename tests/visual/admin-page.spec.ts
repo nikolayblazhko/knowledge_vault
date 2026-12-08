@@ -66,6 +66,26 @@ test('system administration is a page, not a modal', async ({ page }) => {
       },
     }),
   );
+  await page.route('**/api/admin/mail', async (route) => {
+    const body = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
+    await route.fulfill({
+      json: {
+        settings: {
+          host: body.host ?? 'smtp.example.com',
+          port: body.port ?? 587,
+          secure: body.secure ?? false,
+          username: body.username ?? 'vault@example.com',
+          fromName: body.fromName ?? 'Vault',
+          fromAddress: body.fromAddress ?? 'vault@example.com',
+          hasPassword: true,
+          updatedAt: new Date().toISOString(),
+        },
+      },
+    });
+  });
+  await page.route('**/api/admin/mail/test', (route) =>
+    route.fulfill({ json: { ok: true, to: email } }),
+  );
 
   await page.goto('/');
   await page.locator('input[type="email"]').fill(email!);
@@ -84,6 +104,18 @@ test('system administration is a page, not a modal', async ({ page }) => {
   await expect(page.getByRole('button', { name: '← Назад' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Новая организация' })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/visual/07-admin-page.png' });
+
+  await page.getByRole('button', { name: 'Почта' }).click();
+  await expect(page.locator('.system-settings h3')).toHaveText('Почта');
+  await page.getByLabel('SMTP-сервер').fill('smtp.example.com');
+  await page.getByRole('spinbutton', { name: 'Порт' }).fill('587');
+  await page.getByLabel('Имя пользователя').fill('vault@example.com');
+  await page.getByLabel('Адрес отправителя').fill('vault@example.com');
+  await page.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(page.getByText('Настройки почты сохранены.')).toBeVisible();
+  await page.getByRole('button', { name: 'Отправить тестовое письмо' }).click();
+  await expect(page.getByText(`Тестовое письмо отправлено на ${email}.`)).toBeVisible();
+  await page.screenshot({ path: 'test-results/visual/07-admin-mail.png' });
 
   await page.getByRole('button', { name: '← Назад' }).click();
   await expect(page.locator('.admin-page')).toHaveCount(0);

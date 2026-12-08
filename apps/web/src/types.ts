@@ -262,6 +262,21 @@ export type AdminUser = {
   workspaces: number;
 };
 
+export type MailSettings = {
+  host: string;
+  port: number;
+  secure: boolean;
+  username: string;
+  fromName: string;
+  fromAddress: string;
+  hasPassword: boolean;
+  updatedAt: string | null;
+};
+
+export type MailSettingsInput = Omit<MailSettings, 'hasPassword' | 'updatedAt'> & {
+  password?: string;
+};
+
 
 export type Department = {
   id: string;
