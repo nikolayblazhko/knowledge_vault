@@ -34,6 +34,7 @@ services:
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Задайте ENCRYPTION_KEY в .env — см. scripts/init.sh}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
+      BACKUP_MAX_UPLOAD_MB: ${BACKUP_MAX_UPLOAD_MB:-4096}
       APP_VERSION: ${APP_VERSION:-0.7.0-beta.1}
       GIT_SHA: ${GIT_SHA:-dev}
     volumes:

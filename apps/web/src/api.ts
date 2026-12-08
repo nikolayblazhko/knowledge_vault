@@ -11,6 +11,9 @@ import type {
   AdminWorkspace,
   MailSettings,
   MailSettingsInput,
+  BackupInfo,
+  MaintenanceState,
+  RestoreResult,
   Department,
   DepartmentMember,
   VaultAccessInfo,
@@ -47,22 +50,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const headers: Record<string, string> = {
-    ...((init?.headers as Record<string, string> | undefined) ?? {}),
-  };
-  // Only advertise a JSON body when we actually send one: Fastify rejects
-  // empty bodies that claim to be application/json.
-  if (init?.body !== undefined && init.body !== null) {
-    headers['content-type'] = 'application/json';
-  }
-
-  const response = await fetch(`/api${path}`, {
-    credentials: 'same-origin',
-    ...init,
-    headers,
-  });
-
+async function parseResponse<T>(response: Response): Promise<T> {
   const text = await response.text();
   let data: unknown = null;
   if (text) {
@@ -84,6 +72,34 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   return data as T;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers: Record<string, string> = {
+    ...((init?.headers as Record<string, string> | undefined) ?? {}),
+  };
+  // Only advertise a JSON body when we actually send one: Fastify rejects
+  // empty bodies that claim to be application/json.
+  if (init?.body !== undefined && init.body !== null) {
+    headers['content-type'] = 'application/json';
+  }
+
+  const response = await fetch(`/api${path}`, {
+    credentials: 'same-origin',
+    ...init,
+    headers,
+  });
+
+  return parseResponse<T>(response);
+}
+
+async function requestForm<T>(path: string, body: FormData): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    body,
+  });
+  return parseResponse<T>(response);
 }
 
 export function describeError(error: unknown): string {
@@ -154,6 +170,24 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(to ? { to } : {}),
     }),
+
+  adminBackups: () =>
+    request<{ backups: BackupInfo[]; maintenance: MaintenanceState }>('/admin/backup'),
+
+  createAdminBackup: () =>
+    request<{ backup: BackupInfo }>('/admin/backup', { method: 'POST' }),
+
+  deleteAdminBackup: (name: string) =>
+    request<{ ok: true }>(`/admin/backup/${encodeURIComponent(name)}`, {
+      method: 'DELETE',
+    }),
+
+  restoreAdminBackup: (archive: File, confirmation: string) => {
+    const form = new FormData();
+    form.append('confirmation', confirmation);
+    form.append('archive', archive, archive.name);
+    return requestForm<RestoreResult>('/admin/backup/restore', form);
+  },
 
   deleteWorkspace: (workspaceId: string) =>
     request<{ workspaces: Workspace[] }>(`/workspaces/${workspaceId}`, {

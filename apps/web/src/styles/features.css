@@ -2132,6 +2132,33 @@ textarea:focus-visible,
   margin: 12px 0 0;
 }
 
+.backup-actions {
+  margin-top: 14px;
+}
+
+.backup-list {
+  margin-top: 12px;
+}
+
+.backup-list .system-row .btn {
+  flex: none;
+}
+
+.backup-restore {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.backup-file-name {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @media (max-width: 640px) {
   .system-form-row {
     flex-direction: column;
@@ -2140,6 +2167,10 @@ textarea:focus-visible,
 
   .system-form-row .field:last-child {
     width: 100%;
+  }
+
+  .backup-file-name {
+    flex-basis: 100%;
   }
 }
 

@@ -2,6 +2,7 @@ import { decryptSecret } from './crypto.js';
 import { query } from './db.js';
 import { commitsAheadOfRemote, pushRepo } from './git.js';
 import { claimJob, enqueuePush, failJob, finishJob, recoverStaleJobs, type Job } from './jobs.js';
+import { isMaintenanceActive } from './maintenance.js';
 import { materializeSshKey } from './ssh.js';
 import { tokenUsername, vaultDir } from './storage.js';
 
@@ -73,18 +74,27 @@ async function processJob(job: Job): Promise<void> {
 }
 
 async function tick(): Promise<void> {
-  if (ticking) return;
+  if (ticking || isMaintenanceActive()) return;
   ticking = true;
   try {
     for (;;) {
       const job = await claimJob();
       if (!job) break;
       await processJob(job);
+      if (isMaintenanceActive()) break;
     }
   } catch (error) {
     console.error('[jobs] tick failed', error);
   } finally {
     ticking = false;
+  }
+}
+
+/** Gives an in-flight push a short chance to finish before an archive is made. */
+export async function waitForWorkerIdle(timeoutMs = 10_000): Promise<void> {
+  const startedAt = Date.now();
+  while (ticking && Date.now() - startedAt < timeoutMs) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
   }
 }
 

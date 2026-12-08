@@ -87,6 +87,36 @@ test('system administration is a page, not a modal', async ({ page }) => {
     route.fulfill({ json: { ok: true, to: email } }),
   );
 
+  let backups = [
+    {
+      name: 'vault-20250101-120000-000.tar.gz',
+      size: 2048,
+      createdAt: '2025-01-01T12:00:00.000Z',
+    },
+  ];
+  await page.route('**/api/admin/backup', (route) => {
+    if (route.request().method() === 'POST') {
+      const backup = {
+        name: 'vault-20250102-120000-000.tar.gz',
+        size: 4096,
+        createdAt: '2025-01-02T12:00:00.000Z',
+      };
+      backups = [backup, ...backups];
+      return route.fulfill({ json: { backup } });
+    }
+    return route.fulfill({
+      json: { backups, maintenance: { active: false, reason: '' } },
+    });
+  });
+  await page.route('**/api/admin/backup/*', (route) => {
+    const name = decodeURIComponent(route.request().url().split('/').at(-1) ?? '');
+    if (route.request().method() === 'DELETE' && name.endsWith('.tar.gz')) {
+      backups = backups.filter((item) => item.name !== name);
+      return route.fulfill({ json: { ok: true } });
+    }
+    return route.fulfill({ status: 404, json: { error: 'not found' } });
+  });
+
   await page.goto('/');
   await page.locator('input[type="email"]').fill(email!);
   await page.locator('input[type="password"]').fill(password!);
@@ -116,6 +146,38 @@ test('system administration is a page, not a modal', async ({ page }) => {
   await page.getByRole('button', { name: 'Отправить тестовое письмо' }).click();
   await expect(page.getByText(`Тестовое письмо отправлено на ${email}.`)).toBeVisible();
   await page.screenshot({ path: 'test-results/visual/07-admin-mail.png' });
+
+  await page.getByRole('button', { name: 'Резервные копии' }).click();
+  await expect(page.locator('.system-settings h3').first()).toHaveText('Резервные копии');
+  await expect(page.locator('.backup-list .system-row')).toHaveCount(1);
+  await expect(
+    page.getByRole('link', { name: 'Скачать' }),
+  ).toHaveAttribute('href', '/api/admin/backup/vault-20250101-120000-000.tar.gz/download');
+
+  await page.getByRole('button', { name: 'Создать копию' }).click();
+  await expect(page.getByText(/Резервная копия создана: vault-20250102/)).toBeVisible();
+  await expect(page.locator('.backup-list .system-row')).toHaveCount(2);
+  await page.screenshot({ path: 'test-results/visual/07-admin-backup.png' });
+
+  const newestRow = page.locator('.backup-list .system-row').first();
+  await newestRow.getByRole('button', { name: 'Удалить' }).click();
+  await page.getByRole('button', { name: 'Удалить копию' }).click();
+  await expect(page.getByText('Резервная копия удалена.')).toBeVisible();
+  await expect(page.locator('.backup-list .system-row')).toHaveCount(1);
+
+  await page
+    .getByLabel('Архив резервной копии')
+    .setInputFiles({ name: 'vault-backup.tar.gz', mimeType: 'application/gzip', buffer: Buffer.from('test') });
+  await expect(page.getByText(/vault-backup\.tar\.gz/)).toBeVisible();
+  await page.getByRole('button', { name: 'Восстановить' }).click();
+  const restoreDialog = page.locator('.modal');
+  await expect(restoreDialog).toBeVisible();
+  const restoreButton = restoreDialog.getByRole('button', { name: 'Восстановить систему' });
+  await expect(restoreButton).toBeDisabled();
+  await restoreDialog.getByPlaceholder('ВОССТАНОВИТЬ').fill('ВОССТАНОВИТЬ');
+  await expect(restoreButton).toBeEnabled();
+  await restoreDialog.getByRole('button', { name: 'Отмена' }).click();
+  await expect(page.locator('.modal')).toHaveCount(0);
 
   await page.getByRole('button', { name: '← Назад' }).click();
   await expect(page.locator('.admin-page')).toHaveCount(0);

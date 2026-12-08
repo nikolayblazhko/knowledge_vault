@@ -5,6 +5,7 @@ import { IconSpinner, PlusIcon, XIcon } from '../icons';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Modal } from './Modal';
 import { SystemMailSettings } from './SystemMailSettings';
+import { SystemBackupSettings } from './SystemBackupSettings';
 import { formatDateTime, pluralRu } from '../utils';
 import { TERMS } from '../i18n';
 
@@ -15,7 +16,7 @@ type Props = {
   variant?: 'modal' | 'page';
 };
 
-type Tab = 'overview' | 'organizations' | 'users' | 'mail';
+type Tab = 'overview' | 'organizations' | 'users' | 'mail' | 'backup';
 
 export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization, variant = 'modal' }: Props) {
   const isPage = variant === 'page';
@@ -95,6 +96,9 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
           <button className={tab === 'mail' ? 'active' : ''} onClick={() => setTab('mail')}>
             Почта
           </button>
+          <button className={tab === 'backup' ? 'active' : ''} onClick={() => setTab('backup')}>
+            Резервные копии
+          </button>
         </div>
 
         {error && <div className="form-error settings-error">{error}</div>}
@@ -159,6 +163,8 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
           </div>
         ) : tab === 'mail' ? (
           <SystemMailSettings />
+        ) : tab === 'backup' ? (
+          <SystemBackupSettings />
         ) : (
           <div className="system-list">
             {users.map((user) => (

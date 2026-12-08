@@ -277,6 +277,27 @@ export type MailSettingsInput = Omit<MailSettings, 'hasPassword' | 'updatedAt'> 
   password?: string;
 };
 
+export type BackupInfo = {
+  name: string;
+  size: number;
+  createdAt: string;
+};
+
+export type MaintenanceState = {
+  active: boolean;
+  reason: string;
+};
+
+export type RestoreResult = {
+  ok: true;
+  restarting: true;
+  manifest: {
+    createdAt: string;
+    appVersion: string;
+  };
+  safetyBackup: BackupInfo;
+};
+
 
 export type Department = {
   id: string;

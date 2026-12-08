@@ -7,6 +7,7 @@ import authRoutes from './routes/auth.js';
 import workspaceRoutes from './routes/workspaces.js';
 import adminRoutes from './routes/admin.js';
 import mailRoutes from './routes/mail.js';
+import backupRoutes from './routes/backup.js';
 import departmentRoutes from './routes/departments.js';
 import vaultAccessRoutes from './routes/vaultAccess.js';
 import vaultRoutes from './routes/vaults.js';
@@ -16,6 +17,7 @@ import attachmentRoutes from './routes/attachments.js';
 import structureRoutes from './routes/structure.js';
 import settingsRoutes from './routes/settings.js';
 import linksRoutes from './routes/links.js';
+import { isMaintenanceActive } from './maintenance.js';
 import { stopJobRunner } from './worker.js';
 
 export type BuildAppOptions = {
@@ -54,6 +56,17 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     }
     if (!sameHost && !env.allowedOrigins.includes(origin)) {
       throw new HttpError(403, 'Источник запроса не разрешён', 'origin_forbidden');
+    }
+  });
+
+  app.addHook('onRequest', async (request) => {
+    if (SAFE_METHODS.has(request.method)) return;
+    if (isMaintenanceActive()) {
+      throw new HttpError(
+        503,
+        'Идёт резервное копирование или восстановление. Попробуйте через минуту.',
+        'maintenance_active',
+      );
     }
   });
 
@@ -110,6 +123,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await app.register(workspaceRoutes, { prefix: '/api' });
   await app.register(adminRoutes, { prefix: '/api' });
   await app.register(mailRoutes, { prefix: '/api' });
+  await app.register(backupRoutes, { prefix: '/api' });
   await app.register(departmentRoutes, { prefix: '/api' });
   await app.register(vaultAccessRoutes, { prefix: '/api' });
   await app.register(vaultRoutes, { prefix: '/api' });
