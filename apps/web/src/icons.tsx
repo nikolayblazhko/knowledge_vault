@@ -237,3 +237,57 @@ export const ColumnsIcon = (p: Props) => (
     <path d="M12 4v16" />
   </Svg>
 );
+
+export const BuildingIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M4 21V5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5V21" />
+    <path d="M16 9h2.5A1.5 1.5 0 0 1 20 10.5V21M2 21h20" />
+    <path d="M7.5 8h5M7.5 12h5M7.5 16h5" />
+  </Svg>
+);
+
+export const UsersIcon = (p: Props) => (
+  <Svg {...p}>
+    <circle cx="9" cy="8" r="3.2" />
+    <path d="M3.5 20a5.5 5.5 0 0 1 11 0" />
+    <path d="M16 5.2a3.2 3.2 0 0 1 0 5.6M17.5 14.4a5.5 5.5 0 0 1 3 5.6" />
+  </Svg>
+);
+
+export const MailIcon = (p: Props) => (
+  <Svg {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m3.5 6 8.5 7 8.5-7" />
+  </Svg>
+);
+
+export const ArchiveIcon = (p: Props) => (
+  <Svg {...p}>
+    <rect x="3" y="4" width="18" height="4" rx="1" />
+    <path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8" />
+    <path d="M10 12h4" />
+  </Svg>
+);
+
+export const ServerIcon = (p: Props) => (
+  <Svg {...p}>
+    <rect x="3" y="4" width="18" height="7" rx="2" />
+    <rect x="3" y="13" width="18" height="7" rx="2" />
+    <path d="M7 7.5h.01M7 16.5h.01" />
+  </Svg>
+);
+
+export const DatabaseIcon = (p: Props) => (
+  <Svg {...p}>
+    <ellipse cx="12" cy="6" rx="8" ry="3" />
+    <path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6" />
+    <path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
+  </Svg>
+);
+
+export const ShieldIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M12 3 19.5 6v5.5c0 4.3-3 7.5-7.5 8.8-4.5-1.3-7.5-4.5-7.5-8.8V6z" />
+    <path d="m9 12 2.2 2.2L15.5 10" />
+  </Svg>
+);

@@ -12,7 +12,11 @@ const EMPTY: MailSettingsInput = {
   fromAddress: '',
 };
 
-export function SystemMailSettings() {
+type Props = {
+  onChanged?: () => void;
+};
+
+export function SystemMailSettings({ onChanged }: Props) {
   const [draft, setDraft] = useState<MailSettingsInput>(EMPTY);
   const [hasPassword, setHasPassword] = useState(false);
   const [password, setPassword] = useState('');
@@ -60,6 +64,7 @@ export function SystemMailSettings() {
       setHasPassword(settings.hasPassword);
       setPassword('');
       setNotice('Настройки почты сохранены.');
+      onChanged?.();
     } catch (err) {
       setError(describeError(err));
     } finally {

@@ -45,7 +45,11 @@ async function waitForRestart(): Promise<boolean> {
   return false;
 }
 
-export function SystemBackupSettings() {
+type Props = {
+  onChanged?: () => void;
+};
+
+export function SystemBackupSettings({ onChanged }: Props) {
   const [backups, setBackups] = useState<BackupInfo[]>([]);
   const [maintenance, setMaintenance] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -82,6 +86,7 @@ export function SystemBackupSettings() {
       const { backup } = await api.createAdminBackup();
       setNotice(`Резервная копия создана: ${backup.name}.`);
       await load();
+      onChanged?.();
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -97,6 +102,7 @@ export function SystemBackupSettings() {
       await api.deleteAdminBackup(backup.name);
       setNotice('Резервная копия удалена.');
       await load();
+      onChanged?.();
     } finally {
       setDeleting(false);
     }
@@ -107,6 +113,7 @@ export function SystemBackupSettings() {
     setNotice(null);
     const result = await api.restoreAdminBackup(file, RESTORE_CONFIRMATION);
     setRestoreTarget(null);
+    onChanged?.();
     setNotice(
       `Система восстановлена из архива от ${formatDateTime(result.manifest.createdAt)}. ` +
         `Предыдущее состояние сохранено как ${result.safetyBackup.name}. API перезапускается…`,
