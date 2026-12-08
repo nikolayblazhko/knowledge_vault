@@ -59,6 +59,26 @@ async function ensureLastHead(departmentId: string, userId: string): Promise<voi
   }
 }
 
+// SQL-функция lower() зависит от локали базы: под C-локалью кириллица не
+// приводится к нижнему регистру, поэтому сравниваем названия в JS.
+function normalizeDepartmentName(name: string): string {
+  return name.normalize('NFC').toLowerCase();
+}
+
+async function departmentNameTaken(
+  workspaceId: string,
+  name: string,
+  exceptId?: string,
+): Promise<boolean> {
+  const result = await query<{ id: string; name: string }>(
+    `select id, name from departments
+      where workspace_id = $1${exceptId ? ' and id <> $2' : ''}`,
+    exceptId ? [workspaceId, exceptId] : [workspaceId],
+  );
+  const needle = normalizeDepartmentName(name);
+  return result.rows.some((row) => normalizeDepartmentName(row.name) === needle);
+}
+
 export default async function departmentRoutes(app: FastifyInstance): Promise<void> {
   app.get('/workspaces/:workspaceId/departments', async (request) => {
     const user = await requireUser(request);
@@ -81,11 +101,9 @@ export default async function departmentRoutes(app: FastifyInstance): Promise<vo
     const { workspaceId } = request.params as { workspaceId: string };
     await requireWorkspaceRole(user.id, workspaceId, 'admin');
     const body = parseInput(departmentSchema, request.body);
-    const duplicate = await one<{ id: string }>(
-      'select id from departments where workspace_id = $1 and lower(name) = lower($2)',
-      [workspaceId, body.name],
-    );
-    if (duplicate) throw new HttpError(409, 'Отдел с таким названием уже есть', 'department_exists');
+    if (await departmentNameTaken(workspaceId, body.name)) {
+      throw new HttpError(409, 'Отдел с таким названием уже есть', 'department_exists');
+    }
 
     const id = crypto.randomUUID();
     await query(
@@ -103,13 +121,9 @@ export default async function departmentRoutes(app: FastifyInstance): Promise<vo
     const { departmentId } = request.params as { departmentId: string };
     const access = await requireDepartmentRole(user.id, departmentId, 'head');
     const body = parseInput(departmentSchema, request.body);
-    const duplicate = await one<{ id: string }>(
-      `select id from departments
-        where workspace_id = (select workspace_id from departments where id = $1)
-          and lower(name) = lower($2) and id <> $1`,
-      [departmentId, body.name],
-    );
-    if (duplicate) throw new HttpError(409, 'Отдел с таким названием уже есть', 'department_exists');
+    if (await departmentNameTaken(access.workspaceId, body.name, departmentId)) {
+      throw new HttpError(409, 'Отдел с таким названием уже есть', 'department_exists');
+    }
 
     await query('update departments set name = $1, description = $2 where id = $3', [
       body.name,
