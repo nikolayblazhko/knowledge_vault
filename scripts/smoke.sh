@@ -3,13 +3,13 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-if [ ! -f .env ]; then
-  echo "Нет .env" >&2
-  exit 1
+if [ -f .env ]; then
+  # shellcheck disable=SC1091
+  set -a; . ./.env; set +a
+else
+  echo "Нет .env — использую переменные окружения и значения по умолчанию" >&2
 fi
 
-# shellcheck disable=SC1091
-set -a; . ./.env; set +a
 PORT="${APP_PORT:-8080}"
 BASE="${BASE_URL:-http://127.0.0.1:$PORT}"
 
