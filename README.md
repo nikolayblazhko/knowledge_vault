@@ -152,6 +152,28 @@ npm run build
 production они обязательны и генерируются `scripts/init.sh`. Переменные окружения описаны
 в [INSTALL.md](INSTALL.md#14-переменные-окружения).
 
+### Тесты
+
+```bash
+npm -w @vault/api test        # API-тесты, нужен PostgreSQL (TEST_DATABASE_URL)
+
+docker compose up -d --build  # стек для e2e
+npm run seed                  # детерминированные аккаунт, пространство, vault и заметки
+scripts/smoke.sh
+VAULT_BASE_URL=http://127.0.0.1:8080 \
+VAULT_TEST_EMAIL=e2e@vault.local \
+VAULT_TEST_PASSWORD=secret123 \
+npm run test:visual -- --grep-invert @pixel
+```
+
+API-тесты пересоздают схему в тестовой базе. `npm run seed` идемпотентен, но после
+`docker compose down -v` его нужно запустить снова. Пиксельные проверки (`@pixel`) обновляются
+локально через `npm run test:visual:update`; в CI они не запускаются из-за различий шрифтов
+и версий Chrome. Подробности — в [tests/visual/README.md](tests/visual/README.md).
+
+CI (`.github/workflows/ci.yml`) собирает проект, прогоняет API-тесты на Postgres и поднимает
+Docker Compose для seed, smoke и функциональных Playwright-сценариев.
+
 ## Безопасность
 
 - Пароли — scrypt, сессии — случайный токен в httpOnly/SameSite cookie, в базе только SHA-256.
