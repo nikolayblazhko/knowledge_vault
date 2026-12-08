@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { ensureWorkspaceShell } from './helpers';
 
 const email = process.env.VAULT_TEST_EMAIL;
 const password = process.env.VAULT_TEST_PASSWORD;
@@ -11,11 +12,12 @@ async function login(page: Page) {
   await page.locator('input[type="password"]').fill(password!);
   await page.getByRole('button', { name: 'Войти' }).click();
   await expect(page.locator('.app, .empty-workspace')).toBeVisible({ timeout: 15_000 });
+  await ensureWorkspaceShell(page);
   await page.waitForTimeout(300);
 }
 
 async function openTreeNote(page: Page, index: number): Promise<string | null> {
-  const notes = page.locator('.tree-row.file');
+  const notes = page.locator('.tree-row.file[data-tree-path$=".md"]');
   if ((await notes.count()) <= index) return null;
   const note = notes.nth(index);
   const path = await note.getAttribute('data-tree-path');
