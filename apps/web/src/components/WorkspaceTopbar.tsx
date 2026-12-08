@@ -16,6 +16,7 @@ type Props = {
   onToggleMenu: () => void;
   onCloseMenu: () => void;
   onToggleMobile: () => void;
+  onHome: () => void;
   onSettings: () => void;
   onOrganizations: () => void;
   onSystemAdmin: () => void;
@@ -35,6 +36,7 @@ export function WorkspaceTopbar({
   onToggleMenu,
   onCloseMenu,
   onToggleMobile,
+  onHome,
   onSettings,
   onOrganizations,
   onSystemAdmin,
@@ -42,10 +44,10 @@ export function WorkspaceTopbar({
 }: Props) {
   return (
     <header className="topbar">
-      <div className="brand">
+      <button className="brand" onClick={onHome} aria-label="На главную" title="На главную">
         <span className="brand-mark">V</span>
         <span className="brand-name">Vault</span>
-      </div>
+      </button>
 
       <button
         className="icon-btn mobile-nav-toggle"

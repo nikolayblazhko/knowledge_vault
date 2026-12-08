@@ -569,6 +569,16 @@ kbd {
   display: flex;
   align-items: center;
   gap: 8px;
+  border-radius: 4px;
+}
+
+.brand:hover .brand-name {
+  color: var(--text);
+}
+
+.brand:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .brand-name {

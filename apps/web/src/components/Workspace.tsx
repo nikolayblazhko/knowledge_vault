@@ -1772,6 +1772,7 @@ export function Workspace({
         onToggleMenu={() => setMenuOpen((value) => !value)}
         onCloseMenu={() => setMenuOpen(false)}
         onToggleMobile={() => setMobileNavOpen((value) => !value)}
+        onHome={goHome}
         onSettings={() => {
           setMenuOpen(false);
           setSettingsOpen(true);
@@ -1954,7 +1955,11 @@ export function Workspace({
             <SystemAdminDialog
               variant="page"
               currentUserId={session.user.id}
-              onClose={() => setSystemAdminOpen(false)}
+              onClose={() => {
+                const tab = adminTabs.find((item) => item.id === 'system');
+                if (tab) closeAdminTab(tab);
+                else setSystemAdminOpen(false);
+              }}
               onCreateOrganization={() => {
                 setSystemAdminOpen(false);
                 setCreateWorkspaceOpen(true);

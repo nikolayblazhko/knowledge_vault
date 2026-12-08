@@ -82,9 +82,20 @@ test('system administration is a page, not a modal', async ({ page }) => {
   await expect(page.locator('.admin-tabs')).toBeVisible();
   await expect(page.getByRole('tab', { name: /Администрирование системы/ })).toBeVisible();
   await expect(page.getByRole('button', { name: '← Назад' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Новая организация' })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/visual/07-admin-page.png' });
 
-  await page.getByRole('button', { name: 'Закрыть Администрирование системы' }).click();
+  await page.getByRole('button', { name: '← Назад' }).click();
   await expect(page.locator('.admin-page')).toHaveCount(0);
   await expect(page.locator('.admin-tabs')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.locator('.avatar').click();
+  await page.getByRole('button', { name: 'Администрирование системы' }).click();
+  await expect(page.locator('.admin-page')).toBeVisible();
+
+  await page.getByRole('button', { name: 'На главную' }).click();
+  await expect(page.locator('.admin-page')).toHaveCount(0);
+  await expect(page.locator('.admin-tabs')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
 });

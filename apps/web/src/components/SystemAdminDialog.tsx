@@ -80,9 +80,6 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
         </div>
 
         <div className="system-admin-actions">
-          <button className="btn primary" onClick={onCreateOrganization}>
-            <PlusIcon /> Новая {TERMS.organizationLower}
-          </button>
           <button className="btn" onClick={() => void load()} disabled={loading}>Обновить</button>
         </div>
 
