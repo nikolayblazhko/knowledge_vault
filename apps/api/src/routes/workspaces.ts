@@ -13,6 +13,10 @@ import {
 import { newSessionToken, sha256 } from '../crypto.js';
 import { workspaceSlug } from '../slug.js';
 import { loadInstanceSettings } from '../instanceSettings.js';
+import {
+  listPendingInvitations,
+  revokeInvitation,
+} from '../invitations.js';
 import { sendInvitationMail } from '../mail.js';
 import { vaultDir } from '../storage.js';
 
@@ -26,6 +30,8 @@ const inviteSchema = z.object({
 });
 
 const INVITE_HOURLY_LIMIT = 20;
+
+const invitationIdSchema = z.string().uuid('Некорректное приглашение');
 
 function requestBaseUrl(request: FastifyRequest): string {
   const origin = request.headers.origin;
@@ -172,9 +178,9 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
 
     await query(
       `insert into workspace_invitations
-         (id, workspace_id, token_hash, role, created_by, expires_at)
-       values ($1, $2, $3, $4, $5, $6)`,
-      [crypto.randomUUID(), workspaceId, sha256(token), role, user.id, expiresAt],
+         (id, workspace_id, token_hash, role, created_by, expires_at, email)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [crypto.randomUUID(), workspaceId, sha256(token), role, user.id, expiresAt, body.email ?? null],
     );
 
     const delivery = body.email
@@ -212,6 +218,34 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
             }
         : null,
     });
+  });
+
+  app.get('/workspaces/:workspaceId/invitations', async (request) => {
+    const user = await requireUser(request);
+    const { workspaceId } = request.params as { workspaceId: string };
+    await organization(user.id, workspaceId);
+    await requireWorkspaceRole(user.id, workspaceId, 'admin');
+    return { invitations: await listPendingInvitations(workspaceId) };
+  });
+
+  app.delete('/workspaces/:workspaceId/invitations/:invitationId', async (request) => {
+    const user = await requireUser(request);
+    const { workspaceId, invitationId } = request.params as {
+      workspaceId: string;
+      invitationId: string;
+    };
+    await organization(user.id, workspaceId);
+    await requireWorkspaceRole(user.id, workspaceId, 'admin');
+    const id = parseInput(invitationIdSchema, invitationId);
+
+    if (!(await revokeInvitation(workspaceId, id))) {
+      throw new HttpError(404, 'Приглашение не найдено', 'invitation_not_found');
+    }
+
+    await logAudit(request, user.id, 'workspace.invite.revoke', 'workspace', {
+      invitationId: id,
+    }, workspaceId);
+    return { ok: true };
   });
 
   app.post('/invitations/:token/accept', async (request) => {
