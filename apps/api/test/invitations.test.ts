@@ -163,6 +163,42 @@ describe('revoking invitations', () => {
   });
 });
 
+describe('invitation counters', () => {
+  it('считает ожидающие приглашения в списке пространств', async () => {
+    await inviteMember(owner, workspaceId, 'editor');
+    const list = owner.json(
+      await owner.request('GET', `/workspaces/${workspaceId}/invitations`),
+    ) as { invitations: Array<{ id: string }> };
+    const expected = list.invitations.length;
+    expect(expected).toBeGreaterThan(0);
+
+    const me = owner.json(await owner.request('GET', '/me')) as {
+      workspaces: Array<{ id: string; pendingInvitations?: number }>;
+    };
+    expect(me.workspaces.find((item) => item.id === workspaceId)?.pendingInvitations).toBe(
+      expected,
+    );
+
+    await owner.request(
+      'DELETE',
+      `/workspaces/${workspaceId}/invitations/${list.invitations[0].id}`,
+    );
+    const after = owner.json(await owner.request('GET', '/me')) as {
+      workspaces: Array<{ id: string; pendingInvitations?: number }>;
+    };
+    expect(after.workspaces.find((item) => item.id === workspaceId)?.pendingInvitations).toBe(
+      expected - 1,
+    );
+  });
+
+  it('не раскрывает счётчик участнику без прав администратора', async () => {
+    const me = member.json(await member.request('GET', '/me')) as {
+      workspaces: Array<{ id: string; pendingInvitations?: number }>;
+    };
+    expect(me.workspaces.find((item) => item.id === workspaceId)?.pendingInvitations).toBe(0);
+  });
+});
+
 describe('purge', () => {
   it('удаляет принятые и истёкшие приглашения, оставляя ожидающие', async () => {
     const accepted = await inviteMember(owner, workspaceId, 'viewer');
