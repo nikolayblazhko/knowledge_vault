@@ -12,6 +12,7 @@ import {
 } from '../auth.js';
 import { newSessionToken, sha256 } from '../crypto.js';
 import { workspaceSlug } from '../slug.js';
+import { loadInstanceSettings } from '../instanceSettings.js';
 import { vaultDir } from '../storage.js';
 
 const createSchema = z.object({
@@ -45,6 +46,14 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
   app.post('/workspaces', async (request, reply) => {
     const user = await requireUser(request);
     const body = parseInput(createSchema, request.body);
+    const settings = await loadInstanceSettings();
+    if (settings.organizationCreation === 'system_admins' && !user.isSystemAdmin) {
+      throw new HttpError(
+        403,
+        'Создавать организации может только администратор Vault',
+        'organization_creation_forbidden',
+      );
+    }
     const workspaceId = crypto.randomUUID();
     const slug = workspaceSlug(body.name, workspaceId);
 

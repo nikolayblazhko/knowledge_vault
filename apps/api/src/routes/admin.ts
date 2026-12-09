@@ -3,7 +3,13 @@ import fs from 'node:fs/promises';
 import { z } from 'zod';
 import { one, query } from '../db.js';
 import { HttpError, parseInput } from '../http.js';
-import { logAudit, requireSystemAdmin, requireUser } from '../auth.js';
+import { SESSION_COOKIE, logAudit, requireSystemAdmin, requireUser } from '../auth.js';
+import { sha256 } from '../crypto.js';
+import {
+  instanceSettingsPatchSchema,
+  loadInstanceSettings,
+  saveInstanceSettings,
+} from '../instanceSettings.js';
 import { vaultDir } from '../storage.js';
 
 const systemAdminSchema = z.object({
@@ -137,5 +143,35 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
       vaults: vaults.rows.length,
     });
     return { ok: true };
+  });
+
+  app.get('/admin/settings', async (request) => {
+    const user = await requireUser(request);
+    await requireSystemAdmin(user.id);
+    return { settings: await loadInstanceSettings() };
+  });
+
+  app.patch('/admin/settings', async (request) => {
+    const user = await requireUser(request);
+    await requireSystemAdmin(user.id);
+    const patch = parseInput(instanceSettingsPatchSchema, request.body);
+    const settings = await saveInstanceSettings(patch, user.id);
+    await logAudit(request, user.id, 'system.settings.update', 'system', patch);
+    return { settings };
+  });
+
+  app.post('/admin/sessions/revoke-others', async (request) => {
+    const user = await requireUser(request);
+    await requireSystemAdmin(user.id);
+    const token = request.cookies[SESSION_COOKIE];
+    const currentHash = token ? sha256(token) : '';
+    const revoked = await query(
+      'delete from sessions where user_id = $1 and token_hash <> $2',
+      [user.id, currentHash],
+    );
+    await logAudit(request, user.id, 'system.sessions.revoke', 'user', {
+      sessionsRevoked: revoked.rowCount ?? 0,
+    });
+    return { ok: true, sessionsRevoked: revoked.rowCount ?? 0 };
   });
 }

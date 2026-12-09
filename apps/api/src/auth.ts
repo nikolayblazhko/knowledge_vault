@@ -4,6 +4,7 @@ import { env } from './env.js';
 import { query, one } from './db.js';
 import { HttpError } from './http.js';
 import { newSessionToken, sha256 } from './crypto.js';
+import { sessionTtlDays } from './instanceSettings.js';
 
 export const SESSION_COOKIE = 'vault_session';
 
@@ -37,7 +38,8 @@ export async function createSession(
   userId: string,
 ): Promise<{ token: string; expiresAt: Date }> {
   const token = newSessionToken();
-  const expiresAt = new Date(Date.now() + env.sessionTtlDays * 86_400_000);
+  const ttlDays = await sessionTtlDays();
+  const expiresAt = new Date(Date.now() + ttlDays * 86_400_000);
   await query(
     'insert into sessions (id, user_id, token_hash, expires_at) values ($1, $2, $3, $4)',
     [crypto.randomUUID(), userId, sha256(token), expiresAt],

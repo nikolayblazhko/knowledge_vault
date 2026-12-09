@@ -9,6 +9,7 @@ import {
 } from '../auth.js';
 import { hashPassword, sha256, verifyPassword } from '../crypto.js';
 import { one, query } from '../db.js';
+import { assertPasswordLength, loadInstanceSettings } from '../instanceSettings.js';
 import { vaultDir } from '../storage.js';
 import fs from 'node:fs/promises';
 
@@ -108,7 +109,7 @@ const profileSchema = z.object({
 
 const passwordSchema = z.object({
   current: z.string().min(1, 'Введите текущий пароль').max(200),
-  next: z.string().min(8, 'Новый пароль — минимум 8 символов').max(200),
+  next: z.string().max(200),
 });
 
 const vaultSettingsSchema = z.object({
@@ -188,6 +189,12 @@ export default async function settingsRoutes(app: FastifyInstance) {
   app.post('/me/password', async (request) => {
     const user = await requireUser(request);
     const body = parseInput(passwordSchema, request.body);
+    const settings = await loadInstanceSettings();
+    assertPasswordLength(
+      body.next,
+      settings,
+      `Новый пароль — минимум ${settings.security.passwordMinLength} символов`,
+    );
 
     const row = await one<{ password_hash: string }>(
       'select password_hash from users where id = $1',
