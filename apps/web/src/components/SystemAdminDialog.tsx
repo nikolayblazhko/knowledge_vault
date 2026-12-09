@@ -22,6 +22,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { Modal } from './Modal';
 import { SystemMailSettings } from './SystemMailSettings';
 import { SystemBackupSettings } from './SystemBackupSettings';
+import { SystemInstanceSettings } from './SystemInstanceSettings';
 import { formatDateTime, initials, pluralRu } from '../utils';
 import { TERMS } from '../i18n';
 
@@ -32,7 +33,7 @@ type Props = {
   variant?: 'modal' | 'page';
 };
 
-type Tab = 'overview' | 'organizations' | 'users' | 'mail' | 'backup';
+type Tab = 'overview' | 'organizations' | 'users' | 'mail' | 'backup' | 'settings';
 
 type VersionInfo = {
   version: string;
@@ -540,10 +541,12 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
     <div className="admin-service">
       <SystemMailSettings onChanged={refreshAux} />
     </div>
-  ) : (
+  ) : tab === 'backup' ? (
     <div className="admin-service">
       <SystemBackupSettings onChanged={refreshAux} />
     </div>
+  ) : (
+    <SystemInstanceSettings />
   );
 
   return (
@@ -592,6 +595,11 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
           <button className={railButton('backup')} onClick={() => setTab('backup')} aria-current={tab === 'backup' ? 'page' : undefined}>
             <ArchiveIcon /> <span>Резервные копии</span>
             {backupCount !== null && <span className="admin-rail-meta">{backupCount}</span>}
+          </button>
+
+          <div className="admin-rail-label">Инсталляция</div>
+          <button className={railButton('settings')} onClick={() => setTab('settings')} aria-current={tab === 'settings' ? 'page' : undefined}>
+            <ShieldIcon /> <span>Параметры</span>
           </button>
 
           <div className="admin-rail-foot">
