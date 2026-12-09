@@ -5,6 +5,7 @@ import { one, query } from '../db.js';
 import { HttpError, parseInput } from '../http.js';
 import { SESSION_COOKIE, logAudit, requireSystemAdmin, requireUser } from '../auth.js';
 import { sha256 } from '../crypto.js';
+import { listAuditEntries } from '../audit.js';
 import {
   instanceSettingsPatchSchema,
   loadInstanceSettings,
@@ -14,6 +15,24 @@ import { vaultDir } from '../storage.js';
 
 const systemAdminSchema = z.object({
   enabled: z.boolean(),
+});
+
+const auditDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => new Date(value).toISOString().slice(0, 10) === value, {
+    message: 'Укажите дату в формате ГГГГ-ММ-ДД',
+  });
+
+const auditQuerySchema = z.object({
+  cursor: z.string().regex(/^\d+$/).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  action: z.string().trim().min(1).max(80).optional(),
+  actorId: z.string().uuid().optional(),
+  workspaceId: z.string().uuid().optional(),
+  from: auditDateSchema.optional(),
+  to: auditDateSchema.optional(),
+  search: z.string().trim().min(1).max(120).optional(),
 });
 
 export default async function adminRoutes(app: FastifyInstance): Promise<void> {
@@ -143,6 +162,22 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
       vaults: vaults.rows.length,
     });
     return { ok: true };
+  });
+
+  app.get('/admin/audit', async (request) => {
+    const user = await requireUser(request);
+    await requireSystemAdmin(user.id);
+    const filters = parseInput(auditQuerySchema, request.query);
+    return listAuditEntries({
+      cursor: filters.cursor,
+      limit: filters.limit ?? 50,
+      action: filters.action,
+      actorId: filters.actorId,
+      workspaceId: filters.workspaceId,
+      from: filters.from,
+      to: filters.to,
+      search: filters.search,
+    });
   });
 
   app.get('/admin/settings', async (request) => {

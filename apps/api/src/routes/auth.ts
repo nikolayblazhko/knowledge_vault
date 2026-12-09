@@ -114,6 +114,10 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
     );
 
     if (!user || !(await verifyPassword(body.password, user.password_hash))) {
+      await logAudit(request, null, 'user.login_failed', 'user', {
+        email: body.email,
+        reason: user ? 'bad_password' : 'unknown_email',
+      });
       throw new HttpError(401, 'Неверный email или пароль', 'invalid_credentials');
     }
 
@@ -136,8 +140,12 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
 
   app.post('/auth/logout', async (request, reply) => {
     const token = request.cookies[SESSION_COOKIE];
+    const user = token ? await currentUser(request) : null;
     if (token) {
       await query('delete from sessions where token_hash = $1', [sha256(token)]);
+    }
+    if (user) {
+      await logAudit(request, user.id, 'user.logout', 'user');
     }
     reply.clearCookie(SESSION_COOKIE, { path: '/' });
     return { ok: true };
