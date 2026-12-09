@@ -547,6 +547,15 @@ kbd {
   line-height: 1.55;
 }
 
+.auth-domain-hint {
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  border: 1px solid var(--accent-border);
+  border-radius: 6px;
+  background: var(--accent-panel);
+  color: var(--text-2);
+}
+
 /* ---------- onboarding ---------- */
 .onboard-screen {
   min-height: 100%;
