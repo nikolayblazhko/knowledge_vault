@@ -259,6 +259,15 @@ export type WorkspaceInvitation = {
   mail?: InvitationMailStatus | null;
 };
 
+export type PendingInvitation = {
+  id: string;
+  role: 'admin' | 'editor' | 'viewer';
+  email: string | null;
+  createdAt: string;
+  expiresAt: string;
+  createdByName: string | null;
+};
+
 
 export type AdminOverview = {
   users: number;

@@ -25,8 +25,11 @@ test('invitation form sends the link by email and explains missing mail setup', 
   const sendButton = inviteRow.getByRole('button', { name: 'Пригласить' });
   await expect(sendButton).toBeVisible();
 
-  await page.route('**/api/workspaces/*/invitations', (route) =>
-    route.fulfill({
+  await page.route('**/api/workspaces/*/invitations', (route) => {
+    if (route.request().method() !== 'POST') {
+      return route.fulfill({ status: 200, json: { invitations: [] } });
+    }
+    return route.fulfill({
       status: 201,
       json: {
         token: 'visual-invite-token',
@@ -36,8 +39,8 @@ test('invitation form sends the link by email and explains missing mail setup', 
         email: 'invitee@example.com',
         mail: { sent: false, reason: 'not_configured' },
       },
-    }),
-  );
+    });
+  });
 
   await sendButton.click();
 

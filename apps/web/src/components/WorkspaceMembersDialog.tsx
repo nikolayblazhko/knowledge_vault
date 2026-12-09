@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, describeError } from '../api';
-import type { Workspace, WorkspaceInvitation, WorkspaceMember } from '../types';
+import type { PendingInvitation, Workspace, WorkspaceInvitation, WorkspaceMember } from '../types';
+import { formatDateTime } from '../utils';
 import { IconSpinner, PlusIcon, XIcon } from '../icons';
 import { DepartmentsPanel } from './DepartmentsPanel';
 import { AccessPoliciesPanel } from './AccessPoliciesPanel';
@@ -40,6 +41,8 @@ export function WorkspaceMembersDialog({
   const [inviteEmail, setInviteEmail] = useState('');
   const [invitation, setInvitation] = useState<WorkspaceInvitation | null>(null);
   const [inviteBusy, setInviteBusy] = useState(false);
+  const [pending, setPending] = useState<PendingInvitation[]>([]);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [tab, setTab] = useState<Tab>(variant === 'page' ? 'overview' : 'members');
@@ -49,6 +52,20 @@ export function WorkspaceMembersDialog({
   const inviteLink = invitation
     ? `${window.location.origin}${invitation.path}`
     : '';
+
+  const loadPending = useCallback(async () => {
+    if (!canManage) {
+      setPending([]);
+      return;
+    }
+    try {
+      const response = await api.workspaceInvitations(workspace.id);
+      setPending(Array.isArray(response.invitations) ? response.invitations : []);
+    } catch {
+      // The list is optional: older APIs do not expose it yet.
+      setPending([]);
+    }
+  }, [canManage, workspace.id]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,7 +78,8 @@ export function WorkspaceMembersDialog({
     } finally {
       setLoading(false);
     }
-  }, [workspace.id]);
+    await loadPending();
+  }, [loadPending, workspace.id]);
 
   useEffect(() => {
     void load();
@@ -79,10 +97,25 @@ export function WorkspaceMembersDialog({
     try {
       setInvitation(await api.inviteToWorkspace(workspace.id, inviteRole, email || undefined));
       setInviteEmail('');
+      await loadPending();
     } catch (err) {
       setError(describeError(err));
     } finally {
       setInviteBusy(false);
+    }
+  }
+
+  async function revokePendingInvitation(item: PendingInvitation) {
+    if (!canManage || revokingId) return;
+    setRevokingId(item.id);
+    setError(null);
+    try {
+      await api.revokeWorkspaceInvitation(workspace.id, item.id);
+      setPending((current) => current.filter((entry) => entry.id !== item.id));
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setRevokingId(null);
     }
   }
 
@@ -246,6 +279,33 @@ export function WorkspaceMembersDialog({
                   )}
                 </div>
               )}
+            </section>
+          )}
+
+          {canManage && pending.length > 0 && (
+            <section className="members-list pending-invites">
+              <div className="members-section-title">Ожидают ответа</div>
+              {pending.map((item) => (
+                <div className="member-row pending-invite-row" key={item.id}>
+                  <span className="member-avatar pending-invite-avatar">✉</span>
+                  <span className="member-main">
+                    <strong>{item.email ?? 'Без адреса'}</strong>
+                    <small>
+                      {item.email ? 'Письмо-приглашение' : 'Ссылка передана вручную'} · до {formatDateTime(item.expiresAt)}
+                    </small>
+                  </span>
+                  <span className="member-role-label">{ROLE_LABELS[item.role] ?? item.role}</span>
+                  <button
+                    className="icon-btn member-remove pending-invite-revoke"
+                    onClick={() => void revokePendingInvitation(item)}
+                    disabled={revokingId === item.id}
+                    title="Отозвать приглашение"
+                    aria-label={`Отозвать приглашение${item.email ? ` для ${item.email}` : ''}`}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
             </section>
           )}
 

@@ -39,6 +39,7 @@ import type {
   VaultSettingsInfo,
   FolderToc,
   PathPreview,
+  PendingInvitation,
   Workspace,
   WorkspaceInvitation,
   WorkspaceMember,
@@ -336,6 +337,17 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ role, ...(email ? { email } : {}) }),
     }),
+
+  workspaceInvitations: (workspaceId: string) =>
+    request<{ invitations: PendingInvitation[] }>(
+      `/workspaces/${workspaceId}/invitations`,
+    ),
+
+  revokeWorkspaceInvitation: (workspaceId: string, invitationId: string) =>
+    request<{ ok: true }>(
+      `/workspaces/${workspaceId}/invitations/${invitationId}`,
+      { method: 'DELETE' },
+    ),
 
   acceptInvitation: (token: string) =>
     request<{ workspace: Workspace | null; workspaces: Workspace[] }>(
