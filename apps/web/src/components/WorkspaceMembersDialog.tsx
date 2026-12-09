@@ -1,8 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, describeError } from '../api';
 import type { PendingInvitation, Workspace, WorkspaceInvitation, WorkspaceMember } from '../types';
-import { formatDateTime, pluralRu } from '../utils';
-import { IconSpinner, PlusIcon, XIcon } from '../icons';
+import { formatDateTime, initials, pluralRu } from '../utils';
+import {
+  ClockIcon,
+  ColumnsIcon,
+  GearIcon,
+  IconSpinner,
+  LockIcon,
+  MailIcon,
+  PanelIcon,
+  PlusIcon,
+  RefreshIcon,
+  ServerIcon,
+  UsersIcon,
+  XIcon,
+} from '../icons';
 import { DepartmentsPanel } from './DepartmentsPanel';
 import { AccessPoliciesPanel } from './AccessPoliciesPanel';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -193,77 +206,264 @@ export function WorkspaceMembersDialog({
   }
 
   const isPage = variant === 'page';
+  const vaultsCount = workspace.vaultsCount ?? 0;
+  const inviteCount = canManage ? pending.length : 0;
+  const roleLabel = ROLE_LABELS[workspace.role] ?? workspace.role;
+  const railButton = (value: Tab) => (tab === value ? 'admin-rail-btn active' : 'admin-rail-btn');
+  const invitationsHint = inviteCount === 0
+    ? 'Приглашений нет'
+    : inviteCount === 1
+      ? '1 приглашение ожидает ответа'
+      : `${inviteCount} ${pluralRu(inviteCount, 'приглашение', 'приглашения', 'приглашений')} ожидают ответа`;
+  const membersLabel = pluralRu(members.length, 'участник', 'участника', 'участников');
+  const vaultsLabel = pluralRu(vaultsCount, TERMS.repositoryLower, TERMS.repositoryGenitive, TERMS.repositoryPluralGenitive);
 
-  const header = (
-    <div className={isPage ? 'org-admin-head' : 'modal-head'}>
+  const modalHeader = (
+    <div className="modal-head">
       <div>
         <h2>Администрирование {TERMS.organizationGenitive}</h2>
-        <p>{workspace.name} · {members.length} участников</p>
+        <p>{workspace.name} · {members.length} {membersLabel}</p>
       </div>
-      {isPage ? (
-        <button className="btn" onClick={onClose}>← Назад</button>
-      ) : (
-        <button className="icon-btn" onClick={onClose} aria-label="Закрыть"><XIcon /></button>
-      )}
+      <button className="icon-btn" onClick={onClose} aria-label="Закрыть"><XIcon /></button>
     </div>
   );
 
-  const body = (
-    <>
-      {isPage && (
-        <div className="org-admin-actions">
+  const hero = (
+    <header className="admin-hero">
+      <div className="admin-hero-main">
+        <div className="admin-eyebrow">
+          <span className="admin-dot" />
+          {workspace.kind === 'organization' ? 'Организация' : 'Личное пространство'} · {roleLabel}
+        </div>
+        <h1>Администрирование {TERMS.organizationGenitive}</h1>
+        <p>{workspace.name} · {members.length} {membersLabel} · {vaultsCount} {vaultsLabel}</p>
+      </div>
+      <div className="admin-hero-tools">
+        <span className={`admin-health${inviteCount > 0 ? ' warn' : ''}`} title={invitationsHint}>
+          <span className={`admin-dot${inviteCount > 0 ? ' warn' : ''}`} />
+          {inviteCount === 0 ? 'Приглашений нет' : inviteCount === 1 ? '1 ждёт ответа' : `${inviteCount} ждут ответа`}
+        </span>
+        {canManage && (
           <button className="btn primary" onClick={() => setTab('members')}>
             <PlusIcon /> Пригласить
           </button>
-          <button className="btn" onClick={onConnectVault}>
-            <PlusIcon /> Новый {TERMS.repositoryLower}
-          </button>
-        </div>
-      )}
-
-      {error && <div className="form-error settings-error">{error}</div>}
-
-      <div className="org-tabs" role="tablist" aria-label={`Разделы ${TERMS.organizationGenitive}`}>
-        <button role="tab" aria-selected={tab === 'overview'} className={tab === 'overview' ? 'active' : ''} onClick={() => setTab('overview')}>Обзор</button>
-        <button role="tab" aria-selected={tab === 'access'} className={tab === 'access' ? 'active' : ''} onClick={() => setTab('access')}>Доступ</button>
-        <button role="tab" aria-selected={tab === 'members'} className={tab === 'members' ? 'active' : ''} onClick={() => setTab('members')}>
-          Участники
-          {canManage && pending.length > 0 && (
-            <span
-              className="tab-count"
-              title={`${pending.length} ${pluralRu(pending.length, 'приглашение', 'приглашения', 'приглашений')} ожидают ответа`}
-            >
-              {pending.length}
-            </span>
-          )}
+        )}
+        <button className="btn" onClick={onConnectVault}>
+          <PlusIcon /> Новый {TERMS.repositoryLower}
         </button>
-        <button role="tab" aria-selected={tab === 'departments'} className={tab === 'departments' ? 'active' : ''} onClick={() => setTab('departments')}>Отделы</button>
-        <button role="tab" aria-selected={tab === 'settings'} className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>Настройки</button>
+        <button className="btn" onClick={onClose}>← Назад</button>
+        <button className="btn" onClick={() => void load()} disabled={loading}>
+          <RefreshIcon /> Обновить
+        </button>
+      </div>
+    </header>
+  );
+
+  const rail = (
+    <aside className="admin-rail" aria-label={`Разделы администрирования ${TERMS.organizationGenitive}`}>
+      <div className="admin-rail-label">Обзор</div>
+      <button
+        type="button"
+        className={railButton('overview')}
+        aria-current={tab === 'overview' ? 'page' : undefined}
+        onClick={() => setTab('overview')}
+      >
+        <PanelIcon /> Обзор
+      </button>
+      <button
+        type="button"
+        className={railButton('access')}
+        aria-current={tab === 'access' ? 'page' : undefined}
+        onClick={() => setTab('access')}
+      >
+        <LockIcon /> Доступ
+      </button>
+      <button
+        type="button"
+        className={railButton('members')}
+        aria-current={tab === 'members' ? 'page' : undefined}
+        onClick={() => setTab('members')}
+      >
+        <UsersIcon /> Участники
+        <span className="admin-rail-meta" title={`${members.length} ${membersLabel}`}>{members.length}</span>
+        {canManage && pending.length > 0 && (
+          <span className="admin-rail-status" title={invitationsHint} />
+        )}
+      </button>
+      <button
+        type="button"
+        className={railButton('departments')}
+        aria-current={tab === 'departments' ? 'page' : undefined}
+        onClick={() => setTab('departments')}
+      >
+        <ColumnsIcon /> Отделы
+      </button>
+
+      <div className="admin-rail-label">Организация</div>
+      <button
+        type="button"
+        className={railButton('settings')}
+        aria-current={tab === 'settings' ? 'page' : undefined}
+        onClick={() => setTab('settings')}
+      >
+        <GearIcon /> Настройки
+      </button>
+
+      <div className="admin-rail-foot">
+        <span className="admin-rail-tag">{roleLabel}</span>
+        <small>{vaultsCount} {vaultsLabel}</small>
+      </div>
+    </aside>
+  );
+
+  const overviewBody = (
+    <>
+      <div className="admin-metrics org-admin-metrics" aria-label="Сводка">
+        <button className="admin-metric accent admin-metric-link" onClick={() => setTab('members')}>
+          <span className="admin-metric-top"><UsersIcon /><span className="admin-metric-arrow">↗</span></span>
+          <strong>{members.length}</strong>
+          <span className="admin-metric-label">{membersLabel}</span>
+        </button>
+        <div className="admin-metric">
+          <span className="admin-metric-top"><ServerIcon /></span>
+          <strong>{vaultsCount}</strong>
+          <span className="admin-metric-label">{vaultsLabel}</span>
+        </div>
+        <button className="admin-metric admin-metric-link" onClick={() => setTab('members')}>
+          <span className="admin-metric-top"><MailIcon /><span className="admin-metric-arrow">↗</span></span>
+          <strong>{inviteCount}</strong>
+          <span className="admin-metric-label">
+            {pluralRu(inviteCount, 'приглашение', 'приглашения', 'приглашений')}
+          </span>
+        </button>
       </div>
 
-      {tab === 'overview' && (
-        <div className="org-overview">
-          <div className="org-overview-stats">
-            <div><strong>{members.length}</strong><span>участников</span></div>
-            <div><strong>{workspace.vaultsCount ?? 0}</strong><span>{TERMS.repositoryPluralGenitive}</span></div>
-            <div><strong>{ROLE_LABELS[workspace.role] ?? workspace.role}</strong><span>ваша роль</span></div>
+      <div className="admin-overview-grid">
+        <section className="admin-panel">
+          <div className="admin-panel-head">
+            <h2>Участники</h2>
+            <button className="admin-text-link" onClick={() => setTab('members')}>Все</button>
           </div>
-          <div className="org-overview-grid">
-            <button className="org-overview-card" onClick={() => setTab('access')}>
-              <strong>Доступ к {TERMS.repositoryPluralDative}</strong>
-              <span>Политики видимости и индивидуальные доступы</span>
-            </button>
-            <button className="org-overview-card" onClick={() => setTab('members')}>
-              <strong>Участники</strong>
-              <span>Приглашения, роли и состав {TERMS.organizationGenitive}</span>
-            </button>
-            <button className="org-overview-card" onClick={() => setTab('departments')}>
-              <strong>Отделы</strong>
-              <span>Группы участников и доступ к {TERMS.repositoryPluralDative}</span>
-            </button>
-          </div>
+          {loading ? (
+            <div className="settings-loading"><IconSpinner className="spin" /> Загружаю…</div>
+          ) : members.length === 0 ? (
+            <div className="admin-empty">
+              <strong>В {TERMS.organizationGenitive} пока только вы</strong>
+              <p>Пригласите коллег — ссылка действует 7 дней.</p>
+            </div>
+          ) : (
+            <>
+              <div className="admin-table-wrap">
+                <table className="admin-org-table">
+                  <thead>
+                    <tr>
+                      <th>Участник</th>
+                      <th>Роль</th>
+                      <th>Почта</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {members.slice(0, 6).map((member) => (
+                      <tr key={member.id}>
+                        <td>
+                          <div className="admin-org-cell">
+                            <span className="admin-org-mark">{initials(member.name)}</span>
+                            <span className="admin-org-text">
+                              <strong>{member.name}{member.id === currentUserId ? ' · вы' : ''}</strong>
+                            </span>
+                          </div>
+                        </td>
+                        <td><span className="member-role-label">{ROLE_LABELS[member.role] ?? member.role}</span></td>
+                        <td><span className="admin-org-text"><small>{member.email}</small></span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="admin-table-foot">
+                <span>Показано {Math.min(members.length, 6)} из {members.length}</span>
+                {members.length > 6 && (
+                  <button className="admin-text-link" onClick={() => setTab('members')}>
+                    Ещё {members.length - 6}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+
+        <div className="admin-stack">
+          <section className="admin-panel">
+            <div className="admin-panel-head"><h2>Разделы</h2></div>
+            <div className="admin-infra-list">
+              <button type="button" className="admin-infra-row admin-infra-row-btn" onClick={() => setTab('access')}>
+                <span className="admin-infra-icon"><LockIcon /></span>
+                <span className="admin-infra-text">
+                  <strong>Доступ</strong>
+                  <small>Политики видимости {TERMS.repositoryPluralGenitive}</small>
+                </span>
+                <span className="admin-infra-state">↗</span>
+              </button>
+              <button type="button" className="admin-infra-row admin-infra-row-btn" onClick={() => setTab('departments')}>
+                <span className="admin-infra-icon"><ColumnsIcon /></span>
+                <span className="admin-infra-text">
+                  <strong>Отделы</strong>
+                  <small>Группы участников {TERMS.organizationGenitive}</small>
+                </span>
+                <span className="admin-infra-state">↗</span>
+              </button>
+              <button type="button" className="admin-infra-row admin-infra-row-btn" onClick={() => setTab('settings')}>
+                <span className="admin-infra-icon"><GearIcon /></span>
+                <span className="admin-infra-text">
+                  <strong>Настройки</strong>
+                  <small>Удаление {TERMS.organizationGenitive}</small>
+                </span>
+                <span className="admin-infra-state">↗</span>
+              </button>
+            </div>
+          </section>
+
+          <section className="admin-panel">
+            <div className="admin-panel-head">
+              <h2>Приглашения</h2>
+              {inviteCount > 0 && (
+                <span className="admin-attention" title={invitationsHint}>
+                  <span className="admin-dot warn" /> {inviteCount}
+                </span>
+              )}
+            </div>
+            <div className="admin-backup-body">
+              <div className="admin-backup-line">
+                <strong>{inviteCount}</strong>
+                <span>{inviteCount > 0 ? 'ожидают ответа' : 'все приняты'}</span>
+              </div>
+              <div className="admin-backup-note">
+                <ClockIcon />
+                {pending[0]
+                  ? `Ближайшее истекает ${formatDateTime(pending[0].expiresAt)}`
+                  : 'Ссылки действуют 7 дней'}
+              </div>
+              {canManage ? (
+                <button className="btn admin-backup-btn" onClick={() => setTab('members')}>
+                  <UsersIcon /> Открыть участников
+                </button>
+              ) : (
+                <p className="settings-hint">
+                  Приглашать могут владелец и администратор {TERMS.organizationGenitive}.
+                </p>
+              )}
+            </div>
+          </section>
         </div>
-      )}
+      </div>
+    </>
+  );
+
+  const tabContent = (
+    <>
+      {error && <div className="form-error settings-error">{error}</div>}
+
+      {tab === 'overview' && overviewBody}
 
       {tab === 'access' && (
         <AccessPoliciesPanel
@@ -276,7 +476,11 @@ export function WorkspaceMembersDialog({
       )}
 
       {tab === 'members' && (
-        <>
+        <section className="admin-section">
+          <div className="admin-section-head">
+            <h2>Участники</h2>
+            <span className="admin-count">{members.length}</span>
+          </div>
           {canManage && (
             <section className="members-invite">
               <div className="members-section-title">Пригласить</div>
@@ -397,7 +601,7 @@ export function WorkspaceMembersDialog({
               ))
             )}
           </section>
-        </>
+        </section>
       )}
 
       {tab === 'departments' && (
@@ -406,24 +610,34 @@ export function WorkspaceMembersDialog({
 
       {tab === 'settings' && (
         canManage ? (
-          <section className="org-danger">
-            <div className="members-section-title">Удаление {TERMS.organizationGenitive}</div>
-            <p>Будут удалены участники, приглашения, настройки и все {TERMS.repositoryPlural} {TERMS.organizationGenitive}. Действие необратимо; git-история удалённых {TERMS.repositoryPluralGenitive} также будет удалена.</p>
-            <div className="members-invite-row">
-              <input
-                value={deleteConfirm}
-                onChange={(event) => setDeleteConfirm(event.target.value)}
-                placeholder={workspace.name}
-                aria-label={`Название ${TERMS.organizationGenitive} для подтверждения`}
-              />
-              <button className="btn danger" disabled={deleteBusy || deleteConfirm.trim() !== workspace.name} onClick={() => void deleteOrganization()}>
-                {deleteBusy ? <IconSpinner className="spin" /> : null}
-                Удалить {TERMS.organizationAccusative}
-              </button>
+          <section className="admin-section">
+            <div className="admin-section-head">
+              <h2>Настройки {TERMS.organizationGenitive}</h2>
             </div>
+            <section className="org-danger">
+              <div className="members-section-title">Удаление {TERMS.organizationGenitive}</div>
+              <p>Будут удалены участники, приглашения, настройки и все {TERMS.repositoryPlural} {TERMS.organizationGenitive}. Действие необратимо; git-история удалённых {TERMS.repositoryPluralGenitive} также будет удалена.</p>
+              <div className="members-invite-row">
+                <input
+                  value={deleteConfirm}
+                  onChange={(event) => setDeleteConfirm(event.target.value)}
+                  placeholder={workspace.name}
+                  aria-label={`Название ${TERMS.organizationGenitive} для подтверждения`}
+                />
+                <button className="btn danger" disabled={deleteBusy || deleteConfirm.trim() !== workspace.name} onClick={() => void deleteOrganization()}>
+                  {deleteBusy ? <IconSpinner className="spin" /> : null}
+                  Удалить {TERMS.organizationAccusative}
+                </button>
+              </div>
+            </section>
           </section>
         ) : (
-          <p className="settings-hint">Управление настройками доступно владельцу и администратору {TERMS.organizationGenitive}.</p>
+          <section className="admin-section">
+            <div className="admin-section-head">
+              <h2>Настройки {TERMS.organizationGenitive}</h2>
+            </div>
+            <p className="settings-hint">Управление настройками доступно владельцу и администратору {TERMS.organizationGenitive}.</p>
+          </section>
         )
       )}
 
@@ -441,14 +655,38 @@ export function WorkspaceMembersDialog({
   );
 
   if (isPage) {
-    return <section className="org-admin-page">{header}{body}</section>;
+    return (
+      <section className="admin-page org-admin-page">
+        {hero}
+        <div className="admin-shell">
+          {rail}
+          <div className="admin-content">
+            {tabContent}
+          </div>
+        </div>
+      </section>
+    );
   }
 
   return (
     <div className="modal-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div className="modal workspace-members" role="dialog" aria-modal="true" aria-label={`Участники ${TERMS.organizationGenitive}`}>
-        {header}
-        {body}
+        {modalHeader}
+        <div className="org-admin-modal-body">
+          <div className="org-tabs" role="tablist" aria-label={`Разделы ${TERMS.organizationGenitive}`}>
+            <button role="tab" aria-selected={tab === 'overview'} className={tab === 'overview' ? 'active' : ''} onClick={() => setTab('overview')}>Обзор</button>
+            <button role="tab" aria-selected={tab === 'access'} className={tab === 'access' ? 'active' : ''} onClick={() => setTab('access')}>Доступ</button>
+            <button role="tab" aria-selected={tab === 'members'} className={tab === 'members' ? 'active' : ''} onClick={() => setTab('members')}>
+              Участники
+              {canManage && pending.length > 0 && (
+                <span className="tab-count" title={invitationsHint}>{pending.length}</span>
+              )}
+            </button>
+            <button role="tab" aria-selected={tab === 'departments'} className={tab === 'departments' ? 'active' : ''} onClick={() => setTab('departments')}>Отделы</button>
+            <button role="tab" aria-selected={tab === 'settings'} className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>Настройки</button>
+          </div>
+          {tabContent}
+        </div>
       </div>
     </div>
   );

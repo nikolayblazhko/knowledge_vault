@@ -13,7 +13,7 @@ test('invitation form sends the link by email and explains missing mail setup', 
   await expect(page.locator('.org-admin-page')).toBeVisible();
 
   await page.getByRole('button', { name: 'Пригласить' }).click();
-  await expect(page.getByRole('tab', { name: 'Участники' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.admin-rail-btn', { hasText: 'Участники' })).toHaveAttribute('aria-current', 'page');
 
   const inviteRow = page.locator('.members-invite-row');
   const emailInput = page.getByLabel('Почта приглашаемого');

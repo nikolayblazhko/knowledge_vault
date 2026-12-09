@@ -57,17 +57,30 @@ test('organization administration is a page with the mockup tabs', async ({ page
 
   await expect(page.locator('.org-admin-page')).toBeVisible();
   await expect(page.locator('.modal-scrim')).toHaveCount(0);
-  await expect(page.locator('.admin-tabs')).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Обзор' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Доступ' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Участники' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Отделы' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Настройки' })).toBeVisible();
+  await expect(page.locator('.admin-rail')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Администрирование организации' })).toBeVisible();
+  await expect(page.locator('.admin-rail-btn')).toHaveCount(5);
+  const rail = page.locator('.admin-rail');
+  await expect(rail.getByRole('button', { name: 'Обзор' })).toHaveAttribute('aria-current', 'page');
+  await expect(rail.getByRole('button', { name: 'Доступ' })).toBeVisible();
+  await expect(rail.getByRole('button', { name: 'Отделы' })).toBeVisible();
+  await expect(rail.getByRole('button', { name: 'Настройки' })).toBeVisible();
+  await expect(page.locator('.org-admin-metrics .admin-metric')).toHaveCount(3);
+  await expect(page.locator('.admin-overview-grid')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Пригласить' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Новый репозиторий' })).toBeVisible();
   await page.screenshot({ path: 'test-results/visual/08-org-admin-page.png' });
+
+  await page.locator('.admin-rail-btn', { hasText: 'Участники' }).click();
+  await expect(page.locator('.admin-rail-btn', { hasText: 'Участники' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.members-invite-email')).toBeVisible();
+  await expect(page.locator('.members-list')).toBeVisible();
+
+  await page.locator('.admin-rail-btn', { hasText: 'Настройки' }).click();
+  await expect(page.getByLabel('Название организации для подтверждения')).toBeVisible();
+
   await page.getByRole('button', { name: '← Назад' }).click();
   await expect(page.locator('.org-admin-page')).toHaveCount(0);
-  await expect(page.locator('.admin-tabs')).toHaveCount(0);
+  await expect(page.locator('.admin-rail')).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);
 });

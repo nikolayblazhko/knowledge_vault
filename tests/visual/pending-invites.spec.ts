@@ -129,25 +129,18 @@ test('pending invitations are listed and can be revoked', async ({ page }) => {
   await page.getByRole('button', { name: 'Администрирование организации' }).click();
   await expect(page.locator('.org-admin-page')).toBeVisible();
 
-  // Счётчик виден на вкладке «Участники» ещё до её открытия.
-  const membersTab = page.getByRole('tab', { name: 'Участники' });
-  const tabCount = membersTab.locator('.tab-count');
-  await expect(tabCount).toHaveText('2');
-  await expect(tabCount).toHaveAttribute(
-    'title',
-    '2 приглашения ожидают ответа',
-  );
-  // Внутри flex-вкладки inline-flex бейдж блочно выравнивается, но остаётся пилюлей.
-  const tabCountStyle = await tabCount.evaluate((element) => {
-    const style = getComputedStyle(element);
-    return { display: style.display, radius: style.borderTopLeftRadius, background: style.backgroundColor };
-  });
-  expect(['flex', 'inline-flex']).toContain(tabCountStyle.display);
-  expect(tabCountStyle.radius).toBe('999px');
-  expect(tabCountStyle.background).not.toBe('rgba(0, 0, 0, 0)');
-  const tabCountBox = await tabCount.boundingBox();
-  expect(tabCountBox!.height).toBeGreaterThanOrEqual(14);
-  expect(tabCountBox!.height).toBeLessThanOrEqual(17);
+  // Ожидающие приглашения видны ещё до открытия раздела: в шапке и на рельсе.
+  const health = page.locator('.admin-health');
+  await expect(health).toHaveText('2 ждут ответа');
+  await expect(health).toHaveAttribute('title', '2 приглашения ожидают ответа');
+  const membersTab = page.locator('.admin-rail-btn', { hasText: 'Участники' });
+  const pendingDot = membersTab.locator('.admin-rail-status');
+  await expect(pendingDot).toHaveAttribute('title', '2 приглашения ожидают ответа');
+  const dotBox = await pendingDot.boundingBox();
+  expect(dotBox!.width).toBeGreaterThanOrEqual(5);
+  expect(dotBox!.height).toBeGreaterThanOrEqual(5);
+  const dotColor = await pendingDot.evaluate((element) => getComputedStyle(element).backgroundColor);
+  expect(dotColor).not.toBe('rgba(0, 0, 0, 0)');
 
   await membersTab.click();
 
@@ -196,7 +189,8 @@ test('pending invitations are listed and can be revoked', async ({ page }) => {
 
   await expect(rows).toHaveCount(1);
   await expect(section).not.toContainText('pending.one@example.com');
-  await expect(tabCount).toHaveText('1');
+  await expect(health).toHaveText('1 ждёт ответа');
+  await expect(pendingDot).toHaveAttribute('title', '1 приглашение ожидает ответа');
   expect(revoked).toHaveLength(1);
   expect(revoked[0]).toBe('11111111-1111-4111-8111-111111111111');
 
