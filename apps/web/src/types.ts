@@ -3,6 +3,7 @@ export type User = {
   email: string;
   name: string;
   isSystemAdmin: boolean;
+  avatarUpdatedAt: string | null;
 };
 
 export type Workspace = {
@@ -245,6 +246,7 @@ export type WorkspaceMember = {
   name: string;
   email: string;
   role: 'owner' | 'admin' | 'editor' | 'viewer';
+  avatarUpdatedAt: string | null;
 };
 
 export type InvitationMailStatus =
@@ -296,6 +298,7 @@ export type AdminUser = {
   isSystemAdmin: boolean;
   createdAt: string;
   workspaces: number;
+  avatarUpdatedAt: string | null;
 };
 
 export type AuditEntry = {
@@ -412,12 +415,14 @@ export type DepartmentMember = {
   name: string;
   email: string;
   role: 'head' | 'editor' | 'viewer';
+  avatarUpdatedAt: string | null;
 };
 
 export type VaultMember = {
   userId: string;
   name: string;
   email: string;
+  avatarUpdatedAt: string | null;
   role: 'admin' | 'editor' | 'commenter' | 'viewer';
 };
 

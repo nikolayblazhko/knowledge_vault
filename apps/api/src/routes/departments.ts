@@ -161,8 +161,10 @@ export default async function departmentRoutes(app: FastifyInstance): Promise<vo
       name: string;
       email: string;
       role: string;
+      avatarUpdatedAt: string | null;
     }>(
-      `select u.id, u.name, u.email, dm.role
+      `select u.id, u.name, u.email, dm.role,
+              u.avatar_updated_at as "avatarUpdatedAt"
          from department_members dm
          join users u on u.id = dm.user_id
         where dm.department_id = $1

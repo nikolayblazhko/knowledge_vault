@@ -18,6 +18,7 @@ import {
 } from '../icons';
 import { DepartmentsPanel } from './DepartmentsPanel';
 import { AccessPoliciesPanel } from './AccessPoliciesPanel';
+import { AvatarContent } from './AvatarContent';
 import { ConfirmDialog } from './ConfirmDialog';
 import { TERMS } from '../i18n';
 
@@ -575,7 +576,9 @@ export function WorkspaceMembersDialog({
             ) : (
               members.map((member) => (
                 <div className="member-row" key={member.id}>
-                  <span className="member-avatar">{member.name.slice(0, 2).toUpperCase()}</span>
+                  <span className="member-avatar">
+                    <AvatarContent person={member} />
+                  </span>
                   <span className="member-main">
                     <strong>{member.name}{member.id === currentUserId ? ' · вы' : ''}</strong>
                     <small>{member.email}</small>

@@ -20,6 +20,7 @@ import {
   XIcon,
 } from '../icons';
 import { ConfirmDialog } from './ConfirmDialog';
+import { AvatarContent } from './AvatarContent';
 import { Modal } from './Modal';
 import { SystemMailSettings } from './SystemMailSettings';
 import { SystemBackupSettings } from './SystemBackupSettings';
@@ -186,7 +187,9 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
     <div className="system-list">
       {users.map((user) => (
         <div className="system-row" key={user.id}>
-          <span className="member-avatar">{user.name.slice(0, 2).toUpperCase()}</span>
+          <span className="member-avatar">
+            <AvatarContent person={user} />
+          </span>
           <span className="system-row-main">
             <strong>
               {user.name}{user.id === currentUserId ? ' · вы' : ''}

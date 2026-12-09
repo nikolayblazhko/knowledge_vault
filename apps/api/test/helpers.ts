@@ -147,12 +147,13 @@ export function attachmentPayload(
   filename: string,
   content: Buffer,
   field = 'file',
+  contentType = 'application/octet-stream',
 ): { payload: Buffer; headers: Record<string, string> } {
   const boundary = `----vault-test-${crypto.randomBytes(8).toString('hex')}`;
   const head = Buffer.from(
     `--${boundary}\r\n` +
       `Content-Disposition: form-data; name="${field}"; filename="${filename}"\r\n` +
-      'Content-Type: application/octet-stream\r\n\r\n',
+      `Content-Type: ${contentType}\r\n\r\n`,
   );
   const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
   return {

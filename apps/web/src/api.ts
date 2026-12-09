@@ -40,6 +40,7 @@ import type {
   FolderToc,
   PathPreview,
   PendingInvitation,
+  User,
   Workspace,
   WorkspaceInvitation,
   WorkspaceMember,
@@ -102,9 +103,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return parseResponse<T>(response);
 }
 
-async function requestForm<T>(path: string, body: FormData): Promise<T> {
+async function requestForm<T>(
+  path: string,
+  body: FormData,
+  method: 'POST' | 'PUT' = 'POST',
+): Promise<T> {
   const response = await fetch(`/api${path}`, {
-    method: 'POST',
+    method,
     credentials: 'same-origin',
     body,
   });
@@ -583,10 +588,20 @@ export const api = {
     }),
 
   updateProfile: (name: string) =>
-    request<{ user: { id: string; email: string; name: string } }>('/me', {
+    request<{
+      user: { id: string; email: string; name: string; avatarUpdatedAt: string | null };
+    }>('/me', {
       method: 'PATCH',
       body: JSON.stringify({ name }),
     }),
+
+  uploadAvatar: (file: Blob) => {
+    const form = new FormData();
+    form.append('file', file, file instanceof File ? file.name : 'avatar.jpg');
+    return requestForm<{ user: User }>('/me/avatar', form, 'PUT');
+  },
+
+  deleteAvatar: () => request<{ user: User }>('/me/avatar', { method: 'DELETE' }),
 
   changePassword: (current: string, next: string) =>
     request<{ ok: boolean; sessionsRevoked: number }>('/me/password', {

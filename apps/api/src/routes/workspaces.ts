@@ -153,8 +153,10 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
       name: string;
       email: string;
       role: string;
+      avatarUpdatedAt: string | null;
     }>(
-      `select u.id, u.name, u.email, m.role
+      `select u.id, u.name, u.email, m.role,
+              u.avatar_updated_at as "avatarUpdatedAt"
          from memberships m
          join users u on u.id = m.user_id
         where m.workspace_id = $1

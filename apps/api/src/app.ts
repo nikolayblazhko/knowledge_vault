@@ -16,6 +16,7 @@ import searchRoutes from './routes/search.js';
 import attachmentRoutes from './routes/attachments.js';
 import structureRoutes from './routes/structure.js';
 import settingsRoutes from './routes/settings.js';
+import avatarRoutes from './routes/avatar.js';
 import linksRoutes from './routes/links.js';
 import { isMaintenanceActive } from './maintenance.js';
 import { stopJobRunner } from './worker.js';
@@ -132,6 +133,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await app.register(attachmentRoutes, { prefix: '/api' });
   await app.register(structureRoutes, { prefix: '/api' });
   await app.register(settingsRoutes, { prefix: '/api' });
+  await app.register(avatarRoutes, { prefix: '/api' });
   await app.register(linksRoutes, { prefix: '/api' });
 
   app.addHook('onClose', async () => {

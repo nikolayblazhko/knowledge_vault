@@ -1,4 +1,4 @@
-import type { UserSettings, Vault, VaultSettings } from '../types';
+import type { User, UserSettings, Vault, VaultSettings } from '../types';
 import { SettingsDialog } from './SettingsDialog';
 import { VaultSettingsDialog } from './VaultSettingsDialog';
 import { HistoryPanel } from './HistoryPanel';
@@ -12,11 +12,11 @@ type Props = {
   onRestored: (path: string) => void;
 
   settingsOpen: boolean;
-  userName: string;
-  userEmail: string;
+  user: User;
   onCloseSettings: () => void;
   onPreviewSettings: (settings: UserSettings) => void;
   onSettingsSaved: (settings: UserSettings, name: string) => void;
+  onUserChanged: (user: User) => void;
 
   vaultSettingsOpen: boolean;
   vault: Vault | null;
@@ -42,11 +42,11 @@ export function WorkspaceOverlays({
   onCloseHistory,
   onRestored,
   settingsOpen,
-  userName,
-  userEmail,
+  user,
   onCloseSettings,
   onPreviewSettings,
   onSettingsSaved,
+  onUserChanged,
   vaultSettingsOpen,
   vault,
   onCloseVaultSettings,
@@ -73,11 +73,11 @@ export function WorkspaceOverlays({
       )}
       {settingsOpen && (
         <SettingsDialog
-          userName={userName}
-          userEmail={userEmail}
+          user={user}
           onClose={onCloseSettings}
           onPreview={onPreviewSettings}
           onSaved={onSettingsSaved}
+          onUserChanged={onUserChanged}
         />
       )}
       {vaultSettingsOpen && vault && (

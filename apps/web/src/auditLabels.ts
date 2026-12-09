@@ -6,6 +6,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'user.login_failed': 'Неудачный вход',
   'user.logout': 'Выход',
   'user.password_change': 'Смена пароля',
+  'user.avatar.update': 'Обновление аватара',
+  'user.avatar.delete': 'Удаление аватара',
   'workspace.create': 'Создание организации',
   'workspace.delete': 'Удаление организации',
   'workspace.invite.create': 'Приглашение в организацию',
@@ -32,6 +34,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'system.mail.test': 'Тестовое письмо',
   'system.settings.update': 'Изменение настроек системы',
   'system.sessions.revoke': 'Отзыв сессий',
+  'system.user.create': 'Создание пользователя',
   'system.user.role': 'Права администратора',
   'system.workspace.delete': 'Удаление организации администратором',
 };

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, describeError } from '../api';
 import type { VaultAccessInfo, VaultMember } from '../types';
 import { IconSpinner, PlusIcon, XIcon } from '../icons';
+import { AvatarContent } from './AvatarContent';
 import { Modal } from './Modal';
 import { TERMS } from '../i18n';
 
@@ -64,7 +65,13 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
     if (!user) return;
     setMembers((current) => [
       ...current,
-      { userId: user.id, name: user.name, email: user.email, role: addRole },
+      {
+        userId: user.id,
+        name: user.name,
+        email: user.email,
+        avatarUpdatedAt: user.avatarUpdatedAt,
+        role: addRole,
+      },
     ]);
     setAddUserId('');
   }
@@ -180,7 +187,9 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
                 ) : (
                   members.map((member) => (
                     <div className="member-row" key={member.userId}>
-                      <span className="member-avatar">{member.name.slice(0, 2).toUpperCase()}</span>
+                      <span className="member-avatar">
+                        <AvatarContent person={member} />
+                      </span>
                       <span className="member-main">
                         <strong>{member.name}</strong>
                         <small>{member.email}</small>

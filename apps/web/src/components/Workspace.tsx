@@ -141,11 +141,13 @@ export function Workspace({
   route,
   navigate,
   onLogout,
+  onUserChange,
 }: {
   session: AuthSession;
   route: Route;
   navigate: (route: Route, options?: { replace?: boolean }) => void;
   onLogout: () => void | Promise<void>;
+  onUserChange: (user: AuthSession['user']) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [mainView, setMainView] = useState<
@@ -1748,6 +1750,8 @@ export function Workspace({
       <WorkspaceTopbar
         displayName={displayName}
         email={session.user.email}
+        userId={session.user.id}
+        avatarUpdatedAt={session.user.avatarUpdatedAt}
         isSystemAdmin={session.user.isSystemAdmin}
         menuOpen={menuOpen}
         mobileOpen={mobileNavOpen}
@@ -2430,14 +2434,17 @@ export function Workspace({
         }}
         onRestored={(path) => void handleRestored(path)}
         settingsOpen={settingsOpen}
-        userName={displayName}
-        userEmail={session.user.email}
+        user={{ ...session.user, name: displayName }}
         onCloseSettings={() => setSettingsOpen(false)}
         onPreviewSettings={setUserSettings}
         onSettingsSaved={(saved, name) => {
           setUserSettings(saved);
           setDisplayName(name);
           setToast('Настройки сохранены');
+        }}
+        onUserChanged={(user) => {
+          onUserChange(user);
+          setDisplayName(user.name);
         }}
         vaultSettingsOpen={vaultSettingsOpen}
         vault={activeVault}

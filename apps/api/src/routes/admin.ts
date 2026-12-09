@@ -103,9 +103,11 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
       isSystemAdmin: boolean;
       createdAt: string;
       workspaces: number;
+      avatarUpdatedAt: string | null;
     }>(
       `select u.id, u.name, u.email, u.is_system_admin as "isSystemAdmin",
               u.created_at as "createdAt",
+              u.avatar_updated_at as "avatarUpdatedAt",
               (select count(*)::int from memberships m where m.user_id = u.id) as workspaces
          from users u
         order by u.created_at asc`,
@@ -156,7 +158,13 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
     });
 
     return reply.status(201).send({
-      user: { id: userId, name: body.name, email: body.email, isSystemAdmin },
+      user: {
+        id: userId,
+        name: body.name,
+        email: body.email,
+        isSystemAdmin,
+        avatarUpdatedAt: null,
+      },
     });
   });
 

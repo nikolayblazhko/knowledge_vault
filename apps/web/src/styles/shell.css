@@ -114,6 +114,10 @@
   color: var(--on-accent);
   font-size: var(--fs-xs);
   font-weight: 700;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
 }
 
 .menu-backdrop {

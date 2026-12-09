@@ -93,6 +93,7 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
         email: body.email,
         name: body.name,
         isSystemAdmin,
+        avatarUpdatedAt: null,
       },
       workspaces: await workspacesFor(userId),
       capabilities: capabilitiesFor({ isSystemAdmin }, settings),
@@ -108,8 +109,12 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
       name: string;
       password_hash: string;
       isSystemAdmin: boolean;
+      avatarUpdatedAt: string | null;
     }>(
-      'select id, email, name, password_hash, is_system_admin as "isSystemAdmin" from users where email = $1',
+      `select id, email, name, password_hash, is_system_admin as "isSystemAdmin",
+              avatar_updated_at as "avatarUpdatedAt"
+         from users
+        where email = $1`,
       [body.email],
     );
 
@@ -132,6 +137,7 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
         email: user.email,
         name: user.name,
         isSystemAdmin: user.isSystemAdmin,
+        avatarUpdatedAt: user.avatarUpdatedAt,
       },
       workspaces: await workspacesFor(user.id),
       capabilities: capabilitiesFor(user, settings),

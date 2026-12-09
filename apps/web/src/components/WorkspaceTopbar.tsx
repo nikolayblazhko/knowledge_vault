@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { GearIcon, LogOutIcon, MenuIcon } from '../icons';
-import { initials } from '../utils';
 import { TERMS } from '../i18n';
+import { AvatarContent } from './AvatarContent';
 
 type Props = {
   displayName: string;
   email: string;
+  userId: string;
+  avatarUpdatedAt: string | null;
   isSystemAdmin: boolean;
   menuOpen: boolean;
   mobileOpen: boolean;
@@ -26,6 +28,8 @@ type Props = {
 export function WorkspaceTopbar({
   displayName,
   email,
+  userId,
+  avatarUpdatedAt,
   isSystemAdmin,
   menuOpen,
   mobileOpen,
@@ -72,14 +76,16 @@ export function WorkspaceTopbar({
 
       <div className="user-menu">
         <button className="avatar" onClick={onToggleMenu} title={email}>
-          {initials(displayName)}
+          <AvatarContent person={{ id: userId, name: displayName, avatarUpdatedAt }} />
         </button>
         {menuOpen && (
           <>
             <div className="menu-backdrop" onClick={onCloseMenu} />
             <div className="menu">
               <div className="menu-user">
-                <span className="menu-avatar">{initials(displayName)}</span>
+                <span className="menu-avatar">
+                  <AvatarContent person={{ id: userId, name: displayName, avatarUpdatedAt }} />
+                </span>
                 <span className="menu-user-text">
                   <b>{displayName}</b>
                   <span>{email}</span>

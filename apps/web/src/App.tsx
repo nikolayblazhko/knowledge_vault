@@ -165,6 +165,9 @@ export function App() {
         setRoute(HOME);
         setSession(null);
       }}
+      onUserChange={(user) =>
+        setSession((current) => (current ? { ...current, user } : current))
+      }
     />
   );
 }

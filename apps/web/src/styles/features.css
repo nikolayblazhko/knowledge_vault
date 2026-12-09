@@ -152,6 +152,15 @@
   color: var(--accent);
   font-size: var(--fs-xs);
   font-weight: 700;
+  overflow: hidden;
+}
+
+.avatar-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
 
 .member-main {
@@ -737,6 +746,7 @@
   color: var(--accent);
   font-size: var(--fs-xs);
   font-weight: 700;
+  overflow: hidden;
 }
 
 .menu-user-text {

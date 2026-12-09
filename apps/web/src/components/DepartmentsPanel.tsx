@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, describeError } from '../api';
 import type { Department, DepartmentMember, WorkspaceMember } from '../types';
 import { IconSpinner, PlusIcon } from '../icons';
+import { AvatarContent } from './AvatarContent';
 import { ConfirmDialog } from './ConfirmDialog';
 import { pluralRu } from '../utils';
 import { TERMS } from '../i18n';
@@ -206,7 +207,7 @@ export function DepartmentsPanel({ workspaceId, members, canManage }: Props) {
                       {departmentMembers.map((member) => (
                         <div className="member-row" key={member.id}>
                           <span className="member-avatar">
-                            {member.name.slice(0, 2).toUpperCase()}
+                            <AvatarContent person={member} />
                           </span>
                           <span className="member-main">
                             <strong>{member.name}</strong>

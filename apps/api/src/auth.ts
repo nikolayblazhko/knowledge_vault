@@ -24,6 +24,7 @@ export type SessionUser = {
   email: string;
   name: string;
   isSystemAdmin: boolean;
+  avatarUpdatedAt: string | null;
 };
 
 export type WorkspaceSummary = {
@@ -69,7 +70,8 @@ export async function currentUser(
   const token = request.cookies[SESSION_COOKIE];
   if (!token) return null;
   return one<SessionUser>(
-    `select u.id, u.email, u.name, u.is_system_admin as "isSystemAdmin"
+    `select u.id, u.email, u.name, u.is_system_admin as "isSystemAdmin",
+            u.avatar_updated_at as "avatarUpdatedAt"
        from sessions s
        join users u on u.id = s.user_id
       where s.token_hash = $1 and s.expires_at > now()`,

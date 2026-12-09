@@ -1,18 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, describeError } from '../api';
+import { prepareAvatar } from '../avatar';
 import { Modal } from './Modal';
 import { MODE_LABELS, TERMS } from '../i18n';
-import type { UserSettings } from '../types';
+import type { User, UserSettings } from '../types';
 import { IconSpinner, XIcon } from '../icons';
+import { AvatarContent } from './AvatarContent';
 
 type Section = 'profile' | 'appearance' | 'editor' | 'about';
 
 type Props = {
-  userName: string;
-  userEmail: string;
+  user: User;
   onClose: () => void;
   onPreview: (settings: UserSettings) => void;
   onSaved: (settings: UserSettings, name: string) => void;
+  onUserChanged: (user: User) => void;
 };
 
 const SECTIONS: { id: Section; label: string }[] = [
@@ -22,7 +24,9 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: 'about', label: 'О приложении' },
 ];
 
-export function SettingsDialog({ userName, userEmail, onClose, onPreview, onSaved }: Props) {
+export function SettingsDialog({ user, onClose, onPreview, onSaved, onUserChanged }: Props) {
+  const userName = user.name;
+  const userEmail = user.email;
   const [section, setSection] = useState<Section>('profile');
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [initial, setInitial] = useState<UserSettings | null>(null);
@@ -39,6 +43,10 @@ export function SettingsDialog({ userName, userEmail, onClose, onPreview, onSave
   const [currentPassword, setCurrentPassword] = useState('');
   const [nextPassword, setNextPassword] = useState('');
   const [passwordBusy, setPasswordBusy] = useState(false);
+
+  const [avatarUpdatedAt, setAvatarUpdatedAt] = useState(user.avatarUpdatedAt);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,6 +134,46 @@ export function SettingsDialog({ userName, userEmail, onClose, onPreview, onSave
     }
   }
 
+  async function applyAvatar(file: File | undefined) {
+    if (!file || avatarBusy) return;
+    setAvatarBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      let blob: Blob;
+      try {
+        blob = await prepareAvatar(file);
+      } catch {
+        throw new Error('Не удалось обработать изображение. Выберите файл JPG, PNG или WebP.');
+      }
+      const result = await api.uploadAvatar(blob);
+      setAvatarUpdatedAt(result.user.avatarUpdatedAt);
+      onUserChanged({ ...user, ...result.user });
+      setNotice('Аватар обновлён');
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  async function removeAvatar() {
+    if (avatarBusy) return;
+    setAvatarBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await api.deleteAvatar();
+      setAvatarUpdatedAt(result.user.avatarUpdatedAt);
+      onUserChanged({ ...user, ...result.user });
+      setNotice('Аватар удалён');
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
   function close() {
     if (initial) onPreview(initial);
     onClose();
@@ -180,6 +228,54 @@ export function SettingsDialog({ userName, userEmail, onClose, onPreview, onSave
                     <span>Email</span>
                     <input value={userEmail} readOnly disabled />
                   </label>
+
+                  <div className="settings-avatar">
+                    <span className="settings-avatar-preview">
+                      <AvatarContent
+                        person={{
+                          id: user.id,
+                          name: profileName.trim() || userName,
+                          avatarUpdatedAt,
+                        }}
+                      />
+                    </span>
+                    <div className="settings-avatar-actions">
+                      <strong>Аватар</strong>
+                      <div className="settings-avatar-buttons">
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => avatarInputRef.current?.click()}
+                          disabled={avatarBusy}
+                        >
+                          {avatarBusy && <IconSpinner className="spin" />}
+                          {avatarUpdatedAt ? 'Заменить' : 'Загрузить'}
+                        </button>
+                        {avatarUpdatedAt && (
+                          <button
+                            type="button"
+                            className="btn ghost"
+                            onClick={() => void removeAvatar()}
+                            disabled={avatarBusy}
+                          >
+                            Удалить
+                          </button>
+                        )}
+                      </div>
+                      <p className="settings-hint">JPG, PNG или WebP до 2 МБ.</p>
+                      <input
+                        ref={avatarInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        hidden
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          event.target.value = '';
+                          void applyAvatar(file);
+                        }}
+                      />
+                    </div>
+                  </div>
 
                   <h3 className="settings-subhead">Смена пароля</h3>
                   <label className="field">

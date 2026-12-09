@@ -178,8 +178,14 @@ export default async function settingsRoutes(app: FastifyInstance) {
     const user = await requireUser(request);
     const body = parseInput(profileSchema, request.body);
 
-    const updated = await one<{ id: string; email: string; name: string }>(
-      'update users set name = $2 where id = $1 returning id, email, name',
+    const updated = await one<{
+      id: string;
+      email: string;
+      name: string;
+      avatarUpdatedAt: string | null;
+    }>(
+      `update users set name = $2 where id = $1
+        returning id, email, name, avatar_updated_at as "avatarUpdatedAt"`,
       [user.id, body.name],
     );
 
