@@ -12,6 +12,7 @@ export type Workspace = {
   role: string;
   kind: 'personal' | 'organization';
   vaultsCount?: number;
+  pendingInvitations?: number;
 };
 
 export type Capabilities = {

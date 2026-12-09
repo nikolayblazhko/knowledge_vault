@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { Route } from '@playwright/test';
 import { CREDENTIALS_MISSING, email, ensureWorkspaceShell, login, password } from './helpers';
 
 test.skip(!email || !password, CREDENTIALS_MISSING);
@@ -25,6 +26,25 @@ const pending = [
 test('pending invitations are listed and can be revoked', async ({ page }) => {
   const revoked: string[] = [];
 
+  // Каждой организации, где пользователь администратор, сервер отдаёт два
+  // ожидающих приглашения — из этого счётчика рисуется бейдж в списке.
+  const patchSession = async (route: Route) => {
+    const response = await route.fetch();
+    const payload = (await response.json()) as {
+      workspaces?: Array<Record<string, unknown>>;
+    };
+    const spaces = Array.isArray(payload.workspaces) ? payload.workspaces : [];
+    payload.workspaces = spaces.map((space) => {
+      const managed = space.role === 'owner' || space.role === 'admin';
+      return space.kind === 'organization' && managed
+        ? { ...space, pendingInvitations: 2 }
+        : space;
+    });
+    await route.fulfill({ response, json: payload });
+  };
+  await page.route('**/api/me', patchSession);
+  await page.route('**/api/auth/login', patchSession);
+
   await page.route('**/api/workspaces/*/members', (route) =>
     route.fulfill({
       json: {
@@ -43,10 +63,13 @@ test('pending invitations are listed and can be revoked', async ({ page }) => {
     const request = route.request();
     const method = request.method();
     if (method === 'GET') {
-      return route.fulfill({ json: { invitations: pending } });
+      return route.fulfill({
+        json: { invitations: pending.filter((item) => !revoked.includes(item.id)) },
+      });
     }
     if (method === 'DELETE') {
-      revoked.push(request.url());
+      const id = request.url().split('/').pop() ?? '';
+      revoked.push(id);
       return route.fulfill({ json: { ok: true } });
     }
     return route.fulfill({ status: 200, json: {} });
@@ -57,10 +80,54 @@ test('pending invitations are listed and can be revoked', async ({ page }) => {
 
   await page.locator('.avatar').click();
   await page.getByRole('button', { name: 'Пространства и организации' }).click();
+
+  // Бейдж ожидающих приглашений есть только у организаций с правами админа.
+  const orgBadges = page.locator('.org-pending-badge');
+  await expect(orgBadges.first()).toBeVisible();
+  await expect(orgBadges.first()).toHaveText('2');
+  await expect(orgBadges.first()).toHaveAttribute(
+    'title',
+    '2 приглашения ожидают ответа',
+  );
+  const personalRow = page
+    .locator('.org-list-row')
+    .filter({ has: page.locator('.org-list-icon.personal') });
+  await expect(personalRow.locator('.org-pending-badge')).toHaveCount(0);
+
+  const badgeBox = await orgBadges.first().boundingBox();
+  const rowBox = await page
+    .locator('.org-list-row')
+    .filter({ has: page.locator('.org-pending-badge') })
+    .first()
+    .boundingBox();
+  expect(badgeBox && rowBox).toBeTruthy();
+  expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 0.5);
+  expect(badgeBox!.height).toBeGreaterThan(14);
+
   await page.getByRole('button', { name: 'Администрирование организации' }).click();
   await expect(page.locator('.org-admin-page')).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Участники' }).click();
+  // Счётчик виден на вкладке «Участники» ещё до её открытия.
+  const membersTab = page.getByRole('tab', { name: 'Участники' });
+  const tabCount = membersTab.locator('.tab-count');
+  await expect(tabCount).toHaveText('2');
+  await expect(tabCount).toHaveAttribute(
+    'title',
+    '2 приглашения ожидают ответа',
+  );
+  // Внутри flex-вкладки inline-flex бейдж блочно выравнивается, но остаётся пилюлей.
+  const tabCountStyle = await tabCount.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { display: style.display, radius: style.borderTopLeftRadius, background: style.backgroundColor };
+  });
+  expect(['flex', 'inline-flex']).toContain(tabCountStyle.display);
+  expect(tabCountStyle.radius).toBe('999px');
+  expect(tabCountStyle.background).not.toBe('rgba(0, 0, 0, 0)');
+  const tabCountBox = await tabCount.boundingBox();
+  expect(tabCountBox!.height).toBeGreaterThanOrEqual(14);
+  expect(tabCountBox!.height).toBeLessThanOrEqual(17);
+
+  await membersTab.click();
 
   const section = page.locator('.pending-invites');
   await expect(section).toBeVisible();
@@ -80,6 +147,13 @@ test('pending invitations are listed and can be revoked', async ({ page }) => {
 
   await expect(rows).toHaveCount(1);
   await expect(section).not.toContainText('pending.one@example.com');
+  await expect(tabCount).toHaveText('1');
   expect(revoked).toHaveLength(1);
-  expect(revoked[0]).toContain('/invitations/11111111-1111-4111-8111-111111111111');
+  expect(revoked[0]).toBe('11111111-1111-4111-8111-111111111111');
+
+  // Отзыв обновляет счётчик и в списке организаций — без перезагрузки страницы.
+  await page.getByRole('button', { name: '← Назад' }).click();
+  await page.locator('.avatar').click();
+  await page.getByRole('button', { name: 'Пространства и организации' }).click();
+  await expect(page.locator('.org-pending-badge', { hasText: '1' })).toHaveCount(1);
 });

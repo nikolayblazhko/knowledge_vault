@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, describeError } from '../api';
 import type { PendingInvitation, Workspace, WorkspaceInvitation, WorkspaceMember } from '../types';
-import { formatDateTime } from '../utils';
+import { formatDateTime, pluralRu } from '../utils';
 import { IconSpinner, PlusIcon, XIcon } from '../icons';
 import { DepartmentsPanel } from './DepartmentsPanel';
 import { AccessPoliciesPanel } from './AccessPoliciesPanel';
@@ -15,6 +15,7 @@ type Props = {
   onDeleted: (workspaces: Workspace[]) => void;
   variant?: 'modal' | 'page';
   onConnectVault?: () => void;
+  onPendingCountChange?: (workspaceId: string, count: number) => void;
 };
 
 type Tab = 'overview' | 'access' | 'members' | 'departments' | 'settings';
@@ -33,6 +34,7 @@ export function WorkspaceMembersDialog({
   onDeleted,
   variant = 'modal',
   onConnectVault,
+  onPendingCountChange,
 }: Props) {
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,6 +55,14 @@ export function WorkspaceMembersDialog({
     ? `${window.location.origin}${invitation.path}`
     : '';
 
+  const applyPending = useCallback(
+    (next: PendingInvitation[]) => {
+      setPending(next);
+      onPendingCountChange?.(workspace.id, next.length);
+    },
+    [onPendingCountChange, workspace.id],
+  );
+
   const loadPending = useCallback(async () => {
     if (!canManage) {
       setPending([]);
@@ -60,12 +70,12 @@ export function WorkspaceMembersDialog({
     }
     try {
       const response = await api.workspaceInvitations(workspace.id);
-      setPending(Array.isArray(response.invitations) ? response.invitations : []);
+      applyPending(Array.isArray(response.invitations) ? response.invitations : []);
     } catch {
       // The list is optional: older APIs do not expose it yet.
-      setPending([]);
+      applyPending([]);
     }
-  }, [canManage, workspace.id]);
+  }, [applyPending, canManage, workspace.id]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -111,7 +121,7 @@ export function WorkspaceMembersDialog({
     setError(null);
     try {
       await api.revokeWorkspaceInvitation(workspace.id, item.id);
-      setPending((current) => current.filter((entry) => entry.id !== item.id));
+      applyPending(pending.filter((entry) => entry.id !== item.id));
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -195,7 +205,17 @@ export function WorkspaceMembersDialog({
       <div className="org-tabs" role="tablist" aria-label={`Разделы ${TERMS.organizationGenitive}`}>
         <button role="tab" aria-selected={tab === 'overview'} className={tab === 'overview' ? 'active' : ''} onClick={() => setTab('overview')}>Обзор</button>
         <button role="tab" aria-selected={tab === 'access'} className={tab === 'access' ? 'active' : ''} onClick={() => setTab('access')}>Доступ</button>
-        <button role="tab" aria-selected={tab === 'members'} className={tab === 'members' ? 'active' : ''} onClick={() => setTab('members')}>Участники</button>
+        <button role="tab" aria-selected={tab === 'members'} className={tab === 'members' ? 'active' : ''} onClick={() => setTab('members')}>
+          Участники
+          {canManage && pending.length > 0 && (
+            <span
+              className="tab-count"
+              title={`${pending.length} ${pluralRu(pending.length, 'приглашение', 'приглашения', 'приглашений')} ожидают ответа`}
+            >
+              {pending.length}
+            </span>
+          )}
+        </button>
         <button role="tab" aria-selected={tab === 'departments'} className={tab === 'departments' ? 'active' : ''} onClick={() => setTab('departments')}>Отделы</button>
         <button role="tab" aria-selected={tab === 'settings'} className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>Настройки</button>
       </div>

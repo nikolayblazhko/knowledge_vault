@@ -1373,6 +1373,19 @@ export function Workspace({
     [],
   );
 
+  const handlePendingCountChange = useCallback(
+    (targetId: string, count: number) => {
+      setWorkspaces((previous) =>
+        previous.map((workspace) =>
+          workspace.id === targetId && workspace.pendingInvitations !== count
+            ? { ...workspace, pendingInvitations: count }
+            : workspace,
+        ),
+      );
+    },
+    [setWorkspaces],
+  );
+
   const handleConnected = useCallback((vault: Vault) => {
     setVaults((previous) =>
       previous.some((item) => item.id === vault.id)
@@ -1645,6 +1658,7 @@ export function Workspace({
               onDeleted={handleWorkspaceDeleted}
               variant="page"
               onConnectVault={() => setConnectOpen(true)}
+              onPendingCountChange={handlePendingCountChange}
             />
           </div>
         ) : (
@@ -2028,6 +2042,7 @@ export function Workspace({
               }}
               onDeleted={handleWorkspaceDeleted}
               onConnectVault={() => setConnectOpen(true)}
+              onPendingCountChange={handlePendingCountChange}
             />
           ) : (
             <>

@@ -2,6 +2,7 @@ import type { Workspace } from '../types';
 import { Modal } from './Modal';
 import { GearIcon, PlusIcon, XIcon } from '../icons';
 import { TERMS } from '../i18n';
+import { pluralRu } from '../utils';
 
 type Props = {
   workspaces: Workspace[];
@@ -42,6 +43,10 @@ export function OrganizationsDialog({
             const isOrganization = workspace.kind === 'organization';
             const canAdmin =
               isOrganization && (workspace.role === 'owner' || workspace.role === 'admin');
+            const pendingCount =
+              canAdmin && typeof workspace.pendingInvitations === 'number'
+                ? workspace.pendingInvitations
+                : 0;
             return (
               <div
                 className={`org-list-row${workspace.id === currentWorkspaceId ? ' current' : ''}`}
@@ -60,6 +65,15 @@ export function OrganizationsDialog({
                       : ''}
                   </small>
                 </span>
+                {pendingCount > 0 && (
+                  <span
+                    className="org-pending-badge"
+                    title={`${pendingCount} ${pluralRu(pendingCount, 'приглашение', 'приглашения', 'приглашений')} ожидают ответа`}
+                    aria-label={`${pendingCount} ${pluralRu(pendingCount, 'приглашение', 'приглашения', 'приглашений')} ожидают ответа`}
+                  >
+                    {pendingCount}
+                  </span>
+                )}
                 {workspace.id !== currentWorkspaceId && (
                   <button className="btn" onClick={() => onOpen(workspace.id)}>Открыть</button>
                 )}
