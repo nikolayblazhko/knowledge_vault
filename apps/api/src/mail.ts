@@ -128,6 +128,107 @@ function mailTransport(settings: StoredMailSettings) {
   });
 }
 
+export const ROLE_MAIL_LABELS: Record<string, string> = {
+  admin: 'Администратор',
+  editor: 'Редактор',
+  viewer: 'Читатель',
+};
+
+export type InvitationMailInput = {
+  to: string;
+  workspaceName: string;
+  inviterName: string;
+  role: string;
+  link: string;
+  expiresAt: Date;
+};
+
+export type MailDelivery =
+  | { sent: true }
+  | { sent: false; reason: 'not_configured' }
+  | { sent: false; reason: 'failed'; error: string };
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatExpiry(date: Date): string {
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Europe/Moscow',
+  }).format(date);
+}
+
+export function invitationMail(input: InvitationMailInput): {
+  subject: string;
+  text: string;
+  html: string;
+} {
+  const role = ROLE_MAIL_LABELS[input.role] ?? input.role;
+  const expires = formatExpiry(input.expiresAt);
+  const subject = `Приглашение в организацию «${input.workspaceName}»`;
+
+  const text = [
+    `${input.inviterName} приглашает вас в организацию «${input.workspaceName}» в Vault.`,
+    '',
+    `Роль: ${role}`,
+    `Ссылка: ${input.link}`,
+    '',
+    `Ссылка действует до ${expires} (МСК) и срабатывает один раз.`,
+    'Если вы не ожидали это письмо, просто проигнорируйте его.',
+  ].join('\n');
+
+  const html = [
+    '<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;',
+    'font-size:15px;line-height:1.6;color:#1f2933;max-width:520px">',
+    `<p><strong>${escapeHtml(input.inviterName)}</strong> приглашает вас в организацию`,
+    ` «${escapeHtml(input.workspaceName)}» в Vault.</p>`,
+    `<p>Роль: <strong>${escapeHtml(role)}</strong></p>`,
+    `<p><a href="${escapeHtml(input.link)}"`,
+    ' style="display:inline-block;padding:10px 18px;border-radius:8px;',
+    'background:#0f766e;color:#ffffff;text-decoration:none">Принять приглашение</a></p>',
+    `<p style="color:#52606d;font-size:13px">Ссылка действует до ${escapeHtml(expires)} (МСК)`,
+    ' и срабатывает один раз. Если вы не ожидали это письмо, просто проигнорируйте его.</p>',
+    '</div>',
+  ].join('');
+
+  return { subject, text, html };
+}
+
+/** Sends an invitation email. Never throws: the caller keeps the link as a fallback. */
+export async function sendInvitationMail(input: InvitationMailInput): Promise<MailDelivery> {
+  const { settings } = await readStored();
+  if (!settings.host || !settings.fromAddress) {
+    return { sent: false, reason: 'not_configured' };
+  }
+
+  let transport: ReturnType<typeof nodemailer.createTransport> | null = null;
+  try {
+    transport = mailTransport(settings);
+    const message = invitationMail(input);
+    await transport.sendMail({
+      from: settings.fromName
+        ? { name: settings.fromName, address: settings.fromAddress }
+        : settings.fromAddress,
+      to: input.to,
+      subject: message.subject,
+      text: message.text,
+      html: message.html,
+    });
+    return { sent: true };
+  } catch (error) {
+    return { sent: false, reason: 'failed', error: (error as Error).message };
+  } finally {
+    transport?.close();
+  }
+}
+
 export async function sendTestMail(to: string): Promise<void> {
   const { settings } = await readStored();
   if (!settings.host || !settings.fromAddress) {

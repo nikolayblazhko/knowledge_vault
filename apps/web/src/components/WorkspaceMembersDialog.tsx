@@ -37,6 +37,7 @@ export function WorkspaceMembersDialog({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [inviteRole, setInviteRole] = useState<'admin' | 'editor' | 'viewer'>('editor');
+  const [inviteEmail, setInviteEmail] = useState('');
   const [invitation, setInvitation] = useState<WorkspaceInvitation | null>(null);
   const [inviteBusy, setInviteBusy] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState('');
@@ -68,10 +69,16 @@ export function WorkspaceMembersDialog({
 
   async function createInvite() {
     if (!canManage || inviteBusy) return;
+    const email = inviteEmail.trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError('Укажите корректный адрес почты');
+      return;
+    }
     setInviteBusy(true);
     setError(null);
     try {
-      setInvitation(await api.inviteToWorkspace(workspace.id, inviteRole));
+      setInvitation(await api.inviteToWorkspace(workspace.id, inviteRole, email || undefined));
+      setInviteEmail('');
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -198,23 +205,45 @@ export function WorkspaceMembersDialog({
         <>
           {canManage && (
             <section className="members-invite">
-              <div className="members-section-title">Пригласить по ссылке</div>
+              <div className="members-section-title">Пригласить</div>
               <div className="members-invite-row">
-                <select value={inviteRole} onChange={(event) => setInviteRole(event.target.value as typeof inviteRole)}>
+                <input
+                  className="members-invite-email"
+                  type="email"
+                  value={inviteEmail}
+                  onChange={(event) => setInviteEmail(event.target.value)}
+                  placeholder="Почта (необязательно)"
+                  aria-label="Почта приглашаемого"
+                />
+                <select value={inviteRole} onChange={(event) => setInviteRole(event.target.value as typeof inviteRole)} aria-label="Роль приглашаемого">
                   <option value="editor">Редактор</option>
                   <option value="viewer">Читатель</option>
                   <option value="admin">Администратор</option>
                 </select>
                 <button className="btn primary" onClick={() => void createInvite()} disabled={inviteBusy}>
                   {inviteBusy && <IconSpinner className="spin" />}
-                  Создать ссылку
+                  {inviteEmail.trim() ? 'Пригласить' : 'Создать ссылку'}
                 </button>
               </div>
               {invitation && (
                 <div className="members-link">
-                  <input readOnly value={inviteLink} onFocus={(event) => event.target.select()} />
+                  <input readOnly value={inviteLink} onFocus={(event) => event.target.select()} aria-label="Ссылка-приглашение" />
                   <button className="btn" onClick={() => void copyLink()}>Копировать</button>
-                  <small>Одноразовая ссылка, действует 7 дней.</small>
+                  {invitation.mail?.sent ? (
+                    <small className="members-mail-status ok">
+                      Письмо отправлено на {invitation.email}. Ссылка ниже — на случай, если письмо не дойдёт.
+                    </small>
+                  ) : invitation.mail?.reason === 'not_configured' ? (
+                    <small className="members-mail-status">
+                      Почта не настроена — передайте ссылку вручную.
+                    </small>
+                  ) : invitation.mail?.reason === 'failed' ? (
+                    <small className="members-mail-status error">
+                      Не удалось отправить письмо{invitation.mail.error ? `: ${invitation.mail.error}` : ''}. Скопируйте ссылку и передайте вручную.
+                    </small>
+                  ) : (
+                    <small>Одноразовая ссылка, действует 7 дней.</small>
+                  )}
                 </div>
               )}
             </section>

@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import { z } from 'zod';
@@ -13,6 +13,7 @@ import {
 import { newSessionToken, sha256 } from '../crypto.js';
 import { workspaceSlug } from '../slug.js';
 import { loadInstanceSettings } from '../instanceSettings.js';
+import { sendInvitationMail } from '../mail.js';
 import { vaultDir } from '../storage.js';
 
 const createSchema = z.object({
@@ -21,7 +22,25 @@ const createSchema = z.object({
 
 const inviteSchema = z.object({
   role: z.enum(['admin', 'editor', 'viewer']).default('editor'),
+  email: z.string().trim().email('Укажите корректный адрес почты').max(254).optional(),
 });
+
+const INVITE_HOURLY_LIMIT = 20;
+
+function requestBaseUrl(request: FastifyRequest): string {
+  const origin = request.headers.origin;
+  if (origin) {
+    try {
+      const url = new URL(origin);
+      if (url.protocol === 'http:' || url.protocol === 'https:') return url.origin;
+    } catch {
+      // Fall through to the proxy headers.
+    }
+  }
+  const forwarded = request.headers['x-forwarded-proto'];
+  const proto = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]?.trim() || 'https';
+  return `${proto}://${request.headers.host ?? 'localhost'}`;
+}
 
 const memberRoleSchema = z.object({
   role: z.enum(['admin', 'editor', 'viewer']),
@@ -129,9 +148,25 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
   app.post('/workspaces/:workspaceId/invitations', async (request, reply) => {
     const user = await requireUser(request);
     const { workspaceId } = request.params as { workspaceId: string };
-    await organization(user.id, workspaceId);
+    const workspace = await organization(user.id, workspaceId);
     await requireWorkspaceRole(user.id, workspaceId, 'admin');
     const body = parseInput(inviteSchema, request.body);
+    const role = body.role ?? 'editor';
+
+    const recent = await one<{ count: number }>(
+      `select count(*)::int as count
+         from workspace_invitations
+        where created_by = $1 and created_at > now() - interval '1 hour'`,
+      [user.id],
+    );
+    if ((recent?.count ?? 0) >= INVITE_HOURLY_LIMIT) {
+      throw new HttpError(
+        429,
+        'Слишком много приглашений за последний час. Попробуйте позже.',
+        'invite_rate_limited',
+      );
+    }
+
     const token = newSessionToken();
     const expiresAt = new Date(Date.now() + 7 * 86_400_000);
 
@@ -139,17 +174,43 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
       `insert into workspace_invitations
          (id, workspace_id, token_hash, role, created_by, expires_at)
        values ($1, $2, $3, $4, $5, $6)`,
-      [crypto.randomUUID(), workspaceId, sha256(token), body.role, user.id, expiresAt],
+      [crypto.randomUUID(), workspaceId, sha256(token), role, user.id, expiresAt],
     );
+
+    const delivery = body.email
+      ? await sendInvitationMail({
+          to: body.email,
+          workspaceName: workspace.name,
+          inviterName: user.name,
+          role,
+          link: `${requestBaseUrl(request)}/invite/${token}`,
+          expiresAt,
+        })
+      : null;
+
     await logAudit(request, user.id, 'workspace.invite.create', 'workspace', {
-      role: body.role,
+      role,
+      ...(body.email ? { email: body.email } : {}),
+      ...(delivery ? { mail: delivery.sent ? 'sent' : delivery.reason } : {}),
     }, workspaceId);
 
     return reply.status(201).send({
       token,
-      role: body.role,
+      role,
       expiresAt: expiresAt.toISOString(),
       path: `/invite/${token}`,
+      email: body.email ?? null,
+      mail: delivery
+        ? delivery.sent
+          ? { sent: true }
+          : {
+              sent: false,
+              reason: delivery.reason,
+              ...(delivery.reason === 'failed'
+                ? { error: delivery.error.slice(0, 200) }
+                : {}),
+            }
+        : null,
     });
   });
 

@@ -246,11 +246,17 @@ export type WorkspaceMember = {
   role: 'owner' | 'admin' | 'editor' | 'viewer';
 };
 
+export type InvitationMailStatus =
+  | { sent: true }
+  | { sent: false; reason: 'not_configured' | 'failed'; error?: string };
+
 export type WorkspaceInvitation = {
   token: string;
   path: string;
   role: 'admin' | 'editor' | 'viewer';
   expiresAt: string;
+  email?: string | null;
+  mail?: InvitationMailStatus | null;
 };
 
 

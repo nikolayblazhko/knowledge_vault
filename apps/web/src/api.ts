@@ -303,10 +303,14 @@ export const api = {
   workspaceMembers: (workspaceId: string) =>
     request<{ members: WorkspaceMember[] }>(`/workspaces/${workspaceId}/members`),
 
-  inviteToWorkspace: (workspaceId: string, role: 'admin' | 'editor' | 'viewer') =>
+  inviteToWorkspace: (
+    workspaceId: string,
+    role: 'admin' | 'editor' | 'viewer',
+    email?: string,
+  ) =>
     request<WorkspaceInvitation>(`/workspaces/${workspaceId}/invitations`, {
       method: 'POST',
-      body: JSON.stringify({ role }),
+      body: JSON.stringify({ role, ...(email ? { email } : {}) }),
     }),
 
   acceptInvitation: (token: string) =>
