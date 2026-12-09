@@ -4,7 +4,15 @@ import { IconSpinner } from '../icons';
 import type { Session } from '../types';
 import { TERMS } from '../i18n';
 
-export function Login({ onAuth }: { onAuth: (session: Session) => void }) {
+export function Login({
+  onAuth,
+  passwordMinLength = 8,
+  domainHint = null,
+}: {
+  onAuth: (session: Session) => void;
+  passwordMinLength?: number;
+  domainHint?: string | null;
+}) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -90,6 +98,12 @@ export function Login({ onAuth }: { onAuth: (session: Session) => void }) {
           />
         </label>
 
+        {mode === 'register' && domainHint && (
+          <p className="auth-note auth-domain-hint">
+            Регистрация доступна с почтой: {domainHint}
+          </p>
+        )}
+
         <label className="field">
           <span>Пароль</span>
           <input
@@ -97,9 +111,13 @@ export function Login({ onAuth }: { onAuth: (session: Session) => void }) {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required
-            minLength={mode === 'register' ? 8 : 1}
+            minLength={mode === 'register' ? passwordMinLength : 1}
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            placeholder={mode === 'register' ? 'Минимум 8 символов' : '••••••••'}
+            placeholder={
+              mode === 'register'
+                ? `Минимум ${passwordMinLength} ${passwordMinLength === 1 ? 'символ' : passwordMinLength < 5 ? 'символа' : 'символов'}`
+                : '••••••••'
+            }
           />
         </label>
 

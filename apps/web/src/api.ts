@@ -9,6 +9,9 @@ import type {
   AdminOverview,
   AdminUser,
   AdminWorkspace,
+  InstanceInfo,
+  InstanceSettings,
+  InstanceSettingsPatch,
   MailSettings,
   MailSettingsInput,
   BackupInfo,
@@ -133,6 +136,8 @@ export type CreateNoteResult = {
 };
 
 export const api = {
+  instance: () => request<InstanceInfo>('/instance'),
+
   me: () => request<Session>('/me'),
 
   createWorkspace: (name: string) =>
@@ -158,6 +163,19 @@ export const api = {
     request<{ ok: true }>(`/admin/workspaces/${workspaceId}`, { method: 'DELETE' }),
 
   adminMail: () => request<{ settings: MailSettings }>('/admin/mail'),
+
+  adminSettings: () => request<{ settings: InstanceSettings }>('/admin/settings'),
+
+  saveAdminSettings: (patch: InstanceSettingsPatch) =>
+    request<{ settings: InstanceSettings }>('/admin/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+
+  revokeOtherSessions: () =>
+    request<{ ok: true; sessionsRevoked: number }>('/admin/sessions/revoke-others', {
+      method: 'POST',
+    }),
 
   saveAdminMail: (input: MailSettingsInput) =>
     request<{ settings: MailSettings }>('/admin/mail', {

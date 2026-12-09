@@ -9,7 +9,7 @@ type Props = {
   onClose: () => void;
   onOpen: (workspaceId: string) => void;
   onAdmin: (workspace: Workspace) => void;
-  onCreate: () => void;
+  onCreate?: () => void;
 };
 
 const ROLE_LABELS: Record<string, string> = {
@@ -79,9 +79,11 @@ export function OrganizationsDialog({
         </div>
 
         <div className="org-list-actions">
-          <button className="btn primary" onClick={onCreate}>
-            <PlusIcon /> Создать {TERMS.organizationAccusative}
-          </button>
+          {onCreate && (
+            <button className="btn primary" onClick={onCreate}>
+              <PlusIcon /> Создать {TERMS.organizationAccusative}
+            </button>
+          )}
           <button className="btn" onClick={onClose}>Закрыть</button>
         </div>
     </Modal>

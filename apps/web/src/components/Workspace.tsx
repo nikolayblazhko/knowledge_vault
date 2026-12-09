@@ -1612,6 +1612,8 @@ export function Workspace({
   const organizationWorkspaces = workspaces.filter(
     (workspace) => workspace.kind === 'organization',
   );
+  const canCreateOrganization =
+    session.capabilities.createOrganization || session.user.isSystemAdmin;
 
   if (!vaults.length) {
     return (
@@ -1651,7 +1653,9 @@ export function Workspace({
             workspaces={workspaces}
             workspaceId={workspaceId}
             onSwitchWorkspace={switchWorkspace}
-            onCreateWorkspace={() => setCreateWorkspaceOpen(true)}
+            onCreateWorkspace={
+              canCreateOrganization ? () => setCreateWorkspaceOpen(true) : undefined
+            }
             onOrganizations={() => setOrganizationsOpen(true)}
             onAdmin={showOrganizationAdmin}
             onConnect={() => setConnectOpen(true)}
@@ -1666,7 +1670,7 @@ export function Workspace({
             workspaceId={workspaceId}
           />
         )}
-        {createWorkspaceOpen && (
+        {createWorkspaceOpen && canCreateOrganization && (
           <CreateWorkspaceDialog
             onClose={() => setCreateWorkspaceOpen(false)}
             onCreated={handleWorkspaceCreated}
@@ -1685,10 +1689,14 @@ export function Workspace({
               setOrganizationsOpen(false);
               showOrganizationAdmin(workspace);
             }}
-            onCreate={() => {
-              setOrganizationsOpen(false);
-              setCreateWorkspaceOpen(true);
-            }}
+            onCreate={
+              canCreateOrganization
+                ? () => {
+                    setOrganizationsOpen(false);
+                    setCreateWorkspaceOpen(true);
+                  }
+                : undefined
+            }
           />
         )}
       </>
@@ -1751,7 +1759,9 @@ export function Workspace({
             behind={status?.behind ?? 0}
             onSwitchWorkspace={switchWorkspace}
             onSwitchVault={switchVault}
-            onCreateOrganization={() => setCreateWorkspaceOpen(true)}
+            onCreateOrganization={
+              canCreateOrganization ? () => setCreateWorkspaceOpen(true) : undefined
+            }
             onOrganizations={() => setOrganizationsOpen(true)}
             onAdmin={() => {
               if (currentWorkspace) showOrganizationAdmin(currentWorkspace);
@@ -2322,10 +2332,14 @@ export function Workspace({
           setOrganizationsOpen(false);
           openOrganizationAdmin(workspace);
         }}
-        onCreateOrganization={() => {
-          setOrganizationsOpen(false);
-          setCreateWorkspaceOpen(true);
-        }}
+        onCreateOrganization={
+          canCreateOrganization
+            ? () => {
+                setOrganizationsOpen(false);
+                setCreateWorkspaceOpen(true);
+              }
+            : undefined
+        }
       />
       <WorkspaceEditDialogs
         copySource={copySource}

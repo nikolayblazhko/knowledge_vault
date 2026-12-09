@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
 import { IconSpinner } from './icons';
-import type { AuthSession, Session } from './types';
+import type { AuthSession, InstanceInfo, Session } from './types';
 import { Login } from './components/Login';
 import { Workspace } from './components/Workspace';
 import { HOME, parseRoute, routeKey, urlFor, type Route } from './router';
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
+  const [instanceInfo, setInstanceInfo] = useState<InstanceInfo>({
+    registration: { enabled: true, domainHint: null },
+    passwordMinLength: 8,
+  });
   const [loading, setLoading] = useState(true);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [acceptingInvite, setAcceptingInvite] = useState(false);
@@ -44,6 +48,21 @@ export function App() {
   useEffect(() => {
     let cancelled = false;
     api
+      .instance()
+      .then((next) => {
+        if (!cancelled) setInstanceInfo(next);
+      })
+      .catch(() => {
+        // Keep conservative defaults when instance info is unavailable.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
       .me()
       .then((next) => {
         if (!cancelled) setSession(next);
@@ -72,7 +91,11 @@ export function App() {
         }
         window.history.replaceState({}, '', '/');
         setRoute(HOME);
-        setSession({ user: session.user, workspaces: result.workspaces });
+        setSession({
+          user: session.user,
+          workspaces: result.workspaces,
+          capabilities: session.capabilities,
+        });
       })
       .catch((err) => {
         if (!cancelled) setInviteError(err instanceof Error ? err.message : 'Не удалось принять приглашение');
@@ -95,7 +118,11 @@ export function App() {
   }
 
   const authed: AuthSession | null = session?.user
-    ? { user: session.user, workspaces: session.workspaces }
+    ? {
+        user: session.user,
+        workspaces: session.workspaces,
+        capabilities: session.capabilities,
+      }
     : null;
 
   if (inviteError) {
@@ -118,7 +145,13 @@ export function App() {
   }
 
   if (!authed) {
-    return <Login onAuth={setSession} />;
+    return (
+      <Login
+        onAuth={setSession}
+        passwordMinLength={instanceInfo.passwordMinLength}
+        domainHint={instanceInfo.registration.domainHint}
+      />
+    );
   }
 
   return (

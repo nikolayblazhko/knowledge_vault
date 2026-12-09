@@ -14,7 +14,7 @@ type Props = {
   behind: number;
   onSwitchWorkspace: (workspaceId: string) => void;
   onSwitchVault: (vaultId: string) => void;
-  onCreateOrganization: () => void;
+  onCreateOrganization?: () => void;
   onOrganizations: () => void;
   onAdmin: () => void;
   onConnect: () => void;
@@ -154,7 +154,9 @@ export function ContextSwitcher({
             {canAdmin && (
               <button onClick={() => { setOpen(false); onAdmin(); }}>Администрирование</button>
             )}
-            <button onClick={() => { setOpen(false); onCreateOrganization(); }}>Создать {TERMS.organizationAccusative}</button>
+            {onCreateOrganization && (
+              <button onClick={() => { setOpen(false); onCreateOrganization(); }}>Создать {TERMS.organizationAccusative}</button>
+            )}
           </div>
         </div>
       )}

@@ -7,7 +7,7 @@ type Props = {
   workspaces: Workspace[];
   workspaceId: string;
   onSwitchWorkspace: (workspaceId: string) => void;
-  onCreateWorkspace: () => void;
+  onCreateWorkspace?: () => void;
   onOrganizations: () => void;
   onAdmin: (workspace: Workspace) => void;
   onConnect: () => void;
@@ -52,14 +52,16 @@ export function WorkspaceEmpty({
               </option>
             ))}
           </select>
-          <button
-            className="icon-btn"
-            onClick={onCreateWorkspace}
-            title={`Создать ${TERMS.organizationAccusative}`}
-            aria-label={`Создать ${TERMS.organizationAccusative}`}
-          >
-            <PlusIcon />
-          </button>
+          {onCreateWorkspace && (
+            <button
+              className="icon-btn"
+              onClick={onCreateWorkspace}
+              title={`Создать ${TERMS.organizationAccusative}`}
+              aria-label={`Создать ${TERMS.organizationAccusative}`}
+            >
+              <PlusIcon />
+            </button>
+          )}
           <button
             className="icon-btn"
             onClick={onOrganizations}

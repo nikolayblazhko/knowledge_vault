@@ -14,8 +14,28 @@ export type Workspace = {
   vaultsCount?: number;
 };
 
-export type Session = { user: User | null; workspaces: Workspace[] };
-export type AuthSession = { user: User; workspaces: Workspace[] };
+export type Capabilities = {
+  createOrganization: boolean;
+};
+
+export type Session = {
+  user: User | null;
+  workspaces: Workspace[];
+  capabilities: Capabilities;
+};
+export type AuthSession = {
+  user: User;
+  workspaces: Workspace[];
+  capabilities: Capabilities;
+};
+
+export type InstanceInfo = {
+  registration: {
+    enabled: boolean;
+    domainHint: string | null;
+  };
+  passwordMinLength: number;
+};
 
 export type Vault = {
   id: string;
@@ -275,6 +295,20 @@ export type MailSettings = {
 
 export type MailSettingsInput = Omit<MailSettings, 'hasPassword' | 'updatedAt'> & {
   password?: string;
+};
+
+export type OrganizationCreation = 'everyone' | 'system_admins';
+
+export type InstanceSettings = {
+  registration: { allowedDomains: string[] };
+  organizationCreation: OrganizationCreation;
+  security: { passwordMinLength: number; sessionTtlDays: number };
+};
+
+export type InstanceSettingsPatch = {
+  registration?: { allowedDomains?: string[] };
+  organizationCreation?: OrganizationCreation;
+  security?: { passwordMinLength?: number; sessionTtlDays?: number };
 };
 
 export type BackupInfo = {

@@ -18,7 +18,7 @@ type Props = {
   onCloseOrganizations: () => void;
   onSwitchWorkspace: (id: string) => void;
   onAdminWorkspace: (workspace: Workspace) => void;
-  onCreateOrganization: () => void;
+  onCreateOrganization?: () => void;
 
 
 };
@@ -47,7 +47,7 @@ export function WorkspaceTeamDialogs({
           workspaceId={workspaceId}
         />
       )}
-      {createWorkspaceOpen && (
+      {createWorkspaceOpen && onCreateOrganization && (
         <CreateWorkspaceDialog
           onClose={onCloseCreateWorkspace}
           onCreated={onWorkspaceCreated}
