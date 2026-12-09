@@ -1,4 +1,5 @@
 import { query } from './db.js';
+import type { FastifyBaseLogger } from 'fastify';
 
 const SECRET_KEY = /pass(word)?|secret|token|hash|api[-_]?key|private[-_]?key/i;
 const MAX_STRING = 500;
@@ -67,6 +68,40 @@ export type AuditEntry = {
   meta: Record<string, unknown>;
   createdAt: string;
 };
+
+export type AuditRecord = {
+  actorId: string | null;
+  action: string;
+  entity: string;
+  meta?: Record<string, unknown>;
+  workspaceId?: string | null;
+  ip?: string | null;
+  ua?: string | null;
+  log?: FastifyBaseLogger;
+};
+
+/**
+ * Writes a single audit row. Unlike logAudit() it does not require an HTTP
+ * request, so background jobs (for example the backup scheduler) can log
+ * events with a null actor and no client address.
+ */
+export async function recordAudit(entry: AuditRecord): Promise<void> {
+  await query(
+    `insert into audit_log (workspace_id, actor_id, action, entity, meta, ip, ua)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      entry.workspaceId ?? null,
+      entry.actorId,
+      entry.action,
+      entry.entity,
+      JSON.stringify(entry.meta ?? {}),
+      entry.ip ?? null,
+      entry.ua ?? null,
+    ],
+  ).catch((error) => {
+    entry.log?.warn({ err: error }, 'audit log write failed');
+  });
+}
 
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (match) => `\\${match}`);

@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { env } from './env.js';
 import { query, one } from './db.js';
 import { HttpError } from './http.js';
+import { recordAudit } from './audit.js';
 import { newSessionToken, sha256 } from './crypto.js';
 import { sessionTtlDays } from './instanceSettings.js';
 
@@ -222,20 +223,15 @@ export async function logAudit(
   meta: Record<string, unknown> = {},
   workspaceId: string | null = null,
 ): Promise<void> {
-  await query(
-    `insert into audit_log (workspace_id, actor_id, action, entity, meta, ip, ua)
-     values ($1, $2, $3, $4, $5, $6, $7)`,
-    [
-      workspaceId,
-      actorId,
-      action,
-      entity,
-      JSON.stringify(meta),
-      request.ip,
-      request.headers['user-agent'] ?? null,
-    ],
-  ).catch((error) => {
-    request.log.warn({ err: error }, 'audit log write failed');
+  await recordAudit({
+    actorId,
+    action,
+    entity,
+    meta,
+    workspaceId,
+    ip: request.ip,
+    ua: request.headers['user-agent'] ?? null,
+    log: request.log,
   });
 }
 

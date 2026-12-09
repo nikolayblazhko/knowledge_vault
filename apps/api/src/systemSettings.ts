@@ -18,7 +18,7 @@ export async function readSystemSetting(key: string): Promise<SystemSettingRow |
 export async function writeSystemSetting(
   key: string,
   value: unknown,
-  updatedBy: string,
+  updatedBy: string | null,
 ): Promise<SystemSettingRow> {
   const row = await one<SystemSettingRow>(
     `insert into system_settings (key, value, updated_at, updated_by)

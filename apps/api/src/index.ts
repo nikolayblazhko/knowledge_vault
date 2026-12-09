@@ -1,7 +1,8 @@
 import { env } from './env.js';
 import { migrate, pool, query } from './db.js';
 import { initGit } from './git.js';
-import { startJobRunner } from './worker.js';
+import { startJobRunner, stopJobRunner } from './worker.js';
+import { startBackupScheduler, stopBackupScheduler } from './backupRunner.js';
 import { buildApp } from './app.js';
 
 const app = await buildApp();
@@ -17,12 +18,15 @@ async function start(): Promise<void> {
   if (process.env.RUN_JOBS !== 'false') {
     startJobRunner();
   }
+  startBackupScheduler();
   await app.listen({ port: env.port, host: env.host });
   app.log.info(`vault api listening on ${env.host}:${env.port}`);
 }
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
+    stopBackupScheduler();
+    stopJobRunner();
     app
       .close()
       .then(() => pool.end())

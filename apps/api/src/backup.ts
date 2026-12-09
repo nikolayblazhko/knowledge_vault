@@ -15,7 +15,7 @@ const ARCHIVE_VERSION = 1;
 const ARCHIVE_RE = /^vault-\d{8}-\d{6}-\d{3}\.tar\.gz$/;
 const MAX_LISTING_BYTES = 64 * 1024 * 1024;
 
-export type BackupReason = 'manual' | 'pre-restore';
+export type BackupReason = 'manual' | 'pre-restore' | 'scheduled';
 
 export type BackupInfo = {
   name: string;
@@ -246,6 +246,39 @@ export async function deleteBackup(name: string): Promise<void> {
 }
 
 /**
+ * Removes archives older than the retention window. The newest `keepLatest`
+ * archives are always preserved so retention can never wipe every copy.
+ */
+export async function pruneBackups(
+  retentionDays: number,
+  keepLatest = 1,
+): Promise<string[]> {
+  const days = Math.floor(retentionDays);
+  if (!Number.isFinite(days) || days < 1) return [];
+  const backups = await listBackups();
+  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+  const removed: string[] = [];
+  for (const [index, backup] of backups.entries()) {
+    if (index < keepLatest) continue;
+    if (new Date(backup.createdAt).getTime() >= cutoff) continue;
+    await deleteBackup(backup.name)
+      .then(() => removed.push(backup.name))
+      .catch(() => undefined);
+  }
+  return removed;
+}
+
+/** Free bytes on the file system that holds the data directory. */
+export async function freeDiskBytes(): Promise<number | null> {
+  try {
+    const stats = await fs.statfs(env.dataDir);
+    return stats.bavail * stats.bsize;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Writes a self-contained archive with the PostgreSQL dump and all vault
  * repositories. The caller is responsible for maintenance mode.
  */
@@ -372,7 +405,9 @@ async function readManifest(file: string): Promise<Manifest> {
     value.version !== ARCHIVE_VERSION ||
     typeof value.createdAt !== 'string' ||
     typeof value.appVersion !== 'string' ||
-    (value.reason !== 'manual' && value.reason !== 'pre-restore') ||
+    (value.reason !== 'manual' &&
+      value.reason !== 'pre-restore' &&
+      value.reason !== 'scheduled') ||
     !database ||
     database.file !== 'db.sql' ||
     typeof database.bytes !== 'number' ||

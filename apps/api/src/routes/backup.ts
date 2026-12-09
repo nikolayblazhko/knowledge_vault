@@ -10,10 +10,17 @@ import {
   createBackup,
   deleteBackup,
   listBackups,
+  pruneBackups,
   restoreBackup,
 } from '../backup.js';
+import {
+  backupScheduleSchema,
+  loadBackupSchedule,
+  nextRunAt,
+  saveBackupSchedule,
+} from '../backupSchedule.js';
 import { env } from '../env.js';
-import { HttpError } from '../http.js';
+import { HttpError, parseInput } from '../http.js';
 import {
   beginMaintenance,
   endMaintenance,
@@ -50,10 +57,27 @@ export default async function backupRoutes(app: FastifyInstance): Promise<void> 
   app.get('/admin/backup', async (request) => {
     const user = await requireUser(request);
     await requireSystemAdmin(user.id);
+    const { schedule, lastRun } = await loadBackupSchedule();
+    const next = nextRunAt(schedule, new Date());
     return {
       backups: await listBackups(),
       maintenance: maintenanceSnapshot(),
+      schedule,
+      lastRun,
+      nextRunAt: next ? next.toISOString() : null,
     };
+  });
+
+  app.patch('/admin/backup/schedule', async (request) => {
+    const user = await requireUser(request);
+    await requireSystemAdmin(user.id);
+    const schedule = parseInput(backupScheduleSchema, request.body);
+    const state = await saveBackupSchedule(schedule, user.id);
+    await logAudit(request, user.id, 'system.backup.schedule', 'system_settings', {
+      ...schedule,
+    });
+    const next = nextRunAt(state.schedule, new Date());
+    return { ...state, nextRunAt: next ? next.toISOString() : null };
   });
 
   app.post('/admin/backup', async (request) => {
@@ -63,11 +87,14 @@ export default async function backupRoutes(app: FastifyInstance): Promise<void> 
     beginMaintenance('backup');
     try {
       const backup = await createBackup('manual');
+      const { schedule } = await loadBackupSchedule();
+      const removed = await pruneBackups(schedule.retentionDays).catch(() => [] as string[]);
       await logAudit(request, user.id, 'system.backup.create', 'system_settings', {
         name: backup.name,
         size: backup.size,
+        removed: removed.length,
       });
-      return { backup };
+      return { backup, removed };
     } catch (error) {
       request.log.error({ err: error }, 'backup creation failed');
       throw new HttpError(
