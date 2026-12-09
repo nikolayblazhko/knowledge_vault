@@ -83,7 +83,7 @@ export function WorkspaceTopbar({
                 <span className="menu-user-text">
                   <b>{displayName}</b>
                   <span>{email}</span>
-                  {isSystemAdmin && <em className="menu-role">Системный администратор</em>}
+                  {isSystemAdmin && <em className="menu-role">Администратор</em>}
                 </span>
               </div>
               <div className="menu-sep" />

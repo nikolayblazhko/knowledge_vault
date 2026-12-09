@@ -94,7 +94,7 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
         'select count(*)::int as count from users where is_system_admin',
       );
       if ((admins?.count ?? 0) <= 1) {
-        throw new HttpError(409, 'Нельзя убрать последнего администратора системы', 'last_admin');
+        throw new HttpError(409, 'Нельзя убрать последнего администратора Vault', 'last_admin');
       }
     }
 

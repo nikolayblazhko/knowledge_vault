@@ -98,7 +98,7 @@ export async function requireSystemAdmin(userId: string): Promise<void> {
     [userId],
   );
   if (!row?.isSystemAdmin) {
-    throw new HttpError(403, 'Нужны права администратора системы', 'forbidden');
+    throw new HttpError(403, 'Нужны права администратора Vault', 'forbidden');
   }
 }
 

@@ -182,7 +182,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
           <span className="system-row-main">
             <strong>
               {user.name}{user.id === currentUserId ? ' · вы' : ''}
-              {user.isSystemAdmin && <em className="system-chip">системный админ</em>}
+              {user.isSystemAdmin && <em className="system-chip">Администратор</em>}
             </strong>
             <small>
               {user.email} · {user.workspaces}{' '}
@@ -191,7 +191,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
             </small>
           </span>
           <button className="btn" onClick={() => void toggleAdmin(user)}>
-            {user.isSystemAdmin ? 'Снять админа' : 'Сделать админом'}
+            {user.isSystemAdmin ? 'Снять администратора' : 'Назначить администратором'}
           </button>
         </div>
       ))}
