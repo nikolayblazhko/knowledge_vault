@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
+import crypto from 'node:crypto';
 import { query } from '../src/db.js';
 import { purgeInvitations } from '../src/invitations.js';
 import {
@@ -229,5 +230,120 @@ describe('purge', () => {
     expect(leftovers.rows.some((row) => row.id === target!.id)).toBe(false);
     expect(leftovers.rows.some((row) => row.role === 'viewer')).toBe(false);
     expect(leftovers.rows.length).toBeGreaterThan(0);
+  });
+});
+
+async function invitationIdByEmail(workspace: string, email: string): Promise<string> {
+  const result = await query<{ id: string }>(
+    `select id::text as id from workspace_invitations
+      where workspace_id = $1 and email = $2
+      order by created_at desc limit 1`,
+    [workspace, email],
+  );
+  expect(result.rows[0]?.id).toBeTruthy();
+  return result.rows[0]!.id;
+}
+
+describe('resending invitations', () => {
+  it('ротирует ссылку, гасит старую и пишет аудит', async () => {
+    const email = `resend.${Date.now()}@example.com`;
+    const created = owner.json(
+      await owner.request('POST', `/workspaces/${workspaceId}/invitations`, {
+        role: 'viewer',
+        email,
+      }),
+    ) as { token: string };
+    const id = await invitationIdByEmail(workspaceId, email);
+
+    const response = await owner.request(
+      'POST',
+      `/workspaces/${workspaceId}/invitations/${id}/resend`,
+    );
+    expect(response.statusCode).toBe(200);
+    const resent = owner.json(response) as {
+      token: string;
+      path: string;
+      role: string;
+      email: string;
+      expiresAt: string;
+      mail: { sent: boolean; reason?: string };
+    };
+    expect(resent.token).not.toBe(created.token);
+    expect(resent.path).toBe(`/invite/${resent.token}`);
+    expect(resent).toMatchObject({ role: 'viewer', email });
+    expect(Date.parse(resent.expiresAt)).toBeGreaterThan(Date.now());
+    expect(resent.mail.sent).toBe(false);
+
+    // Старая ссылка больше не работает, новая принимается.
+    const stale = await member.request('POST', `/invitations/${created.token}/accept`);
+    expect(stale.statusCode).toBe(404);
+    const fresh = await member.request('POST', `/invitations/${resent.token}/accept`);
+    expect(fresh.statusCode).toBe(200);
+    expect((member.json(fresh) as { workspace: { id: string } }).workspace.id).toBe(workspaceId);
+
+    const audit = await query<{ meta: Record<string, unknown> }>(
+      `select meta from audit_log
+        where action = 'workspace.invite.resend' and workspace_id = $1
+        order by created_at desc limit 1`,
+      [workspaceId],
+    );
+    expect(audit.rows[0]?.meta).toMatchObject({ invitationId: id, email, role: 'viewer' });
+  });
+
+  it('не продлевает ссылку, у которой нет адреса почты', async () => {
+    const invite = await inviteMember(owner, workspaceId, 'editor');
+    const list = owner.json(
+      await owner.request('GET', `/workspaces/${workspaceId}/invitations`),
+    ) as { invitations: Array<{ id: string; email: string | null }> };
+    const target = list.invitations.find((item) => item.email === null);
+    expect(target).toBeDefined();
+
+    const response = await owner.request(
+      'POST',
+      `/workspaces/${workspaceId}/invitations/${target!.id}/resend`,
+    );
+    expect(response.statusCode).toBe(400);
+    expect(owner.json(response).code).toBe('invitation_has_no_email');
+    expect(invite.token).toBeTruthy();
+  });
+
+  it('запрещает повторную отправку участнику без прав администратора', async () => {
+    const invite = await inviteMember(owner, workspaceId, 'editor');
+    const list = owner.json(
+      await owner.request('GET', `/workspaces/${workspaceId}/invitations`),
+    ) as { invitations: Array<{ id: string }> };
+
+    const response = await member.request(
+      'POST',
+      `/workspaces/${workspaceId}/invitations/${list.invitations[0].id}/resend`,
+    );
+    expect(response.statusCode).toBe(403);
+    expect(member.json(response).code).toBe('forbidden');
+    expect(invite.token).toBeTruthy();
+  });
+
+  it('отвечает 409 на принятое и 404 на неизвестное приглашение', async () => {
+    const accepted = await inviteMember(owner, workspaceId, 'editor');
+    await acceptInvitation(member, accepted.token);
+    const used = await query<{ id: string }>(
+      `select id::text as id from workspace_invitations
+        where workspace_id = $1 and accepted_at is not null
+        order by created_at desc limit 1`,
+      [workspaceId],
+    );
+
+    const conflict = await owner.request(
+      'POST',
+      `/workspaces/${workspaceId}/invitations/${used.rows[0]!.id}/resend`,
+    );
+    expect(conflict.statusCode).toBe(409);
+    expect(owner.json(conflict).code).toBe('invitation_used');
+
+    const missing = await owner.request(
+      'POST',
+      `/workspaces/${workspaceId}/invitations/${crypto.randomUUID()}/resend`,
+    );
+    expect(missing.statusCode).toBe(404);
+    expect(owner.json(missing).code).toBe('invitation_not_found');
   });
 });

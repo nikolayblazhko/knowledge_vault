@@ -45,6 +45,8 @@ export function WorkspaceMembersDialog({
   const [inviteBusy, setInviteBusy] = useState(false);
   const [pending, setPending] = useState<PendingInvitation[]>([]);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [resendingId, setResendingId] = useState<string | null>(null);
+  const [resentId, setResentId] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [tab, setTab] = useState<Tab>(variant === 'page' ? 'overview' : 'members');
@@ -107,6 +109,7 @@ export function WorkspaceMembersDialog({
     try {
       setInvitation(await api.inviteToWorkspace(workspace.id, inviteRole, email || undefined));
       setInviteEmail('');
+      setResentId(null);
       await loadPending();
     } catch (err) {
       setError(describeError(err));
@@ -116,16 +119,34 @@ export function WorkspaceMembersDialog({
   }
 
   async function revokePendingInvitation(item: PendingInvitation) {
-    if (!canManage || revokingId) return;
+    if (!canManage || revokingId || resendingId) return;
     setRevokingId(item.id);
     setError(null);
     try {
       await api.revokeWorkspaceInvitation(workspace.id, item.id);
       applyPending(pending.filter((entry) => entry.id !== item.id));
+      if (resentId === item.id) setResentId(null);
     } catch (err) {
       setError(describeError(err));
     } finally {
       setRevokingId(null);
+    }
+  }
+
+  async function resendPendingInvitation(item: PendingInvitation) {
+    if (!canManage || !item.email || resendingId || revokingId) return;
+    setResendingId(item.id);
+    setError(null);
+    try {
+      // The response carries the rotated link, so the copy fallback stays usable
+      // even when the mail server is not configured.
+      setInvitation(await api.resendWorkspaceInvitation(workspace.id, item.id));
+      setResentId(item.id);
+      await loadPending();
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setResendingId(null);
     }
   }
 
@@ -312,13 +333,27 @@ export function WorkspaceMembersDialog({
                     <strong>{item.email ?? 'Без адреса'}</strong>
                     <small>
                       {item.email ? 'Письмо-приглашение' : 'Ссылка передана вручную'} · до {formatDateTime(item.expiresAt)}
+                      {resentId === item.id && (
+                        <span className="pending-invite-sent"> · отправлено повторно</span>
+                      )}
                     </small>
                   </span>
                   <span className="member-role-label">{ROLE_LABELS[item.role] ?? item.role}</span>
+                  {item.email && (
+                    <button
+                      className="icon-btn pending-invite-resend"
+                      onClick={() => void resendPendingInvitation(item)}
+                      disabled={resendingId === item.id || revokingId === item.id}
+                      title={`Отправить приглашение повторно на ${item.email}`}
+                      aria-label={`Отправить приглашение повторно для ${item.email}`}
+                    >
+                      {resendingId === item.id ? <IconSpinner className="spin" /> : '↻'}
+                    </button>
+                  )}
                   <button
                     className="icon-btn member-remove pending-invite-revoke"
                     onClick={() => void revokePendingInvitation(item)}
-                    disabled={revokingId === item.id}
+                    disabled={revokingId === item.id || resendingId === item.id}
                     title="Отозвать приглашение"
                     aria-label={`Отозвать приглашение${item.email ? ` для ${item.email}` : ''}`}
                   >

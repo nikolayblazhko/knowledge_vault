@@ -217,6 +217,23 @@
   cursor: progress;
 }
 
+.pending-invite-resend {
+  color: var(--muted);
+  font-size: var(--fs-body);
+}
+
+.pending-invite-resend:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.pending-invite-resend:disabled {
+  cursor: progress;
+}
+
+.pending-invite-sent {
+  color: var(--ok);
+}
+
 @media (max-width: 700px) {
   .workspace-switcher { display: none; }
   .onboard-top .workspace-select { max-width: 130px; }

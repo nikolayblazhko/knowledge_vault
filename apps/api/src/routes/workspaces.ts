@@ -16,6 +16,7 @@ import { loadInstanceSettings } from '../instanceSettings.js';
 import {
   listPendingInvitations,
   revokeInvitation,
+  type InvitationRole,
 } from '../invitations.js';
 import { sendInvitationMail } from '../mail.js';
 import { vaultDir } from '../storage.js';
@@ -30,8 +31,22 @@ const inviteSchema = z.object({
 });
 
 const INVITE_HOURLY_LIMIT = 20;
+const RESEND_HOURLY_LIMIT = 20;
 
 const invitationIdSchema = z.string().uuid('Некорректное приглашение');
+
+/** Shape shared by `POST /invitations` and the resend endpoint. */
+function mailStatus(delivery: Awaited<ReturnType<typeof sendInvitationMail>>) {
+  return delivery.sent
+    ? { sent: true as const }
+    : {
+        sent: false as const,
+        reason: delivery.reason,
+        ...(delivery.reason === 'failed'
+          ? { error: delivery.error.slice(0, 200) }
+          : {}),
+      };
+}
 
 function requestBaseUrl(request: FastifyRequest): string {
   const origin = request.headers.origin;
@@ -206,17 +221,7 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
       expiresAt: expiresAt.toISOString(),
       path: `/invite/${token}`,
       email: body.email ?? null,
-      mail: delivery
-        ? delivery.sent
-          ? { sent: true }
-          : {
-              sent: false,
-              reason: delivery.reason,
-              ...(delivery.reason === 'failed'
-                ? { error: delivery.error.slice(0, 200) }
-                : {}),
-            }
-        : null,
+      mail: delivery ? mailStatus(delivery) : null,
     });
   });
 
@@ -246,6 +251,93 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
       invitationId: id,
     }, workspaceId);
     return { ok: true };
+  });
+
+  app.post('/workspaces/:workspaceId/invitations/:invitationId/resend', async (request) => {
+    const user = await requireUser(request);
+    const { workspaceId, invitationId } = request.params as {
+      workspaceId: string;
+      invitationId: string;
+    };
+    const workspace = await organization(user.id, workspaceId);
+    await requireWorkspaceRole(user.id, workspaceId, 'admin');
+    const id = parseInput(invitationIdSchema, invitationId);
+
+    const invitation = await one<{
+      role: InvitationRole;
+      email: string | null;
+      acceptedAt: string | null;
+    }>(
+      `select role, email, accepted_at as "acceptedAt"
+         from workspace_invitations
+        where workspace_id = $1 and id = $2`,
+      [workspaceId, id],
+    );
+    if (!invitation) {
+      throw new HttpError(404, 'Приглашение не найдено', 'invitation_not_found');
+    }
+    if (invitation.acceptedAt) {
+      throw new HttpError(409, 'Приглашение уже использовано', 'invitation_used');
+    }
+    if (!invitation.email) {
+      throw new HttpError(
+        400,
+        'У приглашения нет адреса почты — отправьте ссылку вручную',
+        'invitation_has_no_email',
+      );
+    }
+
+    // The audit trail doubles as the throttle ledger: every resend leaves a row.
+    const recent = await one<{ count: number }>(
+      `select count(*)::int as count
+         from audit_log
+        where actor_id = $1
+          and action = 'workspace.invite.resend'
+          and created_at > now() - interval '1 hour'`,
+      [user.id],
+    );
+    if ((recent?.count ?? 0) >= RESEND_HOURLY_LIMIT) {
+      throw new HttpError(
+        429,
+        'Слишком много повторных отправок за последний час. Попробуйте позже.',
+        'resend_rate_limited',
+      );
+    }
+
+    // A resend always rotates the link: the previous one is dead from now on.
+    const token = newSessionToken();
+    const expiresAt = new Date(Date.now() + 7 * 86_400_000);
+    await query(
+      `update workspace_invitations
+          set token_hash = $3, expires_at = $4
+        where workspace_id = $1 and id = $2`,
+      [workspaceId, id, sha256(token), expiresAt],
+    );
+
+    const delivery = await sendInvitationMail({
+      to: invitation.email,
+      workspaceName: workspace.name,
+      inviterName: user.name,
+      role: invitation.role,
+      link: `${requestBaseUrl(request)}/invite/${token}`,
+      expiresAt,
+    });
+
+    await logAudit(request, user.id, 'workspace.invite.resend', 'workspace', {
+      invitationId: id,
+      email: invitation.email,
+      role: invitation.role,
+      mail: delivery.sent ? 'sent' : delivery.reason,
+    }, workspaceId);
+
+    return {
+      token,
+      role: invitation.role,
+      expiresAt: expiresAt.toISOString(),
+      path: `/invite/${token}`,
+      email: invitation.email,
+      mail: mailStatus(delivery),
+    };
   });
 
   app.post('/invitations/:token/accept', async (request) => {

@@ -349,6 +349,12 @@ export const api = {
       { method: 'DELETE' },
     ),
 
+  resendWorkspaceInvitation: (workspaceId: string, invitationId: string) =>
+    request<WorkspaceInvitation>(
+      `/workspaces/${workspaceId}/invitations/${invitationId}/resend`,
+      { method: 'POST' },
+    ),
+
   acceptInvitation: (token: string) =>
     request<{ workspace: Workspace | null; workspaces: Workspace[] }>(
       `/invitations/${encodeURIComponent(token)}/accept`,

@@ -25,6 +25,7 @@ const pending = [
 
 test('pending invitations are listed and can be revoked', async ({ page }) => {
   const revoked: string[] = [];
+  let resendCalls = 0;
 
   // Каждой организации, где пользователь администратор, сервер отдаёт два
   // ожидающих приглашения — из этого счётчика рисуется бейдж в списке.
@@ -64,7 +65,28 @@ test('pending invitations are listed and can be revoked', async ({ page }) => {
     const method = request.method();
     if (method === 'GET') {
       return route.fulfill({
-        json: { invitations: pending.filter((item) => !revoked.includes(item.id)) },
+        json: {
+          invitations: pending
+            .filter((item) => !revoked.includes(item.id))
+            .map((item) =>
+              resendCalls > 0 && item.id === pending[0].id
+                ? { ...item, expiresAt: '2026-03-15T09:00:00.000Z' }
+                : item,
+            ),
+        },
+      });
+    }
+    if (method === 'POST' && request.url().endsWith('/resend')) {
+      resendCalls += 1;
+      return route.fulfill({
+        json: {
+          token: 'resent-token',
+          path: '/invite/resent-token',
+          role: 'editor',
+          expiresAt: '2026-03-15T09:00:00.000Z',
+          email: 'pending.one@example.com',
+          mail: { sent: false, reason: 'not_configured' },
+        },
       });
     }
     if (method === 'DELETE') {
@@ -142,6 +164,33 @@ test('pending invitations are listed and can be revoked', async ({ page }) => {
   await expect(rows.nth(1)).toContainText('Ссылка передана вручную');
   await expect(rows.nth(1)).toContainText('Читатель');
   await expect(rows.first().locator('.member-main small')).toContainText('до ');
+
+  // Повторная отправка доступна только у приглашений с адресом почты.
+  const resendButton = rows
+    .first()
+    .getByRole('button', { name: 'Отправить приглашение повторно для pending.one@example.com' });
+  await expect(resendButton).toBeVisible();
+  await expect(section.locator('.pending-invite-resend')).toHaveCount(1);
+  await expect(rows.nth(1).locator('.pending-invite-resend')).toHaveCount(0);
+
+  await resendButton.click();
+
+  // Ссылка ротируется и сразу доступна для копирования, даже без настроенной почты.
+  await expect(page.getByLabel('Ссылка-приглашение')).toHaveValue(
+    /\/invite\/resent-token$/,
+  );
+  await expect(page.locator('.members-link')).toContainText('Почта не настроена');
+  await expect(rows.first().locator('.pending-invite-sent')).toContainText(
+    'отправлено повторно',
+  );
+  await expect(resendButton).toBeEnabled();
+  expect(resendCalls).toBe(1);
+
+  const sentColor = await rows
+    .first()
+    .locator('.pending-invite-sent')
+    .evaluate((element) => getComputedStyle(element).color);
+  expect(sentColor).toBe('rgb(52, 211, 153)');
 
   await rows.first().getByRole('button', { name: 'Отозвать приглашение для pending.one@example.com' }).click();
 
