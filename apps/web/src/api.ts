@@ -1,5 +1,7 @@
 import type {
   Commit,
+  AuditEntry,
+  AuditQuery,
   CreateVaultResult,
   CopyFolderResult,
   CopyNoteResult,
@@ -152,6 +154,17 @@ export const api = {
     request<{ workspaces: AdminWorkspace[] }>('/admin/workspaces'),
 
   adminUsers: () => request<{ users: AdminUser[] }>('/admin/users'),
+
+  adminAudit: (filters: AuditQuery = {}) => {
+    const search = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters)) {
+      if (value !== undefined && value !== '') search.set(key, String(value));
+    }
+    const suffix = search.toString();
+    return request<{ items: AuditEntry[]; nextCursor: string | null }>(
+      `/admin/audit${suffix ? `?${suffix}` : ''}`,
+    );
+  },
 
   setSystemAdmin: (userId: string, enabled: boolean) =>
     request<{ ok: true }>(`/admin/users/${userId}/system-admin`, {

@@ -6,6 +6,7 @@ import {
   BuildingIcon,
   ClockIcon,
   DatabaseIcon,
+  HistoryIcon,
   IconSpinner,
   MailIcon,
   PagesIcon,
@@ -23,6 +24,7 @@ import { Modal } from './Modal';
 import { SystemMailSettings } from './SystemMailSettings';
 import { SystemBackupSettings } from './SystemBackupSettings';
 import { SystemInstanceSettings } from './SystemInstanceSettings';
+import { SystemAuditLog } from './SystemAuditLog';
 import { formatDateTime, initials, pluralRu } from '../utils';
 import { TERMS } from '../i18n';
 
@@ -33,7 +35,7 @@ type Props = {
   variant?: 'modal' | 'page';
 };
 
-type Tab = 'overview' | 'organizations' | 'users' | 'mail' | 'backup' | 'settings';
+type Tab = 'overview' | 'organizations' | 'users' | 'mail' | 'backup' | 'audit' | 'settings';
 
 type VersionInfo = {
   version: string;
@@ -239,6 +241,9 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
         <button className={tab === 'backup' ? 'active' : ''} onClick={() => setTab('backup')}>
           Резервные копии
         </button>
+        <button className={tab === 'audit' ? 'active' : ''} onClick={() => setTab('audit')}>
+          Аудит
+        </button>
       </div>
 
       {error && <div className="form-error settings-error">{error}</div>}
@@ -273,6 +278,8 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
         <SystemMailSettings />
       ) : tab === 'backup' ? (
         <SystemBackupSettings />
+      ) : tab === 'audit' ? (
+        <SystemAuditLog />
       ) : (
         usersList
       )}
@@ -545,6 +552,10 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
     <div className="admin-service">
       <SystemBackupSettings onChanged={refreshAux} />
     </div>
+  ) : tab === 'audit' ? (
+    <div className="admin-service">
+      <SystemAuditLog />
+    </div>
   ) : (
     <SystemInstanceSettings />
   );
@@ -595,6 +606,9 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
           <button className={railButton('backup')} onClick={() => setTab('backup')} aria-current={tab === 'backup' ? 'page' : undefined}>
             <ArchiveIcon /> <span>Резервные копии</span>
             {backupCount !== null && <span className="admin-rail-meta">{backupCount}</span>}
+          </button>
+          <button className={railButton('audit')} onClick={() => setTab('audit')} aria-current={tab === 'audit' ? 'page' : undefined}>
+            <HistoryIcon /> <span>Аудит</span>
           </button>
 
           <div className="admin-rail-label">Версия системы</div>

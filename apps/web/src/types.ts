@@ -288,6 +288,32 @@ export type AdminUser = {
   workspaces: number;
 };
 
+export type AuditEntry = {
+  id: string;
+  action: string;
+  entity: string | null;
+  actorId: string | null;
+  actorName: string | null;
+  actorEmail: string | null;
+  workspaceId: string | null;
+  workspaceName: string | null;
+  ip: string | null;
+  ua: string | null;
+  meta: Record<string, unknown>;
+  createdAt: string;
+};
+
+export type AuditQuery = {
+  cursor?: string;
+  limit?: number;
+  action?: string;
+  actorId?: string;
+  workspaceId?: string;
+  from?: string;
+  to?: string;
+  search?: string;
+};
+
 export type MailSettings = {
   host: string;
   port: number;
