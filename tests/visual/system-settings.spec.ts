@@ -5,6 +5,10 @@ test.skip(!email || !password, CREDENTIALS_MISSING);
 
 test('instance settings are editable from the admin page', async ({ page }) => {
   await login(page);
+  const me = await page.request.get('/api/me');
+  const session = (await me.json()) as { user?: { isSystemAdmin?: boolean } };
+  test.skip(!session.user?.isSystemAdmin, 'Set VAULT_TEST_EMAIL to a system administrator account');
+
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'Администрирование системы' })).toBeVisible();
 
