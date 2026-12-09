@@ -159,6 +159,17 @@ export const api = {
 
   adminUsers: () => request<{ users: AdminUser[] }>('/admin/users'),
 
+  adminCreateUser: (input: {
+    name: string;
+    email: string;
+    password: string;
+    isSystemAdmin?: boolean;
+  }) =>
+    request<{ user: Omit<AdminUser, 'createdAt' | 'workspaces'> }>('/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
   adminAudit: (filters: AuditQuery = {}) => {
     const search = new URLSearchParams();
     for (const [key, value] of Object.entries(filters)) {

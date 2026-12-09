@@ -1,20 +1,31 @@
 import type { FastifyInstance } from 'fastify';
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import { z } from 'zod';
-import { one, query } from '../db.js';
+import { one, query, withTransaction } from '../db.js';
 import { HttpError, parseInput } from '../http.js';
 import { SESSION_COOKIE, logAudit, requireSystemAdmin, requireUser } from '../auth.js';
-import { sha256 } from '../crypto.js';
+import { hashPassword, sha256 } from '../crypto.js';
 import { listAuditEntries } from '../audit.js';
 import {
+  assertPasswordLength,
+  assertRegistrationDomain,
   instanceSettingsPatchSchema,
   loadInstanceSettings,
   saveInstanceSettings,
 } from '../instanceSettings.js';
+import { workspaceSlug } from '../slug.js';
 import { vaultDir } from '../storage.js';
 
 const systemAdminSchema = z.object({
   enabled: z.boolean(),
+});
+
+const createUserSchema = z.object({
+  name: z.string().trim().min(1, 'Укажите имя').max(120),
+  email: z.string().trim().toLowerCase().email('Некорректный email'),
+  password: z.string().max(200),
+  isSystemAdmin: z.boolean().optional(),
 });
 
 const auditDateSchema = z
@@ -100,6 +111,53 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
         order by u.created_at asc`,
     );
     return { users: result.rows };
+  });
+
+  app.post('/admin/users', async (request, reply) => {
+    const actor = await requireUser(request);
+    await requireSystemAdmin(actor.id);
+    const body = parseInput(createUserSchema, request.body);
+    const settings = await loadInstanceSettings();
+    assertRegistrationDomain(body.email, settings);
+    assertPasswordLength(body.password, settings);
+
+    const existing = await one<{ id: string }>('select id from users where email = $1', [
+      body.email,
+    ]);
+    if (existing) {
+      throw new HttpError(409, 'Пользователь с таким email уже существует', 'email_taken');
+    }
+
+    const userId = crypto.randomUUID();
+    const workspaceId = crypto.randomUUID();
+    const passwordHash = await hashPassword(body.password);
+    const isSystemAdmin = body.isSystemAdmin ?? false;
+
+    await withTransaction(async (client) => {
+      await client.query(
+        `insert into users (id, email, name, password_hash, is_system_admin)
+         values ($1, $2, $3, $4, $5)`,
+        [userId, body.email, body.name, passwordHash, isSystemAdmin],
+      );
+      await client.query(
+        "insert into workspaces (id, name, slug, kind) values ($1, $2, $3, 'personal')",
+        [workspaceId, 'Личное пространство', workspaceSlug('Личное пространство', workspaceId)],
+      );
+      await client.query(
+        'insert into memberships (workspace_id, user_id, role) values ($1, $2, $3)',
+        [workspaceId, userId, 'owner'],
+      );
+    });
+
+    await logAudit(request, actor.id, 'system.user.create', 'user', {
+      userId,
+      email: body.email,
+      systemAdmin: isSystemAdmin,
+    });
+
+    return reply.status(201).send({
+      user: { id: userId, name: body.name, email: body.email, isSystemAdmin },
+    });
   });
 
   app.patch('/admin/users/:userId/system-admin', async (request) => {

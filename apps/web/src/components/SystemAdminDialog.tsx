@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, describeError } from '../api';
 import type { AdminOverview, AdminUser, AdminWorkspace, BackupInfo, MailSettings } from '../types';
 import {
@@ -25,6 +25,7 @@ import { SystemMailSettings } from './SystemMailSettings';
 import { SystemBackupSettings } from './SystemBackupSettings';
 import { SystemInstanceSettings } from './SystemInstanceSettings';
 import { SystemAuditLog } from './SystemAuditLog';
+import { SystemCreateUser } from './SystemCreateUser';
 import { formatDateTime, initials, pluralRu } from '../utils';
 import { TERMS } from '../i18n';
 
@@ -75,9 +76,12 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
   const [backups, setBackups] = useState<BackupInfo[] | null>(null);
   const [versionInfo, setVersionInfo] = useState<VersionInfo | null>(null);
   const [auxVersion, setAuxVersion] = useState(0);
+  // Only the first load replaces the whole content with a spinner; refreshes
+  // must keep the current tab mounted so forms keep their local state.
+  const loadedRef = useRef(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!loadedRef.current) setLoading(true);
     setError(null);
     try {
       const [nextOverview, nextOrganizations, nextUsers] = await Promise.all([
@@ -88,6 +92,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
       setOverview(nextOverview);
       setOrganizations(nextOrganizations.workspaces);
       setUsers(nextUsers.users);
+      loadedRef.current = true;
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -201,6 +206,13 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
     </div>
   );
 
+  const usersTab = (
+    <>
+      <SystemCreateUser onCreated={() => void load()} />
+      {usersList}
+    </>
+  );
+
   const confirmDialog = deleteTarget ? (
     <ConfirmDialog
       title={`Удалить ${TERMS.organizationAccusative}?`}
@@ -281,7 +293,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
       ) : tab === 'audit' ? (
         <SystemAuditLog />
       ) : (
-        usersList
+        usersTab
       )}
 
       {confirmDialog}
@@ -542,7 +554,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
         <h2>Пользователи</h2>
         <span className="admin-count">{users.length}</span>
       </div>
-      {usersList}
+      {usersTab}
     </section>
   ) : tab === 'mail' ? (
     <div className="admin-service">

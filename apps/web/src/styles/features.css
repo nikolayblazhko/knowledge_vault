@@ -3292,6 +3292,98 @@ textarea:focus-visible,
   margin: 12px 0 0;
 }
 
+/* Creating users by hand inside the system administration users tab. */
+.system-create {
+  max-width: 760px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--bg-input);
+}
+
+.system-create-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.system-create-head .btn {
+  flex: none;
+}
+
+.system-create-title strong {
+  display: block;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.system-create-title small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+
+.system-create-form {
+  margin-top: 14px;
+}
+
+.system-create-password {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.system-create-password input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.system-create-password .btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+.system-create-result {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.system-create-result strong {
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.system-create-result p {
+  margin: 4px 0 8px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+
+.system-create-credentials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.system-create-credentials code {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  user-select: all;
+}
+
 .backup-actions {
   margin-top: 14px;
 }
