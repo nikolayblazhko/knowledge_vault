@@ -34,7 +34,7 @@ nano ansible/inventory.ini
 
 [vault:vars]
 vault_repo_key=~/.ssh/vault_source
-vault_branch=v0.7.0-beta.1
+vault_branch=v0.8.0-beta.1
 app_port=8080
 vault_site_address=":80"
 allowed_origins=http://192.168.1.10:8080
@@ -124,7 +124,7 @@ cd /opt/vault
 cd /opt/vault
 ./scripts/backup.sh /var/backups/vault
 git fetch --tags --depth 1
-git checkout v0.7.0-beta.1
+git checkout v0.8.0-beta.1
 docker compose up -d --build
 ```
 

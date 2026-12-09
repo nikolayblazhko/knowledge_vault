@@ -34,6 +34,6 @@ export const env = {
   backupMaxUploadMb: Number(process.env.BACKUP_MAX_UPLOAD_MB ?? 4096),
   vaultLockTimeoutMs: Number(process.env.VAULT_LOCK_TIMEOUT_MS ?? 15_000),
   gitPushTimeoutMs: Number(process.env.GIT_PUSH_TIMEOUT_MS ?? 60_000),
-  version: process.env.APP_VERSION ?? '0.7.0-beta.1',
+  version: process.env.APP_VERSION ?? '0.8.0-beta.1',
   gitSha: process.env.GIT_SHA ?? 'dev',
 };
