@@ -555,7 +555,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
         <div className="admin-hero-main">
           <div className="admin-eyebrow">
             <span className="admin-dot" />
-            Инсталляция{versionInfo ? ` · ${versionInfo.version}` : ''}
+            Версия системы{versionInfo ? ` · ${versionInfo.version}` : ''}
           </div>
           <h1>Администрирование системы</h1>
           <p>Организации, доступ и сервисы вашего Vault.</p>
@@ -597,9 +597,9 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
             {backupCount !== null && <span className="admin-rail-meta">{backupCount}</span>}
           </button>
 
-          <div className="admin-rail-label">Инсталляция</div>
+          <div className="admin-rail-label">Версия системы</div>
           <button className={railButton('settings')} onClick={() => setTab('settings')} aria-current={tab === 'settings' ? 'page' : undefined}>
-            <ShieldIcon /> <span>Параметры</span>
+            <ShieldIcon /> <span>Безопасность</span>
           </button>
 
           <div className="admin-rail-foot">

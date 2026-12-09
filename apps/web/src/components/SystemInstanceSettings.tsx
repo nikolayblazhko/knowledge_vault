@@ -62,8 +62,8 @@ export function SystemInstanceSettings() {
   if (!settings || !draft) {
     return (
       <div className="admin-empty">
-        <strong>Параметры недоступны</strong>
-        <p>{error ?? 'Не удалось загрузить настройки инсталляции.'}</p>
+        <strong>Настройки недоступны</strong>
+        <p>{error ?? 'Не удалось загрузить настройки безопасности.'}</p>
       </div>
     );
   }
@@ -130,7 +130,7 @@ export function SystemInstanceSettings() {
       });
       setSettings(result.settings);
       setDraft(result.settings);
-      setNotice('Параметры сохранены');
+      setNotice('Изменения сохранены');
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -159,7 +159,7 @@ export function SystemInstanceSettings() {
   return (
     <section className="admin-section admin-settings">
       <div className="admin-section-head">
-        <h2>Параметры инсталляции</h2>
+        <h2>Безопасность</h2>
         <span className="grow" />
         {notice && <span className="admin-settings-status ok">{notice}</span>}
         <button className="btn primary" onClick={() => { void save(); }} disabled={!dirty || saving}>
@@ -240,7 +240,7 @@ export function SystemInstanceSettings() {
 
         <section className="admin-card">
           <header className="admin-card-head">
-            <h3>Безопасность</h3>
+            <h3>Пароли и сессии</h3>
             <p>Требования к паролям и срок жизни сессий.</p>
           </header>
 

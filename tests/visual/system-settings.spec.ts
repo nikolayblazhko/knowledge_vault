@@ -12,8 +12,9 @@ test('instance settings are editable from the admin page', async ({ page }) => {
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'Администрирование системы' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Параметры' }).click();
-  await expect(page.getByRole('heading', { name: 'Параметры инсталляции' })).toBeVisible();
+  await expect(page.locator('.admin-rail-label').filter({ hasText: 'Версия системы' })).toBeVisible();
+  await page.getByRole('button', { name: 'Безопасность' }).click();
+  await expect(page.getByRole('heading', { name: 'Безопасность' })).toBeVisible();
 
   const save = page.getByRole('button', { name: 'Сохранить' });
   await expect(save).toBeDisabled();
@@ -30,7 +31,7 @@ test('instance settings are editable from the admin page', async ({ page }) => {
   await page.getByLabel('Минимальная длина пароля').fill('10');
   await expect(save).toBeEnabled();
   await save.click();
-  await expect(page.locator('.admin-settings-status.ok')).toHaveText('Параметры сохранены');
+  await expect(page.locator('.admin-settings-status.ok')).toHaveText('Изменения сохранены');
 
   const info = await page.request.get('/api/instance');
   expect(info.ok()).toBe(true);
@@ -43,7 +44,7 @@ test('instance settings are editable from the admin page', async ({ page }) => {
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Администрирование системы' })).toBeVisible();
-  await page.getByRole('button', { name: 'Параметры' }).click();
+  await page.getByRole('button', { name: 'Безопасность' }).click();
   await expect(page.locator('.admin-domain-chip')).toHaveText('@example.com');
   await expect(page.getByLabel('Минимальная длина пароля')).toHaveValue('10');
 
@@ -51,6 +52,6 @@ test('instance settings are editable from the admin page', async ({ page }) => {
   await page.getByLabel('Минимальная длина пароля').fill('8');
   await expect(page.getByRole('button', { name: 'Сохранить' })).toBeEnabled();
   await page.getByRole('button', { name: 'Сохранить' }).click();
-  await expect(page.locator('.admin-settings-status.ok')).toHaveText('Параметры сохранены');
+  await expect(page.locator('.admin-settings-status.ok')).toHaveText('Изменения сохранены');
   await expect(page.locator('.admin-domain-chip')).toHaveCount(0);
 });
