@@ -1412,17 +1412,30 @@ export function Workspace({
       if (path === activePath) {
         const neighbour = next[Math.max(0, index - 1)] ?? next[0];
         if (neighbour && currentId) {
-          void loadNote(currentId, neighbour.path);
+          const workspace = workspaces.find((item) => item.id === workspaceId);
+          if (workspace) {
+            // Keep the URL in step with the strip. Without this the route
+            // effect sees the closed note and immediately reopens it.
+            navigate({
+              kind: 'note',
+              workspaceSlug: workspace.slug,
+              vaultId: currentId,
+              path: neighbour.path,
+            });
+          } else {
+            void loadNote(currentId, neighbour.path);
+          }
         } else {
           setNote(null);
           setActivePath(null);
           setDraft('');
           setDirty(false);
           setMainView('home');
+          navigate(HOME);
         }
       }
     },
-    [tabs, activePath, dirty, currentId, loadNote],
+    [tabs, activePath, dirty, currentId, loadNote, navigate, workspaceId, workspaces],
   );
 
   const finishBulkClose = useCallback(
@@ -1440,11 +1453,24 @@ export function Workspace({
         setActivePath(null);
         setDirty(false);
         setMainView('home');
+        navigate(HOME);
         return;
       }
-      if (target !== activePath && currentId) void loadNote(currentId, target);
+      if (target !== activePath && currentId) {
+        const workspace = workspaces.find((item) => item.id === workspaceId);
+        if (workspace) {
+          navigate({
+            kind: 'note',
+            workspaceSlug: workspace.slug,
+            vaultId: currentId,
+            path: target,
+          });
+        } else {
+          void loadNote(currentId, target);
+        }
+      }
     },
-    [flushDraft, activePath, currentId, loadNote],
+    [flushDraft, activePath, currentId, loadNote, navigate, workspaceId, workspaces],
   );
 
   const closeOtherTabs = useCallback(

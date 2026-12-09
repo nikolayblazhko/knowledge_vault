@@ -57,6 +57,33 @@ test('back and forward walk through opened notes', async ({ page }) => {
   expect(page.url()).toBe(secondUrl);
 });
 
+test('closing note tabs keeps the address in sync', async ({ page }) => {
+  await login(page);
+  const first = await openTreeNote(page, 0);
+  test.skip(!first, 'The test vault has no notes');
+  const second = await openTreeNote(page, 1);
+  test.skip(!second, 'The test vault needs at least two root notes');
+  const third = await openTreeNote(page, 2);
+  test.skip(!third, 'The test vault needs at least three root notes');
+  await expect(page.locator('.tab')).toHaveCount(3);
+
+  await page.locator('.tab.active .tab-close').click();
+  await expect(page.locator('.tab')).toHaveCount(2);
+  await expect.poll(() => decodeURIComponent(page.url())).toContain(second!);
+
+  // One note left: the strip hides itself, but the URL must follow.
+  await page.locator('.tab.active .tab-close').click();
+  await expect(page.locator('.tab')).toHaveCount(0);
+  await expect.poll(() => decodeURIComponent(page.url())).toContain(first!);
+
+  await openTreeNote(page, 1);
+  await expect(page.locator('.tab')).toHaveCount(2);
+  await page.locator('.tab.active').click({ button: 'right' });
+  await page.getByRole('button', { name: 'Закрыть все' }).click();
+  await expect(page.locator('.tab')).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/');
+});
+
 test('foreign deep link shows the access screen', async ({ page }) => {
   await login(page);
   await page.goto('/o/no-such-workspace/00000000-0000-0000-0000-000000000000/n/missing.md');
