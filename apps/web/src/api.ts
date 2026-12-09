@@ -17,6 +17,9 @@ import type {
   MailSettings,
   MailSettingsInput,
   BackupInfo,
+  BackupRun,
+  BackupSchedule,
+  BackupState,
   MaintenanceState,
   RestoreResult,
   Department,
@@ -202,11 +205,19 @@ export const api = {
       body: JSON.stringify(to ? { to } : {}),
     }),
 
-  adminBackups: () =>
-    request<{ backups: BackupInfo[]; maintenance: MaintenanceState }>('/admin/backup'),
+  adminBackups: () => request<BackupState>('/admin/backup'),
+
+  saveAdminBackupSchedule: (input: BackupSchedule) =>
+    request<{ schedule: BackupSchedule; lastRun: BackupRun | null; nextRunAt: string | null }>(
+      '/admin/backup/schedule',
+      {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      },
+    ),
 
   createAdminBackup: () =>
-    request<{ backup: BackupInfo }>('/admin/backup', { method: 'POST' }),
+    request<{ backup: BackupInfo; removed: string[] }>('/admin/backup', { method: 'POST' }),
 
   deleteAdminBackup: (name: string) =>
     request<{ ok: true }>(`/admin/backup/${encodeURIComponent(name)}`, {

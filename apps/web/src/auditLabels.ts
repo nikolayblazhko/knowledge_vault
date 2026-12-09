@@ -25,6 +25,9 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'department.member.remove': 'Удаление из отдела',
   'system.backup.create': 'Создание резервной копии',
   'system.backup.delete': 'Удаление резервной копии',
+  'system.backup.schedule': 'Изменение расписания копий',
+  'system.backup.scheduled': 'Резервная копия по расписанию',
+  'system.backup.schedule_failed': 'Сбой резервной копии по расписанию',
   'system.mail.update': 'Настройка почты',
   'system.mail.test': 'Тестовое письмо',
   'system.settings.update': 'Изменение настроек системы',
@@ -49,6 +52,8 @@ export function auditLabel(action: string): string {
 
 export function auditTone(action: string): AuditTone {
   if (action === 'user.login_failed') return 'err';
+  if (/failed$/.test(action)) return 'err';
+  if (action === 'system.backup.scheduled') return 'ok';
   if (/\.(delete|remove|role|revoke)$/.test(action)) return 'warn';
   if (/\.(create|register|login|accept)$/.test(action)) return 'ok';
   return 'muted';

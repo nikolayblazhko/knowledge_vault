@@ -354,6 +354,29 @@ export type MaintenanceState = {
   reason: string;
 };
 
+export type BackupSchedule = {
+  enabled: boolean;
+  time: string;
+  timezone: string;
+  retentionDays: number;
+};
+
+export type BackupRun = {
+  at: string;
+  status: 'ok' | 'failed' | 'skipped';
+  name?: string;
+  size?: number;
+  error?: string;
+};
+
+export type BackupState = {
+  backups: BackupInfo[];
+  maintenance: MaintenanceState;
+  schedule: BackupSchedule;
+  lastRun: BackupRun | null;
+  nextRunAt: string | null;
+};
+
 export type RestoreResult = {
   ok: true;
   restarting: true;

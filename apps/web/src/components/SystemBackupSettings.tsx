@@ -1,11 +1,46 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, describeError } from '../api';
-import type { BackupInfo } from '../types';
+import type { BackupInfo, BackupRun, BackupSchedule } from '../types';
 import { IconSpinner } from '../icons';
 import { ConfirmDialog } from './ConfirmDialog';
 import { formatDateTime } from '../utils';
 
 const RESTORE_CONFIRMATION = 'ВОССТАНОВИТЬ';
+
+/** Должен совпадать с BACKUP_TIMEZONES на API. */
+const BACKUP_TIMEZONES = [
+  'UTC',
+  'Europe/Kaliningrad',
+  'Europe/Moscow',
+  'Europe/Samara',
+  'Asia/Yekaterinburg',
+  'Asia/Omsk',
+  'Asia/Novosibirsk',
+  'Asia/Krasnoyarsk',
+  'Asia/Irkutsk',
+  'Asia/Yakutsk',
+  'Asia/Vladivostok',
+  'Asia/Magadan',
+  'Asia/Kamchatka',
+];
+
+const SKIP_REASONS: Record<string, string> = {
+  maintenance: 'шло восстановление или другая копия',
+  disk_space: 'недостаточно свободного места на диске',
+};
+
+function runSummary(run: BackupRun): string {
+  const when = formatDateTime(run.at);
+  if (run.status === 'ok') {
+    const size = run.size ? `, ${formatSize(run.size)}` : '';
+    return `Последний запуск: ${when} — успешно${run.name ? ` (${run.name}${size})` : ''}.`;
+  }
+  if (run.status === 'failed') {
+    return `Последний запуск: ${when} — ошибка${run.error ? `: ${run.error}` : ''}.`;
+  }
+  const reason = run.error ? SKIP_REASONS[run.error] ?? run.error : 'условия не выполнены';
+  return `Последний запуск: ${when} — пропущено (${reason}).`;
+}
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} Б`;
@@ -52,6 +87,11 @@ type Props = {
 export function SystemBackupSettings({ onChanged }: Props) {
   const [backups, setBackups] = useState<BackupInfo[]>([]);
   const [maintenance, setMaintenance] = useState(false);
+  const [schedule, setSchedule] = useState<BackupSchedule | null>(null);
+  const [lastRun, setLastRun] = useState<BackupRun | null>(null);
+  const [nextRunAt, setNextRunAt] = useState<string | null>(null);
+  const [draft, setDraft] = useState<BackupSchedule | null>(null);
+  const [savingSchedule, setSavingSchedule] = useState(false);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -61,12 +101,21 @@ export function SystemBackupSettings({ onChanged }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const scheduleDirty = useMemo(
+    () => Boolean(schedule && draft && JSON.stringify(schedule) !== JSON.stringify(draft)),
+    [schedule, draft],
+  );
+
   const load = useCallback(async () => {
     setError(null);
     try {
       const result = await api.adminBackups();
       setBackups(result.backups);
       setMaintenance(result.maintenance.active);
+      setSchedule(result.schedule);
+      setDraft(result.schedule);
+      setLastRun(result.lastRun);
+      setNextRunAt(result.nextRunAt);
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -78,13 +127,36 @@ export function SystemBackupSettings({ onChanged }: Props) {
     void load();
   }, [load]);
 
+  async function saveSchedule() {
+    if (!draft) return;
+    setSavingSchedule(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await api.saveAdminBackupSchedule(draft);
+      setSchedule(result.schedule);
+      setDraft(result.schedule);
+      setLastRun(result.lastRun);
+      setNextRunAt(result.nextRunAt);
+      setNotice('Расписание резервного копирования сохранено.');
+      onChanged?.();
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setSavingSchedule(false);
+    }
+  }
+
   async function create() {
     setCreating(true);
     setError(null);
     setNotice(null);
     try {
-      const { backup } = await api.createAdminBackup();
-      setNotice(`Резервная копия создана: ${backup.name}.`);
+      const { backup, removed } = await api.createAdminBackup();
+      const prunedNames = removed ?? [];
+      const pruned =
+        prunedNames.length > 0 ? ` Удалено устаревших копий: ${prunedNames.length}.` : '';
+      setNotice(`Резервная копия создана: ${backup.name}.${pruned}`);
       await load();
       onChanged?.();
     } catch (err) {
@@ -143,6 +215,87 @@ export function SystemBackupSettings({ onChanged }: Props) {
       {maintenance && (
         <div className="settings-notice system-settings-message">
           Идёт резервное копирование или восстановление. Дождитесь завершения.
+        </div>
+      )}
+
+      {schedule && draft && (
+        <div className="backup-schedule">
+          <h3>Расписание</h3>
+          <p className="settings-hint">
+            Копия создаётся раз в сутки в указанное время. После успешного создания новой
+            копии архивы старше заданного срока удаляются автоматически.
+          </p>
+
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={draft.enabled}
+              aria-label="Создавать копии по расписанию"
+              onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })}
+            />
+            <span>Создавать резервные копии по расписанию</span>
+          </label>
+
+          <div className="system-form-row backup-schedule-row">
+            <label className="field">
+              <span>Время</span>
+              <input
+                type="time"
+                value={draft.time}
+                aria-label="Время копирования"
+                disabled={!draft.enabled}
+                onChange={(event) => setDraft({ ...draft, time: event.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span>Часовой пояс</span>
+              <select
+                value={draft.timezone}
+                aria-label="Часовой пояс"
+                disabled={!draft.enabled}
+                onChange={(event) => setDraft({ ...draft, timezone: event.target.value })}
+              >
+                {BACKUP_TIMEZONES.map((zone) => (
+                  <option key={zone} value={zone}>
+                    {zone}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Хранить, дней</span>
+              <input
+                type="number"
+                min={1}
+                max={365}
+                value={draft.retentionDays}
+                aria-label="Хранить копии, дней"
+                onChange={(event) =>
+                  setDraft({ ...draft, retentionDays: Number(event.target.value) })
+                }
+              />
+            </label>
+          </div>
+
+          <div className="system-form-actions">
+            <button
+              className="btn primary"
+              onClick={() => void saveSchedule()}
+              disabled={savingSchedule || !scheduleDirty}
+            >
+              {savingSchedule && <IconSpinner className="spin" />}
+              {savingSchedule ? 'Сохраняю…' : 'Сохранить расписание'}
+            </button>
+          </div>
+
+          <p className="settings-hint backup-schedule-status">
+            {draft.enabled
+              ? nextRunAt
+                ? `Следующая копия: ${formatDateTime(nextRunAt)}.`
+                : 'Следующий запуск будет рассчитан после сохранения расписания.'
+              : 'Автоматические копии выключены.'}
+            {lastRun ? ` ${runSummary(lastRun)}` : ''}
+          </p>
         </div>
       )}
 

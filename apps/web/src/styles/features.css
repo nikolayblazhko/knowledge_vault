@@ -3219,6 +3219,50 @@ textarea:focus-visible,
   margin-top: 14px;
 }
 
+.backup-schedule {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.backup-schedule h3 {
+  margin: 0 0 6px;
+}
+
+.backup-schedule .check {
+  margin-top: 12px;
+}
+
+.backup-schedule-row {
+  align-items: flex-end;
+  margin-top: 12px;
+}
+
+.backup-schedule-row .field input,
+.backup-schedule-row .field select {
+  width: 100%;
+}
+
+.backup-schedule-row .field:first-child {
+  flex: 0 0 120px;
+}
+
+.backup-schedule-row .field:nth-child(2) {
+  flex: 1 1 200px;
+}
+
+.backup-schedule-row .field:last-child {
+  flex: 0 0 130px;
+}
+
+.backup-schedule .system-form-actions {
+  margin-top: 14px;
+}
+
+.backup-schedule-status {
+  margin-top: 10px;
+}
+
 .backup-list {
   margin-top: 12px;
 }
@@ -3254,6 +3298,18 @@ textarea:focus-visible,
 
   .backup-file-name {
     flex-basis: 100%;
+  }
+
+  .backup-schedule-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .backup-schedule-row .field:first-child,
+  .backup-schedule-row .field:nth-child(2),
+  .backup-schedule-row .field:last-child {
+    flex: 1 1 auto;
+    width: 100%;
   }
 }
 

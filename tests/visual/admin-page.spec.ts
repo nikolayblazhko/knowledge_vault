@@ -102,10 +102,16 @@ test('system administration is a page, not a modal', async ({ page }) => {
         createdAt: '2025-01-02T12:00:00.000Z',
       };
       backups = [backup, ...backups];
-      return route.fulfill({ json: { backup } });
+      return route.fulfill({ json: { backup, removed: [] } });
     }
     return route.fulfill({
-      json: { backups, maintenance: { active: false, reason: '' } },
+      json: {
+        backups,
+        maintenance: { active: false, reason: '' },
+        schedule: { enabled: false, time: '03:30', timezone: 'Europe/Moscow', retentionDays: 14 },
+        lastRun: null,
+        nextRunAt: null,
+      },
     });
   });
   await page.route('**/api/admin/backup/*', (route) => {
