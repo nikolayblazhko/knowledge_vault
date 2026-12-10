@@ -243,6 +243,53 @@
   color: var(--ok);
 }
 
+.invite-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.invite-section .members-invite-row {
+  flex-wrap: wrap;
+}
+
+.invite-section .members-invite-email {
+  flex: 1 1 180px;
+}
+
+.invite-section-hint {
+  margin: 6px 0 0;
+}
+
+.invite-section-loading {
+  padding: 8px 0 0;
+}
+
+.invite-section-pending {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-soft);
+}
+
+@media (max-width: 700px) {
+  .invite-section .members-invite-row > * {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .invite-section .pending-invite-row {
+    align-items: flex-start;
+    padding: 7px 0;
+  }
+
+  .invite-section .pending-invite-row .member-main small {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    line-height: 1.35;
+  }
+}
+
 @media (max-width: 700px) {
   .workspace-switcher { display: none; }
   .onboard-top .workspace-select { max-width: 130px; }

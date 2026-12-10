@@ -12,6 +12,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'workspace.delete': 'Удаление организации',
   'workspace.invite.create': 'Приглашение в организацию',
   'workspace.invite.accept': 'Принятие приглашения',
+  'workspace.invite.revoke': 'Отзыв приглашения',
+  'workspace.invite.resend': 'Повторная отправка приглашения',
   'workspace.member.role': 'Смена роли участника',
   'workspace.member.remove': 'Удаление участника',
   'vault.create': 'Создание хранилища',

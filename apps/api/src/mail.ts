@@ -132,6 +132,13 @@ export const ROLE_MAIL_LABELS: Record<string, string> = {
   admin: 'Администратор',
   editor: 'Редактор',
   viewer: 'Читатель',
+  head: 'Руководитель отдела',
+  commenter: 'Комментатор',
+};
+
+export type InvitationMailScope = {
+  kind: 'department' | 'vault';
+  name: string;
 };
 
 export type InvitationMailInput = {
@@ -141,6 +148,7 @@ export type InvitationMailInput = {
   role: string;
   link: string;
   expiresAt: Date;
+  scope?: InvitationMailScope;
 };
 
 export type MailDelivery =
@@ -172,10 +180,17 @@ export function invitationMail(input: InvitationMailInput): {
 } {
   const role = ROLE_MAIL_LABELS[input.role] ?? input.role;
   const expires = formatExpiry(input.expiresAt);
-  const subject = `Приглашение в организацию «${input.workspaceName}»`;
+  const target = input.scope
+    ? input.scope.kind === 'department'
+      ? `отдел «${input.scope.name}» организации «${input.workspaceName}»`
+      : `репозиторий «${input.scope.name}» организации «${input.workspaceName}»`
+    : `организацию «${input.workspaceName}»`;
+  const subject = input.scope
+    ? `Приглашение в ${input.scope.kind === 'department' ? 'отдел' : 'репозиторий'} «${input.scope.name}» — ${input.workspaceName}`
+    : `Приглашение в организацию «${input.workspaceName}»`;
 
   const text = [
-    `${input.inviterName} приглашает вас в организацию «${input.workspaceName}» в Vault.`,
+    `${input.inviterName} приглашает вас в ${target} в Vault.`,
     '',
     `Роль: ${role}`,
     `Ссылка: ${input.link}`,
@@ -187,8 +202,8 @@ export function invitationMail(input: InvitationMailInput): {
   const html = [
     '<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;',
     'font-size:15px;line-height:1.6;color:#1f2933;max-width:520px">',
-    `<p><strong>${escapeHtml(input.inviterName)}</strong> приглашает вас в организацию`,
-    ` «${escapeHtml(input.workspaceName)}» в Vault.</p>`,
+    `<p><strong>${escapeHtml(input.inviterName)}</strong> приглашает вас в`,
+    ` ${escapeHtml(target)} в Vault.</p>`,
     `<p>Роль: <strong>${escapeHtml(role)}</strong></p>`,
     `<p><a href="${escapeHtml(input.link)}"`,
     ' style="display:inline-block;padding:10px 18px;border-radius:8px;',

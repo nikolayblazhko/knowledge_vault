@@ -4,6 +4,7 @@ import type { Department, DepartmentMember, WorkspaceMember } from '../types';
 import { IconSpinner, PlusIcon } from '../icons';
 import { AvatarContent } from './AvatarContent';
 import { ConfirmDialog } from './ConfirmDialog';
+import { InvitationSection } from './InvitationSection';
 import { pluralRu } from '../utils';
 import { TERMS } from '../i18n';
 
@@ -283,6 +284,20 @@ export function DepartmentsPanel({ workspaceId, members, canManage }: Props) {
                           В отделе пока нет участников
                           {activeDepartment ? ` «${activeDepartment.name}»` : ''}.
                         </p>
+                      )}
+
+                      {canManage && (
+                        <InvitationSection
+                          key={department.id}
+                          workspaceId={workspaceId}
+                          scope={{ kind: 'department', id: department.id, name: department.name }}
+                          roles={[
+                            { value: 'head', label: 'Руководитель' },
+                            { value: 'editor', label: 'Редактор' },
+                            { value: 'viewer', label: 'Читатель' },
+                          ]}
+                          defaultRole="editor"
+                        />
                       )}
                     </>
                   )}

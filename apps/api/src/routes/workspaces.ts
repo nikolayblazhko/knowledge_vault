@@ -6,7 +6,9 @@ import { one, query, withTransaction } from '../db.js';
 import { HttpError, parseInput } from '../http.js';
 import {
   logAudit,
+  requireDepartmentRole,
   requireUser,
+  requireVaultAccess,
   requireWorkspaceRole,
   workspacesFor,
 } from '../auth.js';
@@ -25,13 +27,80 @@ const createSchema = z.object({
   name: z.string().trim().min(1, 'Укажите название').max(120),
 });
 
-const inviteSchema = z.object({
-  role: z.enum(['admin', 'editor', 'viewer']).default('editor'),
-  email: z.string().trim().email('Укажите корректный адрес почты').max(254).optional(),
-});
+const DEPARTMENT_INVITE_ROLES = ['head', 'editor', 'viewer'] as const;
+const VAULT_INVITE_ROLES = ['admin', 'editor', 'commenter', 'viewer'] as const;
+const WORKSPACE_INVITE_ROLES = ['admin', 'editor', 'viewer'] as const;
+
+const inviteSchema = z
+  .object({
+    role: z
+      .enum(['admin', 'editor', 'viewer', 'head', 'commenter'])
+      .default('editor'),
+    email: z.string().trim().email('Укажите корректный адрес почты').max(254).optional(),
+    departmentId: z.string().uuid('Некорректный отдел').optional(),
+    vaultId: z.string().uuid('Некорректный репозиторий').optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.departmentId && value.vaultId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Приглашение может вести только в один отдел или репозиторий',
+      });
+      return;
+    }
+    if (
+      !value.departmentId &&
+      !value.vaultId &&
+      !(WORKSPACE_INVITE_ROLES as readonly string[]).includes(value.role)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['role'],
+        message: 'Для организации доступны роли «Администратор», «Редактор» и «Читатель»',
+      });
+    }
+    if (
+      value.departmentId &&
+      !(DEPARTMENT_INVITE_ROLES as readonly string[]).includes(value.role)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['role'],
+        message: 'Для отдела доступны роли «Руководитель», «Редактор» и «Читатель»',
+      });
+    }
+    if (
+      value.vaultId &&
+      !(VAULT_INVITE_ROLES as readonly string[]).includes(value.role)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['role'],
+        message: 'Для репозитория доступны роли «Администратор», «Редактор», «Комментатор» и «Читатель»',
+      });
+    }
+  });
+
+const invitationScopeQuerySchema = z
+  .object({
+    departmentId: z.string().uuid('Некорректный отдел').optional(),
+    vaultId: z.string().uuid('Некорректный репозиторий').optional(),
+  })
+  .refine((value) => !(value.departmentId && value.vaultId), {
+    message: 'Укажите только отдел или только репозиторий',
+  });
 
 const INVITE_HOURLY_LIMIT = 20;
 const RESEND_HOURLY_LIMIT = 20;
+
+/** Used only to avoid downgrading an existing scoped role on acceptance. */
+const ROLE_WEIGHT: Record<string, number> = {
+  viewer: 1,
+  commenter: 2,
+  editor: 3,
+  admin: 4,
+  head: 5,
+};
 
 const invitationIdSchema = z.string().uuid('Некорректное приглашение');
 
@@ -80,6 +149,88 @@ async function organization(userId: string, workspaceId: string): Promise<Worksp
     throw new HttpError(400, 'Это личное пространство', 'not_organization');
   }
   return workspace;
+}
+
+type InvitationScope =
+  | { kind: 'department'; id: string; name: string }
+  | { kind: 'vault'; id: string; name: string };
+
+type ScopedInvitationRow = {
+  id: string;
+  workspaceId: string;
+  role: InvitationRole;
+  scopeRole: string | null;
+  departmentId: string | null;
+  vaultId: string | null;
+  email: string | null;
+  expiresAt: string;
+  acceptedAt: string | null;
+};
+
+async function departmentTarget(workspaceId: string, departmentId: string) {
+  const department = await one<{ id: string; name: string }>(
+    'select id, name from departments where id = $1 and workspace_id = $2',
+    [departmentId, workspaceId],
+  );
+  if (!department) {
+    throw new HttpError(404, 'Отдел не найден', 'department_not_found');
+  }
+  return department;
+}
+
+async function vaultTarget(workspaceId: string, vaultId: string) {
+  const vault = await one<{ id: string; name: string }>(
+    'select id, name from vaults where id = $1 and workspace_id = $2',
+    [vaultId, workspaceId],
+  );
+  if (!vault) {
+    throw new HttpError(404, 'Репозиторий не найден', 'vault_not_found');
+  }
+  return vault;
+}
+
+/** Resolves and authorizes the scope a manager wants to invite into. */
+async function requireInvitationScopeManager(
+  userId: string,
+  workspaceId: string,
+  scope: { departmentId?: string | null; vaultId?: string | null },
+): Promise<InvitationScope | null> {
+  if (scope.departmentId) {
+    const department = await departmentTarget(workspaceId, scope.departmentId);
+    await requireDepartmentRole(userId, department.id, 'head');
+    return { kind: 'department', ...department };
+  }
+  if (scope.vaultId) {
+    const vault = await vaultTarget(workspaceId, scope.vaultId);
+    await requireVaultAccess(userId, vault.id, 'admin');
+    return { kind: 'vault', ...vault };
+  }
+  await requireWorkspaceRole(userId, workspaceId, 'admin');
+  return null;
+}
+
+async function invitationInWorkspace(
+  workspaceId: string,
+  invitationId: string,
+): Promise<ScopedInvitationRow> {
+  const invitation = await one<ScopedInvitationRow>(
+    `select id::text as id,
+            workspace_id as "workspaceId",
+            role,
+            scope_role as "scopeRole",
+            department_id as "departmentId",
+            vault_id as "vaultId",
+            email,
+            expires_at as "expiresAt",
+            accepted_at as "acceptedAt"
+       from workspace_invitations
+      where id = $1 and workspace_id = $2`,
+    [invitationId, workspaceId],
+  );
+  if (!invitation) {
+    throw new HttpError(404, 'Приглашение не найдено', 'invitation_not_found');
+  }
+  return invitation;
 }
 
 export default async function workspaceRoutes(app: FastifyInstance): Promise<void> {
@@ -172,9 +323,13 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
     const user = await requireUser(request);
     const { workspaceId } = request.params as { workspaceId: string };
     const workspace = await organization(user.id, workspaceId);
-    await requireWorkspaceRole(user.id, workspaceId, 'admin');
     const body = parseInput(inviteSchema, request.body);
-    const role = body.role ?? 'editor';
+    const scope = await requireInvitationScopeManager(user.id, workspaceId, body);
+
+    // A scoped invitation always grants the least workspace role: access comes
+    // from the department or the repository, not from the organization.
+    const role: InvitationRole = scope ? 'viewer' : (body.role as InvitationRole);
+    const scopeRole = scope ? body.role : null;
 
     const recent = await one<{ count: number }>(
       `select count(*)::int as count
@@ -195,9 +350,21 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
 
     await query(
       `insert into workspace_invitations
-         (id, workspace_id, token_hash, role, created_by, expires_at, email)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
-      [crypto.randomUUID(), workspaceId, sha256(token), role, user.id, expiresAt, body.email ?? null],
+         (id, workspace_id, token_hash, role, created_by, expires_at, email,
+          department_id, vault_id, scope_role)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [
+        crypto.randomUUID(),
+        workspaceId,
+        sha256(token),
+        role,
+        user.id,
+        expiresAt,
+        body.email ?? null,
+        scope?.kind === 'department' ? scope.id : null,
+        scope?.kind === 'vault' ? scope.id : null,
+        scopeRole,
+      ],
     );
 
     const delivery = body.email
@@ -205,14 +372,18 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
           to: body.email,
           workspaceName: workspace.name,
           inviterName: user.name,
-          role,
+          role: scopeRole ?? role,
           link: `${requestBaseUrl(request)}/invite/${token}`,
           expiresAt,
+          ...(scope ? { scope: { kind: scope.kind, name: scope.name } } : {}),
         })
       : null;
 
     await logAudit(request, user.id, 'workspace.invite.create', 'workspace', {
       role,
+      ...(scope
+        ? { scope: scope.kind, scopeId: scope.id, scopeName: scope.name, scopeRole }
+        : {}),
       ...(body.email ? { email: body.email } : {}),
       ...(delivery ? { mail: delivery.sent ? 'sent' : delivery.reason } : {}),
     }, workspaceId);
@@ -220,6 +391,9 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
     return reply.status(201).send({
       token,
       role,
+      scopeRole,
+      departmentId: scope?.kind === 'department' ? scope.id : null,
+      vaultId: scope?.kind === 'vault' ? scope.id : null,
       expiresAt: expiresAt.toISOString(),
       path: `/invite/${token}`,
       email: body.email ?? null,
@@ -231,8 +405,14 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
     const user = await requireUser(request);
     const { workspaceId } = request.params as { workspaceId: string };
     await organization(user.id, workspaceId);
-    await requireWorkspaceRole(user.id, workspaceId, 'admin');
-    return { invitations: await listPendingInvitations(workspaceId) };
+    const scope = parseInput(invitationScopeQuerySchema, request.query ?? {});
+    await requireInvitationScopeManager(user.id, workspaceId, scope);
+    return {
+      invitations: await listPendingInvitations(workspaceId, {
+        ...(scope.departmentId ? { departmentId: scope.departmentId } : {}),
+        ...(scope.vaultId ? { vaultId: scope.vaultId } : {}),
+      }),
+    };
   });
 
   app.delete('/workspaces/:workspaceId/invitations/:invitationId', async (request) => {
@@ -242,8 +422,9 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
       invitationId: string;
     };
     await organization(user.id, workspaceId);
-    await requireWorkspaceRole(user.id, workspaceId, 'admin');
     const id = parseInput(invitationIdSchema, invitationId);
+    const invitation = await invitationInWorkspace(workspaceId, id);
+    await requireInvitationScopeManager(user.id, workspaceId, invitation);
 
     if (!(await revokeInvitation(workspaceId, id))) {
       throw new HttpError(404, 'Приглашение не найдено', 'invitation_not_found');
@@ -251,6 +432,8 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
 
     await logAudit(request, user.id, 'workspace.invite.revoke', 'workspace', {
       invitationId: id,
+      ...(invitation.departmentId ? { scope: 'department', scopeId: invitation.departmentId } : {}),
+      ...(invitation.vaultId ? { scope: 'vault', scopeId: invitation.vaultId } : {}),
     }, workspaceId);
     return { ok: true };
   });
@@ -262,22 +445,10 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
       invitationId: string;
     };
     const workspace = await organization(user.id, workspaceId);
-    await requireWorkspaceRole(user.id, workspaceId, 'admin');
     const id = parseInput(invitationIdSchema, invitationId);
 
-    const invitation = await one<{
-      role: InvitationRole;
-      email: string | null;
-      acceptedAt: string | null;
-    }>(
-      `select role, email, accepted_at as "acceptedAt"
-         from workspace_invitations
-        where workspace_id = $1 and id = $2`,
-      [workspaceId, id],
-    );
-    if (!invitation) {
-      throw new HttpError(404, 'Приглашение не найдено', 'invitation_not_found');
-    }
+    const invitation = await invitationInWorkspace(workspaceId, id);
+    const scope = await requireInvitationScopeManager(user.id, workspaceId, invitation);
     if (invitation.acceptedAt) {
       throw new HttpError(409, 'Приглашение уже использовано', 'invitation_used');
     }
@@ -320,21 +491,26 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
       to: invitation.email,
       workspaceName: workspace.name,
       inviterName: user.name,
-      role: invitation.role,
+      role: invitation.scopeRole ?? invitation.role,
       link: `${requestBaseUrl(request)}/invite/${token}`,
       expiresAt,
+      ...(scope ? { scope: { kind: scope.kind, name: scope.name } } : {}),
     });
 
     await logAudit(request, user.id, 'workspace.invite.resend', 'workspace', {
       invitationId: id,
       email: invitation.email,
       role: invitation.role,
+      ...(scope ? { scope: scope.kind, scopeId: scope.id, scopeRole: invitation.scopeRole } : {}),
       mail: delivery.sent ? 'sent' : delivery.reason,
     }, workspaceId);
 
     return {
       token,
       role: invitation.role,
+      scopeRole: invitation.scopeRole,
+      departmentId: invitation.departmentId,
+      vaultId: invitation.vaultId,
       expiresAt: expiresAt.toISOString(),
       path: `/invite/${token}`,
       email: invitation.email,
@@ -353,13 +529,23 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
       id: string;
       workspaceId: string;
       role: 'admin' | 'editor' | 'viewer';
+      scopeRole: string | null;
+      departmentId: string | null;
+      departmentName: string | null;
+      vaultId: string | null;
+      vaultName: string | null;
       acceptedAt: string | null;
       expiresAt: string;
     }>(
-      `select id, workspace_id as "workspaceId", role, accepted_at as "acceptedAt",
-              expires_at as "expiresAt"
-         from workspace_invitations
-        where token_hash = $1`,
+      `select i.id, i.workspace_id as "workspaceId", i.role,
+              i.scope_role as "scopeRole",
+              i.department_id as "departmentId", d.name as "departmentName",
+              i.vault_id as "vaultId", v.name as "vaultName",
+              i.accepted_at as "acceptedAt", i.expires_at as "expiresAt"
+         from workspace_invitations i
+         left join departments d on d.id = i.department_id
+         left join vaults v on v.id = i.vault_id
+        where i.token_hash = $1`,
       [sha256(token)],
     );
     if (!invitation) throw new HttpError(404, 'Приглашение не найдено', 'invitation_not_found');
@@ -370,7 +556,8 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
       throw new HttpError(410, 'Приглашение истекло', 'invitation_expired');
     }
 
-    let acceptedRole: 'admin' | 'editor' | 'viewer' = invitation.role;
+    const scoped = invitation.departmentId !== null || invitation.vaultId !== null;
+    let acceptedRole: 'admin' | 'editor' | 'viewer' = scoped ? 'viewer' : invitation.role;
     await withTransaction(async (client) => {
       const existing = await client.query<{ role: string }>(
         'select role from memberships where workspace_id = $1 and user_id = $2',
@@ -379,18 +566,108 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
       if (existing.rows.length === 0) {
         await client.query(
           'insert into memberships (workspace_id, user_id, role) values ($1, $2, $3)',
-          [invitation.workspaceId, user.id, invitation.role],
+          [invitation.workspaceId, user.id, acceptedRole],
         );
       } else {
         acceptedRole = existing.rows[0].role as 'admin' | 'editor' | 'viewer';
       }
+
+      // A scoped invitation only raises the role inside its scope; an existing
+      // higher role is never downgraded by accepting a link.
+      if (invitation.departmentId && invitation.scopeRole) {
+        const current = await client.query<{ role: string }>(
+          'select role from department_members where department_id = $1 and user_id = $2',
+          [invitation.departmentId, user.id],
+        );
+        if (current.rows.length === 0) {
+          await client.query(
+            'insert into department_members (department_id, user_id, role) values ($1, $2, $3)',
+            [invitation.departmentId, user.id, invitation.scopeRole],
+          );
+        } else if (ROLE_WEIGHT[invitation.scopeRole] > ROLE_WEIGHT[current.rows[0].role]) {
+          await client.query(
+            'update department_members set role = $3 where department_id = $1 and user_id = $2',
+            [invitation.departmentId, user.id, invitation.scopeRole],
+          );
+        }
+      }
+
+      if (invitation.vaultId && invitation.scopeRole) {
+        const current = await client.query<{
+          vaultRole: string | null;
+          departmentRole: string | null;
+          workspaceRole: string | null;
+          accessMode: string;
+        }>(
+          `select vm.role as "vaultRole",
+                  case dm.role
+                    when 'head' then 'admin'
+                    when 'editor' then 'editor'
+                    when 'viewer' then 'viewer'
+                  end as "departmentRole",
+                  m.role as "workspaceRole",
+                  v.access_mode as "accessMode"
+             from vaults v
+             left join vault_members vm on vm.vault_id = v.id and vm.user_id = $2
+             left join department_members dm
+               on dm.department_id = v.department_id and dm.user_id = $2
+             left join memberships m
+               on m.workspace_id = v.workspace_id and m.user_id = $2
+            where v.id = $1`,
+          [invitation.vaultId, user.id],
+        );
+        const row = current.rows[0];
+        // Explicit vault membership wins over a department role. Compare the
+        // invitation with the role the user effectively has now, so accepting
+        // a link never lowers access (e.g. a department editor following a
+        // "viewer" link must stay an editor).
+        const effectiveRole = row
+          ? row.workspaceRole === 'owner' || row.workspaceRole === 'admin'
+            ? 'admin'
+            : row.accessMode === 'workspace'
+              ? row.workspaceRole
+              : row.vaultRole ?? row.departmentRole
+          : null;
+        if (!effectiveRole || ROLE_WEIGHT[invitation.scopeRole] > ROLE_WEIGHT[effectiveRole]) {
+          if (row?.vaultRole) {
+            await client.query(
+              'update vault_members set role = $3 where vault_id = $1 and user_id = $2',
+              [invitation.vaultId, user.id, invitation.scopeRole],
+            );
+          } else {
+            await client.query(
+              'insert into vault_members (vault_id, user_id, role) values ($1, $2, $3)',
+              [invitation.vaultId, user.id, invitation.scopeRole],
+            );
+          }
+        }
+      }
+
       await client.query(
         'update workspace_invitations set accepted_at = now(), accepted_by = $1 where id = $2',
         [user.id, invitation.id],
       );
     });
+    const scope = invitation.departmentId
+      ? {
+          kind: 'department' as const,
+          id: invitation.departmentId,
+          name: invitation.departmentName,
+          role: invitation.scopeRole,
+        }
+      : invitation.vaultId
+        ? {
+            kind: 'vault' as const,
+            id: invitation.vaultId,
+            name: invitation.vaultName,
+            role: invitation.scopeRole,
+          }
+        : null;
     await logAudit(request, user.id, 'workspace.invite.accept', 'workspace', {
-      role: invitation.role,
+      role: scoped ? 'viewer' : invitation.role,
+      ...(scope
+        ? { scope: scope.kind, scopeId: scope.id, scopeRole: invitation.scopeRole }
+        : {}),
     }, invitation.workspaceId);
 
     const workspace = await one<WorkspaceRow>(
@@ -401,6 +678,7 @@ export default async function workspaceRoutes(app: FastifyInstance): Promise<voi
       workspace: workspace
         ? { ...workspace, role: acceptedRole }
         : null,
+      scope,
       workspaces: await workspacesFor(user.id),
     };
   });

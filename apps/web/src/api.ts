@@ -39,6 +39,8 @@ import type {
   VaultSettingsInfo,
   FolderToc,
   PathPreview,
+  InvitationRole,
+  InvitationScope,
   PendingInvitation,
   User,
   Workspace,
@@ -346,18 +348,32 @@ export const api = {
 
   inviteToWorkspace: (
     workspaceId: string,
-    role: 'admin' | 'editor' | 'viewer',
+    role: InvitationRole,
     email?: string,
+    scope?: { departmentId?: string; vaultId?: string },
   ) =>
     request<WorkspaceInvitation>(`/workspaces/${workspaceId}/invitations`, {
       method: 'POST',
-      body: JSON.stringify({ role, ...(email ? { email } : {}) }),
+      body: JSON.stringify({
+        role,
+        ...(email ? { email } : {}),
+        ...(scope?.departmentId ? { departmentId: scope.departmentId } : {}),
+        ...(scope?.vaultId ? { vaultId: scope.vaultId } : {}),
+      }),
     }),
 
-  workspaceInvitations: (workspaceId: string) =>
-    request<{ invitations: PendingInvitation[] }>(
-      `/workspaces/${workspaceId}/invitations`,
-    ),
+  workspaceInvitations: (
+    workspaceId: string,
+    scope?: { departmentId?: string; vaultId?: string },
+  ) => {
+    const params = new URLSearchParams();
+    if (scope?.departmentId) params.set('departmentId', scope.departmentId);
+    if (scope?.vaultId) params.set('vaultId', scope.vaultId);
+    const query = params.toString();
+    return request<{ invitations: PendingInvitation[] }>(
+      `/workspaces/${workspaceId}/invitations${query ? `?${query}` : ''}`,
+    );
+  },
 
   revokeWorkspaceInvitation: (workspaceId: string, invitationId: string) =>
     request<{ ok: true }>(
@@ -372,7 +388,7 @@ export const api = {
     ),
 
   acceptInvitation: (token: string) =>
-    request<{ workspace: Workspace | null; workspaces: Workspace[] }>(
+    request<{ workspace: Workspace | null; scope: InvitationScope | null; workspaces: Workspace[] }>(
       `/invitations/${encodeURIComponent(token)}/accept`,
       { method: 'POST' },
     ),

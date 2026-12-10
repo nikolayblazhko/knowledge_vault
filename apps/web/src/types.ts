@@ -253,10 +253,22 @@ export type InvitationMailStatus =
   | { sent: true }
   | { sent: false; reason: 'not_configured' | 'failed'; error?: string };
 
+export type InvitationRole = 'admin' | 'editor' | 'viewer' | 'head' | 'commenter';
+
+export type InvitationScope = {
+  kind: 'department' | 'vault';
+  id: string;
+  name: string | null;
+  role: string | null;
+};
+
 export type WorkspaceInvitation = {
   token: string;
   path: string;
   role: 'admin' | 'editor' | 'viewer';
+  scopeRole?: string | null;
+  departmentId?: string | null;
+  vaultId?: string | null;
   expiresAt: string;
   email?: string | null;
   mail?: InvitationMailStatus | null;
@@ -265,6 +277,11 @@ export type WorkspaceInvitation = {
 export type PendingInvitation = {
   id: string;
   role: 'admin' | 'editor' | 'viewer';
+  scopeRole: string | null;
+  departmentId: string | null;
+  departmentName: string | null;
+  vaultId: string | null;
+  vaultName: string | null;
   email: string | null;
   createdAt: string;
   expiresAt: string;

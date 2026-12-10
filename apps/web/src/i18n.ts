@@ -26,6 +26,7 @@ export const TERMS = {
 
   repository: 'Репозиторий',
   repositoryLower: 'репозиторий',
+  repositoryAccusative: 'репозиторий',
   repositoryGenitive: 'репозитория',
   repositoryDative: 'репозиторию',
   /** Совпадает с предложным падежом единственного числа. */

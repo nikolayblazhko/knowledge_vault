@@ -4,6 +4,7 @@ import type { VaultAccessInfo, VaultMember } from '../types';
 import { IconSpinner, PlusIcon, XIcon } from '../icons';
 import { AvatarContent } from './AvatarContent';
 import { Modal } from './Modal';
+import { InvitationSection } from './InvitationSection';
 import { TERMS } from '../i18n';
 
 type Props = {
@@ -261,6 +262,18 @@ export function VaultAccessDialog({ vaultId, onClose, onSaved }: Props) {
                     <PlusIcon /> Добавить
                   </button>
                 </div>
+
+                <InvitationSection
+                  workspaceId={info.vault.workspaceId}
+                  scope={{ kind: 'vault', id: info.vault.id, name: info.vault.name }}
+                  roles={[
+                    { value: 'admin', label: 'Администратор' },
+                    { value: 'editor', label: 'Редактор' },
+                    { value: 'commenter', label: 'Комментатор' },
+                    { value: 'viewer', label: 'Читатель' },
+                  ]}
+                  defaultRole="viewer"
+                />
               </section>
             )}
 

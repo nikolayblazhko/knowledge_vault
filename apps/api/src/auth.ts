@@ -92,6 +92,8 @@ export async function workspacesFor(userId: string): Promise<WorkspaceSummary[]>
             case when m.role in ('owner', 'admin') then
               (select count(*)::int from workspace_invitations i
                 where i.workspace_id = w.id
+                  and i.department_id is null
+                  and i.vault_id is null
                   and i.accepted_at is null
                   and i.expires_at > now())
             else 0 end as "pendingInvitations"
