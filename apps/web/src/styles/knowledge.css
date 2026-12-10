@@ -48,6 +48,13 @@
   color: var(--accent);
 }
 
+.side-nav-item.active span {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(45, 212, 191, 0.15);
+  color: var(--accent);
+}
+
 .knowledge-page {
   flex: 1;
   min-height: 0;
@@ -474,6 +481,11 @@
   border-color: var(--accent-line);
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+.filter-chip:hover:not(.active) {
+  border-color: var(--accent-line);
+  color: var(--text);
 }
 
 .all-pages-list {
@@ -950,6 +962,18 @@
 .search-page-spinner {
   color: var(--accent);
   font-size: var(--fs-body);
+  animation: search-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes search-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.3;
+  }
 }
 
 .search-page-folders {
@@ -1543,4 +1567,30 @@
 
 .all-pages-toolbar {
   flex-wrap: wrap;
+}
+
+/* Mobile: stack page-to-page navigation so long titles stay readable. */
+@media (max-width: 700px) {
+  .wiki-page-nav {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .wiki-page-nav > span {
+    display: none;
+  }
+
+  .wiki-page-nav button,
+  .wiki-page-nav button.next {
+    width: 100%;
+    max-width: none;
+    margin-left: 0;
+  }
+
+  .search-page-scope,
+  .search-page-folders {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
 }

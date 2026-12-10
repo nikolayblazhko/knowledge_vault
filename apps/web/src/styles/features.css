@@ -1366,12 +1366,6 @@
   cursor: default;
 }
 
-@media (max-width: 900px) {
-  .context-trigger {
-    width: 160px;
-  }
-}
-
 @media (max-width: 700px) {
   .topbar .brand-name {
     display: none;
@@ -1388,10 +1382,6 @@
   .context-switcher {
     display: block;
     min-width: 0;
-  }
-
-  .context-trigger {
-    width: 142px;
   }
 
   .space-menu {
@@ -1826,7 +1816,7 @@
 
 @media (max-width: 700px) {
   .context-trigger {
-    width: 160px;
+    width: 120px;
   }
 
   .space-menu {
@@ -3847,7 +3837,8 @@ textarea:focus-visible,
   accent-color: var(--accent);
 }
 
-.folder-toc-note {
+.folder-toc-info {
+  display: block;
   margin-top: 13px;
   padding: 9px;
   border: 1px solid var(--accent-border);
@@ -3858,7 +3849,7 @@ textarea:focus-visible,
   line-height: 1.5;
 }
 
-.folder-toc-note code {
+.folder-toc-info code {
   color: var(--accent);
 }
 

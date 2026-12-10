@@ -252,7 +252,7 @@ export function FolderTocPage({
             />
           </label>
 
-          <div className="folder-toc-note">Порядок, видимость и описание хранятся в скрытом <code>.folder.md</code> и коммитятся в git.</div>
+          <div className="folder-toc-info">Порядок, видимость и описание хранятся в скрытом <code>.folder.md</code> и коммитятся в git.</div>
 
           <div className="folder-toc-settings-actions">
             <button className="btn" onClick={() => void load()} disabled={loading || saving}>

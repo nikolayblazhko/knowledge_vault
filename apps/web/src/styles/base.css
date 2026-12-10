@@ -183,7 +183,8 @@ kbd {
 
 .btn:disabled {
   opacity: 0.45;
-  cursor: default;
+  cursor: not-allowed;
+  pointer-events: auto;
 }
 
 .btn.primary {
@@ -196,6 +197,11 @@ kbd {
 .btn.primary:hover:not(:disabled) {
   background: var(--accent);
   filter: brightness(1.08);
+}
+
+.btn.primary:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
 }
 
 .btn.ghost {
@@ -360,6 +366,10 @@ kbd {
 .field input:focus {
   border-color: var(--accent-line);
   box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.08);
+}
+
+.field input:focus-visible {
+  outline: none;
 }
 
 .field-hint {
