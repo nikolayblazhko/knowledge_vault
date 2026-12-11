@@ -2273,6 +2273,7 @@ export function Workspace({
               favorites={favorites}
               onOpen={openNote}
               onRemove={toggleFavorite}
+              onBrowseAll={() => setMainView('all')}
             />
           )}
 

@@ -319,3 +319,14 @@
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
+
+/* heading tokens inherit an underline from CodeMirror's fallback highlight
+   style — markdown headings are weight/size, never underlined text */
+.cm-line.cm-h1 span,
+.cm-line.cm-h2 span,
+.cm-line.cm-h3 span,
+.cm-line.cm-h4 span,
+.cm-line.cm-h5 span,
+.cm-line.cm-h6 span {
+  text-decoration: none;
+}

@@ -39,14 +39,15 @@ export function Login({
   }
 
   return (
-    <div className="auth-screen">
+    <div className="auth-screen login-page">
       <div className="auth-glow" aria-hidden="true" />
       <div className="auth-brand">
         <span className="brand-mark">V</span>
         <span>Vault</span>
       </div>
 
-      <form className="auth-card" onSubmit={submit}>
+      <div className="login-layout">
+      <form className="auth-card login-card" onSubmit={submit}>
         <h1>{mode === 'login' ? 'Вход' : 'Создать аккаунт'}</h1>
         <p className="auth-sub">База знаний на git — на вашем сервере</p>
 
@@ -132,6 +133,37 @@ export function Login({
           Первый аккаунт становится владельцем {TERMS.spaceGenitive}. Заметки хранятся в вашем git.
         </p>
       </form>
+
+      <aside className="login-aside">
+        <h2>Заметки в Markdown, история в git</h2>
+        <div className="login-benefit">
+          <span className="login-benefit-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M5 2.5h7l3 3v12H5z" strokeLinejoin="round" />
+              <path d="M12 2.5v3h3M7.5 9.5h5M7.5 12.5h5" strokeLinecap="round" />
+            </svg>
+          </span>
+          <div>
+            <b>Файлы остаются вашими</b>
+            <p>Заметки лежат в вашем git-репозитории как обычный Markdown.</p>
+          </div>
+        </div>
+        <div className="login-benefit">
+          <span className="login-benefit-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <circle cx="5" cy="4.5" r="2" />
+              <circle cx="15" cy="4.5" r="2" />
+              <circle cx="10" cy="15.5" r="2" />
+              <path d="M5 6.5v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2M10 10.5v3" strokeLinecap="round" />
+            </svg>
+          </span>
+          <div>
+            <b>Каждое сохранение — коммит</b>
+            <p>История, откат и совместная работа без отдельного экспорта.</p>
+          </div>
+        </div>
+      </aside>
+      </div>
     </div>
   );
 }

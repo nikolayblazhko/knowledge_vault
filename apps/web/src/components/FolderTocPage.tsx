@@ -146,14 +146,13 @@ export function FolderTocPage({
             <button className="btn" onClick={() => onCreateNote(path)}>
               <PlusIcon /> Заметка
             </button>
-            <button className="btn primary" onClick={() => void save()} disabled={saving || loading}>
-              {saving && <IconSpinner className="spin" />}
-              Сохранить
-            </button>
           </div>
         </div>
         <div className="folder-toc-meta">
-          <span className="chip accent">{toc?.items.length ?? 0} страниц</span>
+          <span className="chip accent">
+            {toc?.items.length ?? 0}{' '}
+            {pluralRu(toc?.items.length ?? 0, 'страница', 'страницы', 'страниц')}
+          </span>
           <span className="chip">Порядок: {toc?.sort === 'manual' ? 'вручную' : toc?.sort === 'name' ? 'по имени' : 'по дате'}</span>
           {hidden.length > 0 && <span className="chip">{hidden.length} скрыто</span>}
         </div>

@@ -232,6 +232,7 @@ export function WorkspaceMembersDialog({
   const hero = (
     <header className="admin-hero">
       <div className="admin-hero-main">
+        <button className="admin-back" onClick={onClose}>← Назад</button>
         <div className="admin-eyebrow">
           <span className="admin-dot" />
           {workspace.kind === 'organization' ? 'Организация' : 'Личное пространство'} · {roleLabel}
@@ -240,22 +241,24 @@ export function WorkspaceMembersDialog({
         <p>{workspace.name} · {members.length} {membersLabel} · {vaultsCount} {vaultsLabel}</p>
       </div>
       <div className="admin-hero-tools">
-        <span className={`admin-health${inviteCount > 0 ? ' warn' : ''}`} title={invitationsHint}>
-          <span className={`admin-dot${inviteCount > 0 ? ' warn' : ''}`} />
-          {inviteCount === 0 ? 'Приглашений нет' : inviteCount === 1 ? '1 ждёт ответа' : `${inviteCount} ждут ответа`}
-        </span>
         {canManage && (
           <button className="btn primary" onClick={() => setTab('members')}>
             <PlusIcon /> Пригласить
           </button>
         )}
-        <button className="btn" onClick={onConnectVault}>
-          <PlusIcon /> Новый {TERMS.repositoryLower}
-        </button>
-        <button className="btn" onClick={onClose}>← Назад</button>
         <button className="btn" onClick={() => void load()} disabled={loading}>
           <RefreshIcon /> Обновить
         </button>
+        <details className="admin-more">
+          <summary className="icon-btn" aria-label="Ещё действия">
+            <span aria-hidden="true">⋯</span>
+          </summary>
+          <div className="admin-more-menu">
+            <button className="menu-item" onClick={onConnectVault}>
+              <PlusIcon /> Новый {TERMS.repositoryLower}
+            </button>
+          </div>
+        </details>
       </div>
     </header>
   );
@@ -374,8 +377,8 @@ export function WorkspaceMembersDialog({
                             </span>
                           </div>
                         </td>
-                        <td><span className="member-role-label">{ROLE_LABELS[member.role] ?? member.role}</span></td>
-                        <td><span className="admin-org-text"><small>{member.email}</small></span></td>
+                        <td><span className={`member-role-label${member.role === 'owner' ? ' owner' : ''}`}>{ROLE_LABELS[member.role] ?? member.role}</span></td>
+                        <td><span className="admin-org-text"><small title={member.email}>{member.email}</small></span></td>
                       </tr>
                     ))}
                   </tbody>
@@ -581,7 +584,7 @@ export function WorkspaceMembersDialog({
                   </span>
                   <span className="member-main">
                     <strong>{member.name}{member.id === currentUserId ? ' · вы' : ''}</strong>
-                    <small>{member.email}</small>
+                    <small title={member.email}>{member.email}</small>
                   </span>
                   {canManage && member.role !== 'owner' ? (
                     <select
@@ -595,7 +598,7 @@ export function WorkspaceMembersDialog({
                       <option value="viewer">Читатель</option>
                     </select>
                   ) : (
-                    <span className="member-role-label">{ROLE_LABELS[member.role] ?? member.role}</span>
+                    <span className={`member-role-label${member.role === 'owner' ? ' owner' : ''}`}>{ROLE_LABELS[member.role] ?? member.role}</span>
                   )}
                   {canManage && member.role !== 'owner' && (
                     <button className="icon-btn member-remove" onClick={() => setRemoveTarget(member)} title={`Удалить из ${TERMS.organizationGenitive}`} aria-label={`Удалить ${member.name}`}>×</button>

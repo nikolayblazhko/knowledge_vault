@@ -1,6 +1,6 @@
 import type { PageSummary } from '../types';
 import { ListSkeleton } from './Skeletons';
-import { ClockIcon, FolderIcon, HomeIcon, PagesIcon, PlusIcon } from '../icons';
+import { FolderIcon, HomeIcon, PagesIcon, PlusIcon } from '../icons';
 import { formatDateTime, pluralNotes } from '../utils';
 import { TERMS } from '../i18n';
 
@@ -29,6 +29,14 @@ function pageName(path: string): string {
 
 function readingTime(words: number): string {
   return `${Math.max(1, Math.round(words / 200))} мин`;
+}
+
+function pluralSections(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return 'раздел';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'раздела';
+  return 'разделов';
 }
 
 export function KnowledgeHome({
@@ -70,7 +78,7 @@ export function KnowledgeHome({
         <section className="knowledge-main">
           <div className="knowledge-section-head">
             <h2>Разделы</h2>
-            <span>{collections.length} разделов</span>
+            <span>{collections.length} {pluralSections(collections.length)}</span>
           </div>
           {collections.length === 0 ? (
             <div className="knowledge-empty">
@@ -162,18 +170,13 @@ export function KnowledgeHome({
             <div className="knowledge-card-title">Как читать базу</div>
             <p className="knowledge-hint">
               Откройте «Все страницы», чтобы увидеть всё содержимое сразу. В заметке используйте
-              оглавление и «Ссылки сюда», чтобы не потеряться.
+              оглавление и «Ссылки сюда», чтобы не потеряться. Время чтения считается по
+              количеству слов, а место чтения сохраняется в браузере, если включено в настройках
+              редактора.
             </p>
             <button className="knowledge-link" onClick={onAllPages}>
               Открыть каталог →
             </button>
-          </div>
-          <div className="knowledge-card knowledge-card-muted">
-            <ClockIcon />
-            <p>
-              Время чтения считается по количеству слов. Место чтения сохраняется в браузере,
-              если включено в настройках редактора.
-            </p>
           </div>
         </aside>
       </div>

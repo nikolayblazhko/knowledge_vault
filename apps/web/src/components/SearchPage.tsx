@@ -21,7 +21,9 @@ function pageName(path: string): string {
 }
 
 function Snippet({ text }: { text: string }) {
-  const parts = text.split(/(<<|>>)/g);
+  // Plain-text snippets: drop inline markdown markers the index preserves.
+  const plain = text.replace(/\*\*/g, '').replace(/`/g, '');
+  const parts = plain.split(/(<<|>>)/g);
   const nodes: ReactNode[] = [];
   let highlighted = false;
   parts.forEach((part, index) => {

@@ -212,7 +212,7 @@ export function DepartmentsPanel({ workspaceId, members, canManage }: Props) {
                           </span>
                           <span className="member-main">
                             <strong>{member.name}</strong>
-                            <small>{member.email}</small>
+                            <small title={member.email}>{member.email}</small>
                           </span>
                           {canManage ? (
                             <select

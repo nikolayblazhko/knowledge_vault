@@ -114,6 +114,23 @@ export function WorkspaceEmpty({
             )}
             <button className="btn" onClick={onOrganizations}>Все {TERMS.spaceGenitive}</button>
           </div>
+          <div className="empty-steps">
+            <button className="empty-step" onClick={onConnect}>
+              <span className="empty-step-num">1</span>
+              <strong>Создать {TERMS.repositoryLower}</strong>
+              <small>Локальная база знаний на сервере.</small>
+            </button>
+            <button className="empty-step" onClick={onConnect}>
+              <span className="empty-step-num">2</span>
+              <strong>Подключить git</strong>
+              <small>Существующий git-{TERMS.repositoryLower} по адресу remote.</small>
+            </button>
+            <div className="empty-step" aria-disabled="true">
+              <span className="empty-step-num">3</span>
+              <strong>Написать первую заметку</strong>
+              <small>Появится после шага 1.</small>
+            </div>
+          </div>
           {isOrganization && (
             <p className="empty-workspace-hint">
               Участников и удаление {TERMS.organizationGenitive} можно настроить до создания первого {TERMS.repositoryGenitive}.

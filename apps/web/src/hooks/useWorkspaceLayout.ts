@@ -4,7 +4,7 @@ export function useWorkspaceLayout() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(() =>
-    Math.min(420, Math.max(200, Number(localStorage.getItem('vault.sidebarWidth')) || 264)),
+    Math.min(420, Math.max(200, Number(localStorage.getItem('vault.sidebarWidth')) || 272)),
   );
   const [panelWidth, setPanelWidth] = useState(() =>
     Math.min(520, Math.max(240, Number(localStorage.getItem('vault.panelWidth')) || 300)),

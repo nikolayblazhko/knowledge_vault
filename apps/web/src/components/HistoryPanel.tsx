@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, describeError } from '../api';
 import type { Commit } from '../types';
 import { AlertIcon, XIcon } from '../icons';
-import { formatDateTime, initials } from '../utils';
+import { decodeGitPath, formatDateTime, initials } from '../utils';
 
 type Props = {
   vaultId: string;
@@ -105,7 +105,7 @@ export function HistoryPanel({ vaultId, notePath, onClose, onRestored }: Props) 
               </button>
             )}
             <div>
-              <h2>{diff ? diff.commit.subject : 'История'}</h2>
+              <h2>{diff ? decodeGitPath(diff.commit.subject) : 'История'}</h2>
               <p>
                 {diff
                   ? `${diff.commit.author} · ${formatDateTime(diff.commit.date)} · ${diff.commit.short}`
@@ -184,7 +184,7 @@ export function HistoryPanel({ vaultId, notePath, onClose, onRestored }: Props) 
               <button className="commit" key={commit.sha} onClick={() => void openDiff(commit)}>
                 <span className="commit-avatar">{initials(commit.author)}</span>
                 <span className="commit-main">
-                  <span className="commit-subject">{commit.subject}</span>
+                  <span className="commit-subject">{decodeGitPath(commit.subject)}</span>
                   <span className="commit-meta">
                     {commit.author} · {formatDateTime(commit.date)}
                   </span>

@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { GearIcon, LogOutIcon, MenuIcon } from '../icons';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { BuildingIcon, GearIcon, LogOutIcon, PanelIcon, SearchIcon } from '../icons';
 import { TERMS } from '../i18n';
 import { AvatarContent } from './AvatarContent';
 
@@ -46,42 +46,95 @@ export function WorkspaceTopbar({
   onSystemAdmin,
   onLogout,
 }: Props) {
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+  }, [menuOpen]);
+
+  function handleMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+    );
+    if (items.length === 0) return;
+    const index = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      items[(index + 1) % items.length].focus();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      items[(index - 1 + items.length) % items.length].focus();
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      items[0].focus();
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      items[items.length - 1].focus();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      onCloseMenu();
+    }
+  }
+
   return (
     <header className="topbar">
-      <button className="brand" onClick={onHome} aria-label="На главную" title="На главную">
-        <span className="brand-mark">V</span>
-        <span className="brand-name">Vault</span>
-      </button>
+      <div className="topbar-left">
+        <button className="brand" onClick={onHome} aria-label="На главную" title="На главную">
+          <span className="brand-mark">V</span>
+          <span className="brand-name">Vault</span>
+        </button>
 
-      <button
-        className="icon-btn mobile-nav-toggle"
-        onClick={onToggleMobile}
-        aria-label="Файлы"
-        aria-expanded={mobileOpen}
-      >
-        <MenuIcon />
-      </button>
+        <button
+          className="icon-btn mobile-nav-toggle"
+          onClick={onToggleMobile}
+          aria-label="Файлы"
+          aria-expanded={mobileOpen}
+        >
+          <PanelIcon />
+        </button>
 
-      {context}
-
-      <span
-        className={`sync-indicator ${syncTone}`}
-        title={syncLabel}
-        aria-label={syncLabel}
-      >
-        <span />
-      </span>
+        <div className="context-slot">
+          {context}
+          <span
+            className={`sync-indicator ${syncTone}`}
+            title={syncLabel}
+            aria-label={syncLabel}
+          >
+            <span />
+          </span>
+        </div>
+      </div>
 
       {search}
 
+      <button
+        type="button"
+        className="icon-btn mobile-search-btn"
+        aria-label="Поиск по базе"
+        title="Поиск (Ctrl+K)"
+        onClick={() =>
+          window.dispatchEvent(new CustomEvent('vault:search', { detail: 'palette' }))
+        }
+      >
+        <SearchIcon />
+      </button>
+
       <div className="user-menu">
-        <button className="avatar" onClick={onToggleMenu} title={email}>
+        <button
+          className="avatar"
+          onClick={onToggleMenu}
+          title={email}
+          aria-label={`Аккаунт: ${displayName}`}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+        >
           <AvatarContent person={{ id: userId, name: displayName, avatarUpdatedAt }} />
         </button>
         {menuOpen && (
           <>
             <div className="menu-backdrop" onClick={onCloseMenu} />
-            <div className="menu">
+            <div className="menu" role="menu" aria-label="Аккаунт" ref={menuRef} onKeyDown={handleMenuKeyDown}>
               <div className="menu-user">
                 <span className="menu-avatar">
                   <AvatarContent person={{ id: userId, name: displayName, avatarUpdatedAt }} />
@@ -89,24 +142,23 @@ export function WorkspaceTopbar({
                 <span className="menu-user-text">
                   <b>{displayName}</b>
                   <span>{email}</span>
-                  {isSystemAdmin && <em className="menu-role">Администратор</em>}
+                  {isSystemAdmin && <em className="role-badge">Администратор</em>}
                 </span>
               </div>
-              <div className="menu-sep" />
-              <button className="menu-item" onClick={onSettings}>
+              <div className="menu-sep" role="separator" />
+              <button className="menu-item" role="menuitem" onClick={onSettings}>
                 <GearIcon /> Настройки профиля
               </button>
-              <div className="menu-sep" />
-              <button className="menu-item" onClick={onOrganizations}>
-                <MenuIcon /> {TERMS.spacePlural} и {TERMS.organizationGenitive}
+              <button className="menu-item" role="menuitem" onClick={onOrganizations}>
+                <BuildingIcon /> {TERMS.spacePlural} и {TERMS.organizationGenitive}
               </button>
               {isSystemAdmin && (
-                <button className="menu-item menu-admin" onClick={onSystemAdmin}>
+                <button className="menu-item menu-admin" role="menuitem" onClick={onSystemAdmin}>
                   <GearIcon /> Администрирование системы
                 </button>
               )}
-              <div className="menu-sep" />
-              <button className="menu-item menu-danger" onClick={onLogout}>
+              <div className="menu-sep" role="separator" />
+              <button className="menu-item menu-danger" role="menuitem" onClick={onLogout}>
                 <LogOutIcon /> Выйти
               </button>
             </div>

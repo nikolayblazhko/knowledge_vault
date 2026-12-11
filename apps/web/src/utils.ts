@@ -35,6 +35,32 @@ export function relativeFilePath(notePath: string, targetPath: string): string {
 }
 
 
+/** Decode git C-quoted/octal-escaped paths and commit subjects (display only). */
+export function decodeGitPath(raw: string): string {
+  if (!raw.includes('\\')) return raw;
+  const quoted = raw.length > 1 && raw.startsWith('"') && raw.endsWith('"');
+  const body = quoted ? raw.slice(1, -1) : raw;
+  const bytes: number[] = [];
+  for (let i = 0; i < body.length; i += 1) {
+    const ch = body[i];
+    if (ch === '\\') {
+      const octal = body.slice(i + 1, i + 4);
+      if (/^[0-7]{3}$/.test(octal)) {
+        bytes.push(parseInt(octal, 8));
+        i += 3;
+        continue;
+      }
+      const next = body[i + 1];
+      if (next === 'n') { bytes.push(10); i += 1; continue; }
+      if (next === 't') { bytes.push(9); i += 1; continue; }
+      if (next === '"') { bytes.push(34); i += 1; continue; }
+      if (next === '\\') { bytes.push(92); i += 1; continue; }
+    }
+    bytes.push(...new TextEncoder().encode(ch));
+  }
+  return new TextDecoder().decode(new Uint8Array(bytes));
+}
+
 export function pluralRu(count: number, one: string, few: string, many: string): string {
   const mod10 = count % 10;
   const mod100 = count % 100;

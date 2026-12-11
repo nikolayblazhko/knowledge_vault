@@ -32,8 +32,10 @@ export function Modal({
     if (!panel) return;
     previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     modalStack.push(stackId.current);
-    const first = panel.querySelector<HTMLElement>(FOCUSABLE);
-    (first ?? panel).focus();
+    const field = panel.querySelector<HTMLElement>(
+      'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled])',
+    );
+    (field ?? panel).focus();
 
     const onKey = (event: KeyboardEvent) => {
       if (modalStack[modalStack.length - 1] !== stackId.current) return;

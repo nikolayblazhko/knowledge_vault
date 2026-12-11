@@ -172,9 +172,11 @@ export function VaultSettingsDialog({
                     {info?.vault.repoUrl ?? 'локальный, без remote'}
                   </p>
                 </div>
-                <span className="settings-badge settings-provider">
-                  <ProviderLogo provider={info?.vault.provider} size={18} />
-                </span>
+                {info?.vault.repoUrl ? (
+                  <span className="settings-badge settings-provider">
+                    <ProviderLogo provider={info?.vault.provider} size={18} />
+                  </span>
+                ) : null}
               </div>
 
               <div className="settings-row">

@@ -7,13 +7,14 @@ type Props = {
   favorites: string[];
   onOpen: (path: string) => void;
   onRemove: (path: string) => void;
+  onBrowseAll: () => void;
 };
 
 function pageName(path: string): string {
   return (path.split('/').pop() ?? path).replace(/\.md$/i, '');
 }
 
-export function FavoritesPage({ pages, favorites, onOpen, onRemove }: Props) {
+export function FavoritesPage({ pages, favorites, onOpen, onRemove, onBrowseAll }: Props) {
   const byPath = new Map(pages.map((page) => [page.path, page]));
   const items = favorites
     .map((path) => byPath.get(path) ?? null)
@@ -38,6 +39,7 @@ export function FavoritesPage({ pages, favorites, onOpen, onRemove }: Props) {
           <StarIcon />
           <strong>Пока пусто</strong>
           <p>Откройте страницу и нажмите звёздочку в её панели, чтобы добавить сюда.</p>
+          <button className="btn" onClick={onBrowseAll}>Все страницы</button>
         </div>
       ) : (
         <div className="favorites-list">

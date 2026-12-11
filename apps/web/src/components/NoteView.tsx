@@ -376,7 +376,7 @@ export function NoteView({
 
   return (
     <div className="note-view">
-      <div className="note-toolbar">
+      <div className="note-toolbar note-header">
         <div className="note-path" title={note.path}>
           {pathSegments.slice(0, -1).map((segment, index) => {
             const folderPath = pathSegments.slice(0, index + 1).join('/');
@@ -403,7 +403,7 @@ export function NoteView({
           ) : dirty ? (
             <span className="save-status dirty">Есть изменения</span>
           ) : savedAt ? (
-            <span className="save-status ok">✓ Сохранено</span>
+            <span className="save-status ok">Сохранено</span>
           ) : null}
           {draftSavedAt && dirty && !saving && !saveError && (
             <span className="save-status draft" title="Локальный черновик в браузере">
@@ -558,15 +558,17 @@ export function NoteView({
             }}
           />
 
-          <button
-            className={dirty ? 'btn primary save-dirty' : 'btn primary'}
-            onClick={() => onSave()}
-            disabled={!dirty || saving}
-            title="Сохранить и закоммитить (Ctrl+S)"
-          >
-            {saving ? 'Сохраняется…' : 'Сохранить'}
-            <kbd>Ctrl+S</kbd>
-          </button>
+          {dirty && (
+            <button
+              className="btn primary save-dirty"
+              onClick={() => onSave()}
+              disabled={saving}
+              title="Сохранить и закоммитить (Ctrl+S)"
+            >
+              {saving ? 'Сохраняется…' : 'Сохранить'}
+              <kbd>Ctrl+S</kbd>
+            </button>
+          )}
         </div>
       </div>
 

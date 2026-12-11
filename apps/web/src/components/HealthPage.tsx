@@ -49,7 +49,7 @@ export function HealthPage({ health, loading, onOpen, onCreate, onRefresh }: Pro
               <strong>{health.notes}</strong>
               <span>страниц проверено</span>
             </div>
-            <div className={`health-summary-card${totalIssues > 0 ? ' warn' : ' good'}`}>
+            <div className={`health-summary-card${(counts?.broken ?? 0) > 0 ? ' warn' : ' good'}`}>
               <strong>{counts?.broken ?? 0}</strong>
               <span>битых ссылок</span>
             </div>

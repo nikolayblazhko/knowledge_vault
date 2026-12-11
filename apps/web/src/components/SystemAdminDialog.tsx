@@ -411,7 +411,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
                             <span className="admin-org-mark">{initials(workspace.name)}</span>
                             <span className="admin-org-text">
                               <strong>{workspace.name}</strong>
-                              <small>{workspace.id.slice(0, 8)}</small>
+                              <small className="id-chip" title={workspace.id}>{workspace.id.slice(0, 8)}</small>
                             </span>
                           </div>
                         </td>
@@ -579,6 +579,7 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
     <section className="admin-page">
       <header className="admin-hero">
         <div className="admin-hero-main">
+          <button className="admin-back" onClick={onClose}>← Назад</button>
           <div className="admin-eyebrow">
             <span className="admin-dot" />
             Версия системы{versionInfo ? ` · ${versionInfo.version}` : ''}
@@ -591,7 +592,6 @@ export function SystemAdminDialog({ currentUserId, onClose, onCreateOrganization
             <span className={`admin-dot ${error ? 'warn' : ''}`} />
             {healthLabel}
           </span>
-          <button className="btn" onClick={onClose}>← Назад</button>
           <button className="btn" onClick={() => { void load(); refreshAux(); }} disabled={loading}>
             <RefreshIcon /> Обновить
           </button>
