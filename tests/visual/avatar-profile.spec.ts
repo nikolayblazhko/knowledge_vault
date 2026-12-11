@@ -18,7 +18,7 @@ type ProfileUser = {
 
 async function openProfile(page: import('@playwright/test').Page) {
   await page.locator('.topbar .avatar').click();
-  await page.getByRole('button', { name: 'Настройки профиля' }).click();
+  await page.getByRole('menuitem', { name: 'Настройки профиля' }).click();
   const dialog = page.locator('.modal.settings');
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.settings-avatar')).toBeVisible();

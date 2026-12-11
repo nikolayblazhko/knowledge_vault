@@ -82,7 +82,7 @@ export function WorkspaceEmpty({
           )}
         </div>
         <span className="grow" />
-        <span className="onboard-user">{user.name}</span>
+        <span className="empty-workspace-user">{user.name}</span>
         {onSystemAdmin && (
           <button className="btn ghost" onClick={onSystemAdmin}>Система</button>
         )}

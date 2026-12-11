@@ -131,7 +131,7 @@ test('system administration is a page, not a modal', async ({ page }) => {
   await ensureWorkspaceShell(page);
 
   await page.locator('.avatar').click();
-  await page.getByRole('button', { name: 'Администрирование системы' }).click();
+  await page.getByRole('menuitem', { name: 'Администрирование системы' }).click();
 
   await expect(page.locator('.admin-page')).toBeVisible();
   await expect(page.locator('.modal-scrim')).toHaveCount(0);
@@ -191,7 +191,7 @@ test('system administration is a page, not a modal', async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
 
   await page.locator('.avatar').click();
-  await page.getByRole('button', { name: 'Администрирование системы' }).click();
+  await page.getByRole('menuitem', { name: 'Администрирование системы' }).click();
   await expect(page.locator('.admin-page')).toBeVisible();
 
   await page.getByRole('button', { name: 'На главную' }).click();

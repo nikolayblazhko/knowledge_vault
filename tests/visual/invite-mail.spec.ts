@@ -8,7 +8,7 @@ test('invitation form sends the link by email and explains missing mail setup', 
   await ensureWorkspaceShell(page);
 
   await page.locator('.avatar').click();
-  await page.getByRole('button', { name: 'Пространства и организации' }).click();
+  await page.getByRole('menuitem', { name: 'Пространства и организации' }).click();
   await page.getByRole('button', { name: 'Администрирование организации' }).click();
   await expect(page.locator('.org-admin-page')).toBeVisible();
 

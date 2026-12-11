@@ -52,7 +52,7 @@ test('organization administration is a page with the mockup tabs', async ({ page
   await ensureWorkspaceShell(page);
 
   await page.locator('.avatar').click();
-  await page.getByRole('button', { name: 'Пространства и организации' }).click();
+  await page.getByRole('menuitem', { name: 'Пространства и организации' }).click();
   await page.getByRole('button', { name: 'Администрирование организации' }).click();
 
   await expect(page.locator('.org-admin-page')).toBeVisible();
@@ -68,7 +68,9 @@ test('organization administration is a page with the mockup tabs', async ({ page
   await expect(page.locator('.org-admin-metrics .admin-metric')).toHaveCount(3);
   await expect(page.locator('.admin-overview-grid')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Пригласить' })).toBeVisible();
+  await page.locator('.admin-more summary').click();
   await expect(page.getByRole('button', { name: 'Новый репозиторий' })).toBeVisible();
+  await page.locator('.admin-more summary').click();
   await page.screenshot({ path: 'test-results/visual/08-org-admin-page.png' });
 
   await page.locator('.admin-rail-btn', { hasText: 'Участники' }).click();

@@ -104,7 +104,7 @@ test('system administrator creates a user by hand', async ({ page, context }) =>
   await ensureWorkspaceShell(page);
 
   await page.locator('.avatar').click();
-  await page.getByRole('button', { name: 'Администрирование системы' }).click();
+  await page.getByRole('menuitem', { name: 'Администрирование системы' }).click();
   await expect(page.locator('.admin-page')).toBeVisible();
 
   const rail = page.locator('.admin-rail');

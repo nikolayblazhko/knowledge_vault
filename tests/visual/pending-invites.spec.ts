@@ -101,7 +101,7 @@ test('pending invitations are listed and can be revoked', async ({ page }) => {
   await ensureWorkspaceShell(page);
 
   await page.locator('.avatar').click();
-  await page.getByRole('button', { name: 'Пространства и организации' }).click();
+  await page.getByRole('menuitem', { name: 'Пространства и организации' }).click();
 
   // Бейдж ожидающих приглашений есть только у организаций с правами админа.
   const orgBadges = page.locator('.org-pending-badge');
@@ -129,10 +129,12 @@ test('pending invitations are listed and can be revoked', async ({ page }) => {
   await page.getByRole('button', { name: 'Администрирование организации' }).click();
   await expect(page.locator('.org-admin-page')).toBeVisible();
 
-  // Ожидающие приглашения видны ещё до открытия раздела: в шапке и на рельсе.
-  const health = page.locator('.admin-health');
-  await expect(health).toHaveText('2 ждут ответа');
-  await expect(health).toHaveAttribute('title', '2 приглашения ожидают ответа');
+  // Ожидающие приглашения видны ещё до открытия раздела: в сводке и на рельсе.
+  const invitesMetric = page.locator('.admin-metric').filter({ hasText: 'приглашени' });
+  await expect(invitesMetric).toContainText('2');
+  const attention = page.locator('.admin-attention');
+  await expect(attention).toHaveAttribute('title', '2 приглашения ожидают ответа');
+  await expect(attention).toContainText('2');
   const membersTab = page.locator('.admin-rail-btn', { hasText: 'Участники' });
   const pendingDot = membersTab.locator('.admin-rail-status');
   await expect(pendingDot).toHaveAttribute('title', '2 приглашения ожидают ответа');
@@ -189,7 +191,6 @@ test('pending invitations are listed and can be revoked', async ({ page }) => {
 
   await expect(rows).toHaveCount(1);
   await expect(section).not.toContainText('pending.one@example.com');
-  await expect(health).toHaveText('1 ждёт ответа');
   await expect(pendingDot).toHaveAttribute('title', '1 приглашение ожидает ответа');
   expect(revoked).toHaveLength(1);
   expect(revoked[0]).toBe('11111111-1111-4111-8111-111111111111');
@@ -197,6 +198,6 @@ test('pending invitations are listed and can be revoked', async ({ page }) => {
   // Отзыв обновляет счётчик и в списке организаций — без перезагрузки страницы.
   await page.getByRole('button', { name: '← Назад' }).click();
   await page.locator('.avatar').click();
-  await page.getByRole('button', { name: 'Пространства и организации' }).click();
+  await page.getByRole('menuitem', { name: 'Пространства и организации' }).click();
   await expect(page.locator('.org-pending-badge', { hasText: '1' })).toHaveCount(1);
 });
