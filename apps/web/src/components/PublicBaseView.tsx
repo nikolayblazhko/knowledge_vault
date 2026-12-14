@@ -180,9 +180,7 @@ function Bar({ data, open }: { data: PublicContents['base']; open: PageProps['op
         </span>
       </a>
       <div className="pub-bar-side">
-        {data.publishedAt && (
-          <span className="pub-updated">Обновлено {formatDate(data.publishedAt)}</span>
-        )}
+        <span className="pub-updated">Обновлено {formatDate(data.updatedAt)}</span>
         <a className="pub-signin" href="/" onClick={open({ kind: 'home' })}>
           Войти в Vault
         </a>
@@ -210,15 +208,11 @@ function ContentsPage({
             {base.sectionsCount}{' '}
             {base.sectionsCount === 1 ? 'раздел' : base.sectionsCount < 5 ? 'раздела' : 'разделов'}
           </span>
-          {base.publishedAt && (
-            <>
-              <span className="dot">·</span>
-              <span>обновлено {formatDate(base.publishedAt)}</span>
-            </>
-          )}
+          <span className="dot">·</span>
+          <span>обновлено {formatDate(base.updatedAt)}</span>
         </div>
         {sections.length === 0 ? (
-          <p className="pub-empty">Владелец ещё не добавил заметки в публичную базу.</p>
+          <p className="pub-empty">В этом репозитории пока нет заметок.</p>
         ) : (
           <div className="pub-toc">
             {sections.map((section, index) => (

@@ -162,17 +162,11 @@ export type PublicSection = {
   notes: PublicNoteRef[];
 };
 
-export type PublicDoc = {
-  title: string;
-  description: string;
-  sections: PublicSection[];
-};
-
 export type PublicBaseMeta = {
   slug: string;
   title: string;
   description: string;
-  publishedAt: string | null;
+  updatedAt: string;
   workspaceName: string;
   vaultName: string;
   notesCount: number;
@@ -205,14 +199,14 @@ export type PublicOwner = {
   base: {
     slug: string;
     enabled: boolean;
+    title: string;
+    description: string;
     publishedAt: string | null;
     updatedAt: string;
-    hasPublished: boolean;
+    notesCount: number;
+    sectionsCount: number;
     urlPath: string;
   };
-  draft: PublicDoc;
-  published: PublicDoc | null;
-  notes: Array<{ id: string; path: string; title: string; updatedAt: string }>;
 };
 
 export const api = {
@@ -740,10 +734,13 @@ export const api = {
 
   vaultPublic: (vaultId: string) => request<PublicOwner>(`/vaults/${vaultId}/public`),
 
-  savePublicDraft: (vaultId: string, doc: PublicDoc & { slug?: string }) =>
+  savePublicBase: (
+    vaultId: string,
+    settings: { title: string; description: string; slug?: string },
+  ) =>
     request<PublicOwner>(`/vaults/${vaultId}/public`, {
       method: 'PUT',
-      body: JSON.stringify(doc),
+      body: JSON.stringify(settings),
     }),
 
   publishPublic: (vaultId: string) =>

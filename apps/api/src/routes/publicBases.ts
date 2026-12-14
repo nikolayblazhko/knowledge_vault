@@ -1,5 +1,4 @@
 import type { FastifyInstance } from 'fastify';
-import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { z } from 'zod';
@@ -10,48 +9,26 @@ import { mimeFor, resolveInside } from '../files.js';
 import { vaultDir } from '../storage.js';
 import { slugify } from '../slug.js';
 import {
+  buildSections,
   ensurePublicBase,
-  flattenNotes,
   getPublicBase,
   loadVaultNotes,
   publicAssets,
-  publicDoc,
-  resolveDoc,
-  visibleDoc,
   type PublicBaseRow,
-  type PublicDoc,
   type PublicNoteRow,
+  type PublicSection,
 } from '../publicBase.js';
 
-const noteRefSchema = z.object({
-  id: z.string().uuid(),
-  description: z.string().trim().max(400).default(''),
-});
-
-const sectionSchema = z.object({
-  id: z.string().trim().max(64).optional(),
-  title: z.string().trim().min(1, 'Укажите название раздела').max(120),
-  description: z.string().trim().max(400).default(''),
-  notes: z.array(noteRefSchema).max(500).default([]),
-});
-
-const docSchema = z.object({
+const baseSchema = z.object({
   title: z.string().trim().min(1, 'Укажите название базы').max(120),
   description: z.string().trim().max(600).default(''),
   slug: z.string().trim().max(48).optional(),
-  sections: z.array(sectionSchema).max(40).default([]),
 });
 
-type DocInput = {
+type BaseInput = {
   title: string;
   description: string;
   slug?: string;
-  sections: Array<{
-    id?: string;
-    title: string;
-    description: string;
-    notes: Array<{ id: string; description: string }>;
-  }>;
 };
 
 type PublishedBase = PublicBaseRow & { workspaceName: string; vaultName: string };
@@ -59,7 +36,7 @@ type PublishedBase = PublicBaseRow & { workspaceName: string; vaultName: string 
 async function publishedBySlug(slug: string): Promise<PublishedBase> {
   const row = await one<PublishedBase>(
     `select pb.id, pb.vault_id as "vaultId", pb.workspace_id as "workspaceId", pb.slug,
-            pb.enabled, pb.draft, pb.published, pb.published_at as "publishedAt",
+            pb.enabled, pb.title, pb.description, pb.published_at as "publishedAt",
             pb.updated_at as "updatedAt", w.name as "workspaceName", v.name as "vaultName"
        from public_bases pb
        join workspaces w on w.id = pb.workspace_id
@@ -67,53 +44,49 @@ async function publishedBySlug(slug: string): Promise<PublishedBase> {
       where pb.slug = $1`,
     [slug],
   );
-  if (!row || !row.enabled || !row.published) {
+  if (!row || !row.enabled) {
     throw new HttpError(404, 'Публичная база не найдена', 'public_base_not_found');
   }
   return row;
 }
 
-function baseMeta(row: PublishedBase, doc: PublicDoc) {
+function latestUpdate(row: PublicBaseRow, notes: PublicNoteRow[]): string {
+  let latest = new Date(row.updatedAt).getTime();
+  for (const note of notes) {
+    latest = Math.max(latest, new Date(note.updatedAt).getTime());
+  }
+  return new Date(latest).toISOString();
+}
+
+function baseMeta(row: PublishedBase, sections: PublicSection[], notes: PublicNoteRow[]) {
   return {
     slug: row.slug,
-    title: doc.title || row.vaultName,
-    description: doc.description,
-    publishedAt: row.publishedAt,
+    title: row.title || row.vaultName,
+    description: row.description,
+    updatedAt: latestUpdate(row, notes),
     workspaceName: row.workspaceName,
     vaultName: row.vaultName,
-    notesCount: flattenNotes(doc).length,
-    sectionsCount: doc.sections.length,
+    notesCount: notes.length,
+    sectionsCount: sections.length,
   };
 }
 
-async function notesMap(vaultId: string): Promise<Map<string, PublicNoteRow>> {
-  const rows = await loadVaultNotes(vaultId);
-  return new Map(rows.map((row) => [row.id, row]));
-}
-
-/** Owner-facing payload: draft, last published snapshot and the note inventory. */
+/** Owner-facing payload: publication settings plus the current repository size. */
 async function ownerPayload(vaultId: string, workspaceId: string, vaultName: string) {
   const base = await ensurePublicBase(vaultId, workspaceId, vaultName);
-  const notes = await notesMap(vaultId);
-  const draft = resolveDoc(publicDoc(base.draft), notes);
-  const published = base.published ? resolveDoc(publicDoc(base.published), notes) : null;
+  const notes = await loadVaultNotes(vaultId);
   return {
     base: {
       slug: base.slug,
       enabled: base.enabled,
+      title: base.title || vaultName,
+      description: base.description,
       publishedAt: base.publishedAt,
       updatedAt: base.updatedAt,
-      hasPublished: Boolean(base.published),
+      notesCount: notes.length,
+      sectionsCount: buildSections(notes).length,
       urlPath: `/pub/${base.slug}`,
     },
-    draft,
-    published,
-    notes: Array.from(notes.values()).map((note) => ({
-      id: note.id,
-      path: note.path,
-      title: note.title,
-      updatedAt: note.updatedAt,
-    })),
   };
 }
 
@@ -121,8 +94,9 @@ export default async function publicBaseRoutes(app: FastifyInstance) {
   app.get('/public/:slug', async (request) => {
     const { slug } = request.params as { slug: string };
     const row = await publishedBySlug(slug);
-    const doc = visibleDoc(publicDoc(row.published));
-    return { base: baseMeta(row, doc), sections: doc.sections };
+    const notes = await loadVaultNotes(row.vaultId);
+    const sections = buildSections(notes);
+    return { base: baseMeta(row, sections, notes), sections };
   });
 
   app.get('/public/:slug/note', async (request) => {
@@ -131,24 +105,21 @@ export default async function publicBaseRoutes(app: FastifyInstance) {
     if (!notePath) throw new HttpError(400, 'Путь не указан', 'path_required');
 
     const row = await publishedBySlug(slug);
-    const doc = visibleDoc(publicDoc(row.published));
-    const flat = flattenNotes(doc);
+    const notes = await loadVaultNotes(row.vaultId);
+    const sections = buildSections(notes);
+    const flat = sections.flatMap((section) => section.notes);
     const ref = flat.find((note) => note.path === notePath);
     if (!ref) throw new HttpError(404, 'Заметка не найдена', 'public_note_not_found');
 
-    const note = await one<PublicNoteRow>(
-      `select id, path, title, body, updated_at as "updatedAt"
-         from notes where id = $1 and vault_id = $2`,
-      [ref.id, row.vaultId],
-    );
-    if (!note) throw new HttpError(404, 'Заметка не найдена', 'public_note_not_found');
+    const note = notes.find((entry) => entry.id === ref.id);
+    const section = sections.find((entry) => entry.notes.some((item) => item.id === ref.id));
+    if (!note || !section) throw new HttpError(404, 'Заметка не найдена', 'public_note_not_found');
 
     const index = flat.findIndex((item) => item.id === ref.id);
-    const section = doc.sections.find((entry) => entry.notes.some((item) => item.id === ref.id));
     return {
-      base: baseMeta(row, doc),
-      sections: doc.sections,
-      section: section ? { id: section.id, title: section.title } : null,
+      base: baseMeta(row, sections, notes),
+      sections,
+      section,
       note,
       prev: index > 0 ? flat[index - 1] : null,
       next: index >= 0 && index < flat.length - 1 ? flat[index + 1] : null,
@@ -161,9 +132,8 @@ export default async function publicBaseRoutes(app: FastifyInstance) {
     if (!rawPath) throw new HttpError(400, 'Путь не указан', 'path_required');
 
     const row = await publishedBySlug(slug);
-    const doc = visibleDoc(publicDoc(row.published));
-    const notes = await notesMap(row.vaultId);
-    if (!publicAssets(doc, notes).has(rawPath)) {
+    const notes = new Map((await loadVaultNotes(row.vaultId)).map((note) => [note.id, note]));
+    if (!publicAssets(notes).has(rawPath)) {
       throw new HttpError(404, 'Файл не найден', 'not_found');
     }
 
@@ -194,7 +164,7 @@ export default async function publicBaseRoutes(app: FastifyInstance) {
     const user = await requireUser(request);
     const { vaultId } = request.params as { vaultId: string };
     const access = await requireVaultAccess(user.id, vaultId, 'admin');
-    const body = parseInput(docSchema, request.body) as unknown as DocInput;
+    const body = parseInput(baseSchema, request.body) as BaseInput;
 
     const base = await ensurePublicBase(vaultId, access.workspaceId, access.name);
     let slug = base.slug;
@@ -207,33 +177,13 @@ export default async function publicBaseRoutes(app: FastifyInstance) {
       slug = wanted;
     }
 
-    const notes = await notesMap(vaultId);
-    const resolved = resolveDoc(
-      {
-        title: body.title,
-        description: body.description,
-        sections: body.sections.map((section) => ({
-          id: section.id || crypto.randomUUID(),
-          title: section.title,
-          description: section.description,
-          notes: section.notes.map((note) => ({
-            id: note.id,
-            path: '',
-            title: '',
-            description: note.description,
-          })),
-        })),
-      },
-      notes,
-    );
-
     await one(
       `update public_bases
-          set draft = $2, title = $3, description = $4, slug = $5, updated_at = now()
+          set title = $2, description = $3, slug = $4, updated_at = now()
         where vault_id = $1`,
-      [vaultId, resolved, resolved.title, resolved.description, slug],
+      [vaultId, body.title, body.description, slug],
     );
-    await logAudit(request, user.id, 'public.draft', 'vault', { vaultId, slug }, access.workspaceId);
+    await logAudit(request, user.id, 'public.update', 'vault', { vaultId, slug }, access.workspaceId);
     return ownerPayload(vaultId, access.workspaceId, access.name);
   });
 
@@ -243,17 +193,11 @@ export default async function publicBaseRoutes(app: FastifyInstance) {
     const access = await requireVaultAccess(user.id, vaultId, 'admin');
     const base = await ensurePublicBase(vaultId, access.workspaceId, access.name);
 
-    const notes = await notesMap(vaultId);
-    const resolved = visibleDoc(resolveDoc(publicDoc(base.draft), notes));
-    if (flattenNotes(resolved).length === 0) {
-      throw new HttpError(400, 'Добавьте хотя бы одну заметку', 'public_base_empty');
-    }
-
     await one(
       `update public_bases
-          set published = $2, published_at = now(), enabled = true, updated_at = now()
+          set enabled = true, published_at = now(), updated_at = now()
         where vault_id = $1`,
-      [vaultId, resolved],
+      [vaultId],
     );
     await logAudit(request, user.id, 'public.publish', 'vault', { vaultId, slug: base.slug }, access.workspaceId);
     return ownerPayload(vaultId, access.workspaceId, access.name);
@@ -279,5 +223,4 @@ export default async function publicBaseRoutes(app: FastifyInstance) {
     }
     return ownerPayload(vaultId, access.workspaceId, access.name);
   });
-
 }

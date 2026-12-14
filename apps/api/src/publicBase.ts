@@ -1,11 +1,11 @@
-import crypto from 'node:crypto';
 import { one, query } from './db.js';
 import { slugify } from './slug.js';
 
 /**
- * A public base is a curated, read-only view over a repository. The owner edits
- * `draft`; visitors only ever see `published`, so restructuring never breaks a
- * public link mid-edit.
+ * A public base is a read-only view over the whole repository: every note is
+ * public while the base is enabled, and the contents page follows the folder
+ * structure automatically. The owner only chooses the title, description,
+ * address and whether the base is published.
  */
 export type PublicNoteRef = {
   id: string;
@@ -21,20 +21,14 @@ export type PublicSection = {
   notes: PublicNoteRef[];
 };
 
-export type PublicDoc = {
-  title: string;
-  description: string;
-  sections: PublicSection[];
-};
-
 export type PublicBaseRow = {
   id: string;
   vaultId: string;
   workspaceId: string;
   slug: string;
   enabled: boolean;
-  draft: PublicDoc;
-  published: PublicDoc | null;
+  title: string;
+  description: string;
   publishedAt: string | null;
   updatedAt: string;
 };
@@ -47,30 +41,15 @@ export type PublicNoteRow = {
   updatedAt: string;
 };
 
-export const EMPTY_DOC: PublicDoc = { title: '', description: '', sections: [] };
-
-export function publicDoc(value: unknown): PublicDoc {
-  if (!value || typeof value !== 'object') return { ...EMPTY_DOC, sections: [] };
-  const raw = value as Partial<PublicDoc>;
-  return {
-    title: typeof raw.title === 'string' ? raw.title : '',
-    description: typeof raw.description === 'string' ? raw.description : '',
-    sections: Array.isArray(raw.sections) ? raw.sections : [],
-  };
-}
-
 export function humanizeFolder(segment: string): string {
   const words = segment.replace(/[-_]+/g, ' ').trim();
   if (!words) return 'Раздел';
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** Sections start as a suggestion from repository folders, then become manual. */
-export function suggestDoc(
-  vaultName: string,
-  notes: Array<{ id: string; path: string; title: string }>,
-): PublicDoc {
-  const groups = new Map<string, Array<{ id: string; path: string; title: string }>>();
+/** Sections are derived from top-level folders; root notes go to «Обзор». */
+export function buildSections(notes: PublicNoteRow[]): PublicSection[] {
+  const groups = new Map<string, PublicNoteRow[]>();
   for (const note of notes) {
     const dir = note.path.includes('/') ? note.path.slice(0, note.path.indexOf('/')) : '';
     const group = groups.get(dir) ?? [];
@@ -78,40 +57,28 @@ export function suggestDoc(
     groups.set(dir, group);
   }
 
+  const toRefs = (group: PublicNoteRow[]): PublicNoteRef[] =>
+    group.map((note) => ({
+      id: note.id,
+      path: note.path,
+      title: note.title,
+      description: '',
+    }));
+
   const sections: PublicSection[] = [];
   const root = groups.get('');
   if (root?.length) {
-    sections.push({
-      id: crypto.randomUUID(),
-      title: 'Обзор',
-      description: '',
-      notes: root.map((note) => ({
-        id: note.id,
-        path: note.path,
-        title: note.title,
-        description: '',
-      })),
-    });
+    sections.push({ id: 'root', title: 'Обзор', description: '', notes: toRefs(root) });
   }
   for (const dir of Array.from(groups.keys()).filter(Boolean).sort()) {
     sections.push({
-      id: crypto.randomUUID(),
+      id: `dir:${dir}`,
       title: humanizeFolder(dir),
       description: '',
-      notes: (groups.get(dir) ?? []).map((note) => ({
-        id: note.id,
-        path: note.path,
-        title: note.title,
-        description: '',
-      })),
+      notes: toRefs(groups.get(dir) ?? []),
     });
   }
-
-  return {
-    title: vaultName,
-    description: '',
-    sections: sections.filter((section) => section.notes.length > 0),
-  };
+  return sections;
 }
 
 async function slugTaken(slug: string, exceptVaultId?: string): Promise<boolean> {
@@ -135,7 +102,7 @@ export async function uniquePublicSlug(candidate: string, exceptVaultId?: string
 
 const BASE_SELECT = `
   select id, vault_id as "vaultId", workspace_id as "workspaceId", slug, enabled,
-         draft, published, published_at as "publishedAt", updated_at as "updatedAt"
+         title, description, published_at as "publishedAt", updated_at as "updatedAt"
     from public_bases
 `;
 
@@ -155,7 +122,7 @@ export async function loadVaultNotes(vaultId: string): Promise<PublicNoteRow[]> 
   ).rows;
 }
 
-/** Create the row on first open, seeded with folder-based section suggestions. */
+/** Create the row on first open with a slug and a title seeded from the vault. */
 export async function ensurePublicBase(
   vaultId: string,
   workspaceId: string,
@@ -164,63 +131,16 @@ export async function ensurePublicBase(
   const existing = await getPublicBase(vaultId);
   if (existing) return existing;
 
-  const notes = await loadVaultNotes(vaultId);
-  const draft = suggestDoc(vaultName, notes);
   const slug = await uniquePublicSlug(vaultName);
-
   const inserted = await one<PublicBaseRow>(
-    `insert into public_bases (vault_id, workspace_id, slug, draft)
+    `insert into public_bases (vault_id, workspace_id, slug, title)
      values ($1, $2, $3, $4)
      on conflict (vault_id) do nothing
      returning id, vault_id as "vaultId", workspace_id as "workspaceId", slug, enabled,
-               draft, published, published_at as "publishedAt", updated_at as "updatedAt"`,
-    [vaultId, workspaceId, slug, draft],
+               title, description, published_at as "publishedAt", updated_at as "updatedAt"`,
+    [vaultId, workspaceId, slug, vaultName],
   );
   return inserted ?? ((await getPublicBase(vaultId)) as PublicBaseRow);
-}
-
-/**
- * Drop notes that no longer exist (deleted or renamed to a new id), remove
- * duplicates and refresh paths/titles from the repository.
- */
-export function resolveDoc(doc: PublicDoc, notes: Map<string, PublicNoteRow>): PublicDoc {
-  const seen = new Set<string>();
-  return {
-    title: doc.title,
-    description: doc.description,
-    sections: doc.sections.map((section) => ({
-      id: section.id || crypto.randomUUID(),
-      title: section.title,
-      description: section.description ?? '',
-      notes: section.notes
-        .filter((note) => {
-          if (seen.has(note.id) || !notes.has(note.id)) return false;
-          seen.add(note.id);
-          return true;
-        })
-        .map((note) => {
-          const row = notes.get(note.id) as PublicNoteRow;
-          return {
-            id: note.id,
-            path: row.path,
-            title: row.title,
-            description: note.description ?? '',
-          };
-        }),
-    })),
-  };
-}
-
-/** Visitors never see empty sections or hidden notes. */
-export function visibleDoc(doc: PublicDoc): PublicDoc {
-  return {
-    ...doc,
-    sections: doc.sections.filter((section) => section.notes.length > 0),
-  };
-}
-
-export function flattenNotes(doc: PublicDoc): PublicNoteRef[] {
-  return doc.sections.flatMap((section) => section.notes);
 }
 
 export function resolveRelative(notePath: string, reference: string): string {
@@ -239,14 +159,12 @@ export function resolveRelative(notePath: string, reference: string): string {
 }
 
 /**
- * Only files referenced by published notes may be served without a session:
- * the rest of the repository stays private.
+ * Only files referenced by notes may be served without a session; the rest of
+ * the repository stays private.
  */
-export function publicAssets(doc: PublicDoc, notes: Map<string, PublicNoteRow>): Set<string> {
+export function publicAssets(notes: Map<string, PublicNoteRow>): Set<string> {
   const allowed = new Set<string>();
-  for (const note of leaves(doc)) {
-    const row = notes.get(note.id);
-    if (!row) continue;
+  for (const row of notes.values()) {
     const pattern = /!\[[^\]]*\]\(([^)\s]+)/g;
     let match: RegExpExecArray | null;
     while ((match = pattern.exec(row.body)) !== null) {
@@ -262,8 +180,4 @@ export function publicAssets(doc: PublicDoc, notes: Map<string, PublicNoteRow>):
     }
   }
   return allowed;
-}
-
-function leaves(doc: PublicDoc): PublicNoteRef[] {
-  return doc.sections.flatMap((section) => section.notes);
 }
