@@ -33,7 +33,19 @@ function resolveRelative(notePath: string, reference: string): string {
   return segments.join('/');
 }
 
-export function renderMarkdown(markdown: string, notePath: string, vaultId: string): string {
+export type RenderOptions = {
+  /** Rewrites attachment paths for readers that do not use the signed-in raw endpoint. */
+  assetUrl?: (path: string) => string;
+  /** Maps a note path to a visitor URL. Returns null when the target is not public. */
+  noteUrl?: (path: string) => string | null;
+};
+
+export function renderMarkdown(
+  markdown: string,
+  notePath: string,
+  vaultId: string,
+  options: RenderOptions = {},
+): string {
   const withWikiLinks = markdown.replace(
     /\[\[([^[\]|#]+)(?:#[^[\]|]*)?(?:\|([^[\]]*))?\]\]/g,
     (_match, rawTarget: string, rawLabel: string | undefined) => {
@@ -54,14 +66,20 @@ export function renderMarkdown(markdown: string, notePath: string, vaultId: stri
     const href = anchor.getAttribute('href') ?? '';
     if (href.startsWith('#wiki:')) {
       anchor.classList.add('wikilink');
-      anchor.setAttribute('data-wiki', safeDecode(href.slice('#wiki:'.length)));
-      anchor.setAttribute('href', '#');
+      const targetPath = safeDecode(href.slice('#wiki:'.length));
+      anchor.setAttribute('data-wiki', targetPath);
+      const targetUrl = options.noteUrl?.(targetPath);
+      anchor.setAttribute('href', targetUrl ?? '#');
+      if (!targetUrl && options.noteUrl) anchor.classList.add('missing');
       return;
     }
     if (/\.md(?:#.*)?$/i.test(href) && !/^(?:[a-z]+:|\/\/|#)/i.test(href)) {
       anchor.classList.add('wikilink');
-      anchor.setAttribute('data-note', resolveRelative(notePath, href));
-      anchor.setAttribute('href', '#');
+      const targetPath = resolveRelative(notePath, href);
+      anchor.setAttribute('data-note', targetPath);
+      const targetUrl = options.noteUrl?.(targetPath);
+      anchor.setAttribute('href', targetUrl ?? '#');
+      if (!targetUrl && options.noteUrl) anchor.classList.add('missing');
       return;
     }
     if (/^https?:/i.test(href)) {
@@ -77,7 +95,8 @@ export function renderMarkdown(markdown: string, notePath: string, vaultId: stri
     const relative = resolveRelative(notePath, src);
     image.setAttribute(
       'src',
-      `/api/vaults/${vaultId}/raw?path=${encodeURIComponent(relative)}`,
+      options.assetUrl?.(relative) ??
+        `/api/vaults/${vaultId}/raw?path=${encodeURIComponent(relative)}`,
     );
     image.setAttribute('loading', 'lazy');
   });

@@ -15,6 +15,7 @@ type Props = {
   onVaultDeleted: () => void;
   onRemoteDisconnected: () => void;
   onSync: () => Promise<void>;
+  onOpenPublish?: () => void;
 };
 
 export function VaultSettingsDialog({
@@ -25,6 +26,7 @@ export function VaultSettingsDialog({
   onVaultDeleted,
   onRemoteDisconnected,
   onSync,
+  onOpenPublish,
 }: Props) {
   const [info, setInfo] = useState<VaultSettingsInfo | null>(null);
   const [name, setName] = useState(vault.name);
@@ -235,6 +237,29 @@ export function VaultSettingsDialog({
                     Настроить доступ
                   </button>
                 )}
+              </div>
+
+              <h3 className="settings-subhead">Публикация</h3>
+              <div className="settings-row">
+                <div>
+                  <strong>Публичная база знаний</strong>
+                  <p className="settings-hint">
+                    Откройте заметки для чтения всем, у кого есть ссылка. Разделы и порядок задаёте
+                    вы — посетители увидят только добавленное.
+                  </p>
+                </div>
+                <button
+                  className="btn"
+                  onClick={() => onOpenPublish?.()}
+                  disabled={!info?.canManageAccess}
+                  title={
+                    info?.canManageAccess
+                      ? 'Настроить публичную базу'
+                      : `Нужны права администратора ${TERMS.repositoryGenitive}`
+                  }
+                >
+                  Настроить
+                </button>
               </div>
 
               {info?.vault.sshPublicKey && (

@@ -2479,6 +2479,12 @@ export function Workspace({
           });
         }}
         onSync={() => sync()}
+        onOpenPublish={() => {
+          const target = workspaces.find((item) => item.id === workspaceId);
+          if (!target) return;
+          setVaultSettingsOpen(false);
+          navigate({ kind: 'publish', workspaceSlug: target.slug, vaultId: activeVault.id });
+        }}
         focusMode={focusMode}
         onExitFocus={() => setFocusMode(false)}
         toast={toast}

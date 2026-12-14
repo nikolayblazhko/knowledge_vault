@@ -148,6 +148,73 @@ export type CreateNoteResult = {
   syncState: string;
 };
 
+export type PublicNoteRef = {
+  id: string;
+  path: string;
+  title: string;
+  description: string;
+};
+
+export type PublicSection = {
+  id: string;
+  title: string;
+  description: string;
+  notes: PublicNoteRef[];
+};
+
+export type PublicDoc = {
+  title: string;
+  description: string;
+  sections: PublicSection[];
+};
+
+export type PublicBaseMeta = {
+  slug: string;
+  title: string;
+  description: string;
+  publishedAt: string | null;
+  workspaceName: string;
+  vaultName: string;
+  notesCount: number;
+  sectionsCount: number;
+};
+
+export type PublicContents = {
+  base: PublicBaseMeta;
+  sections: PublicSection[];
+};
+
+export type PublicNote = {
+  id: string;
+  path: string;
+  title: string;
+  body: string;
+  updatedAt: string;
+};
+
+export type PublicNotePage = {
+  base: PublicBaseMeta;
+  sections: PublicSection[];
+  section: PublicSection;
+  note: PublicNote;
+  prev: PublicNoteRef | null;
+  next: PublicNoteRef | null;
+};
+
+export type PublicOwner = {
+  base: {
+    slug: string;
+    enabled: boolean;
+    publishedAt: string | null;
+    updatedAt: string;
+    hasPublished: boolean;
+    urlPath: string;
+  };
+  draft: PublicDoc;
+  published: PublicDoc | null;
+  notes: Array<{ id: string; path: string; title: string; updatedAt: string }>;
+};
+
 export const api = {
   instance: () => request<InstanceInfo>('/instance'),
 
@@ -660,4 +727,28 @@ export const api = {
     request<{ results: SearchResult[]; query: string }>(
       `/workspaces/${workspaceId}/search?q=${encodeURIComponent(query)}`,
     ),
+
+  publicContents: (slug: string) => request<PublicContents>(`/public/${encodeURIComponent(slug)}`),
+
+  publicNote: (slug: string, path: string) =>
+    request<PublicNotePage>(
+      `/public/${encodeURIComponent(slug)}/note?path=${encodeURIComponent(path)}`,
+    ),
+
+  publicRawUrl: (slug: string, path: string) =>
+    `/api/public/${encodeURIComponent(slug)}/raw?path=${encodeURIComponent(path)}`,
+
+  vaultPublic: (vaultId: string) => request<PublicOwner>(`/vaults/${vaultId}/public`),
+
+  savePublicDraft: (vaultId: string, doc: PublicDoc & { slug?: string }) =>
+    request<PublicOwner>(`/vaults/${vaultId}/public`, {
+      method: 'PUT',
+      body: JSON.stringify(doc),
+    }),
+
+  publishPublic: (vaultId: string) =>
+    request<PublicOwner>(`/vaults/${vaultId}/public/publish`, { method: 'POST' }),
+
+  unpublishPublic: (vaultId: string) =>
+    request<PublicOwner>(`/vaults/${vaultId}/public/unpublish`, { method: 'POST' }),
 };

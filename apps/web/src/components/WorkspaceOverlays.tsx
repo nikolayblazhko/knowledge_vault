@@ -26,6 +26,7 @@ type Props = {
   onVaultDeleted: () => void;
   onRemoteDisconnected: () => void;
   onSync: () => Promise<void>;
+  onOpenPublish: () => void;
 
   focusMode: boolean;
   onExitFocus: () => void;
@@ -55,6 +56,7 @@ export function WorkspaceOverlays({
   onVaultDeleted,
   onRemoteDisconnected,
   onSync,
+  onOpenPublish,
   focusMode,
   onExitFocus,
   toast,
@@ -89,6 +91,7 @@ export function WorkspaceOverlays({
           onVaultDeleted={onVaultDeleted}
           onRemoteDisconnected={onRemoteDisconnected}
           onSync={onSync}
+          onOpenPublish={onOpenPublish}
         />
       )}
       {focusMode && (
