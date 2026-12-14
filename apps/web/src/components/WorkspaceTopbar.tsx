@@ -129,12 +129,12 @@ export function WorkspaceTopbar({
           aria-haspopup="menu"
           aria-expanded={menuOpen}
         >
-          <span className="avatar">
-            <AvatarContent person={{ id: userId, name: displayName, avatarUpdatedAt }} />
-          </span>
           <span className="account-text">
             <span className="account-name">{displayName}</span>
             <span className="account-email">{email}</span>
+          </span>
+          <span className="avatar">
+            <AvatarContent person={{ id: userId, name: displayName, avatarUpdatedAt }} />
           </span>
         </button>
         {menuOpen && (

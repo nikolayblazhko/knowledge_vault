@@ -4759,7 +4759,7 @@ textarea:focus-visible,
   align-items: center;
   gap: 9px;
   max-width: 260px;
-  padding: 2px 6px 2px 2px;
+  padding: 2px 2px 2px 6px;
   border: 0;
   border-radius: var(--r-2);
   background: transparent;
