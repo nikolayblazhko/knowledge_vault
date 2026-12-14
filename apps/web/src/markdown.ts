@@ -1,7 +1,10 @@
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 
-marked.setOptions({ gfm: true, breaks: false });
+// `breaks: true` keeps single line breaks inside a paragraph visible in reading
+// mode (a pasted "Строка1\nСтрока2" stays on two lines). GFM block syntax —
+// fenced code, tables, lists — is matched before paragraphs, so it is unaffected.
+marked.setOptions({ gfm: true, breaks: true });
 
 export function stripFrontmatter(markdown: string): string {
   return markdown.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');

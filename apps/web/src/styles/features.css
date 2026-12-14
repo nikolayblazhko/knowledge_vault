@@ -4754,6 +4754,62 @@ textarea:focus-visible,
   font-weight: 600;
 }
 
+.account-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 260px;
+  padding: 2px 6px 2px 2px;
+  border: 0;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.account-trigger:hover {
+  background: var(--surface-sunken);
+}
+
+.account-trigger:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}
+
+.account-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.account-name {
+  overflow: hidden;
+  color: var(--text-1);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.account-email {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 1100px) {
+  .account-text {
+    display: none;
+  }
+}
+
 .menu-user b {
   color: var(--text-1);
   font-size: var(--fs-sm);
@@ -4894,7 +4950,7 @@ textarea:focus-visible,
 
 .note-wrap {
   max-width: 760px;
-  padding: 44px 24px 96px;
+  padding: 18px 24px 96px;
 }
 
 .note-meta {

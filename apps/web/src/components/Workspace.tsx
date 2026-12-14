@@ -1079,8 +1079,10 @@ export function Workspace({
           ),
         );
         await refreshTree(currentId);
-        await loadNote(currentId, result.note.path);
-        setMainView('note');
+        // Navigate before loading so the route, the active tab and the URL all
+        // point at the new note; loading first lets the route-sync effect pull
+        // the editor back to the previously opened note.
+        openNote(result.note.path);
         void loadPages(currentId);
         setToast('Заметка создана и закоммичена');
         return;
@@ -1097,7 +1099,7 @@ export function Workspace({
       void loadPages(currentId);
       setToast(`Папка «${path}» создана · коммит ${result.commit.short}`);
     },
-    [currentId, createDialog, refreshTree, loadNote, loadPages],
+    [currentId, createDialog, refreshTree, openNote, loadPages],
   );
 
   const relocateOpenNote = useCallback(

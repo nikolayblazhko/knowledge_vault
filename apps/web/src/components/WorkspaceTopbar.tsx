@@ -122,14 +122,20 @@ export function WorkspaceTopbar({
 
       <div className="user-menu">
         <button
-          className="avatar"
+          className="account-trigger"
           onClick={onToggleMenu}
           title={email}
           aria-label={`Аккаунт: ${displayName}`}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
         >
-          <AvatarContent person={{ id: userId, name: displayName, avatarUpdatedAt }} />
+          <span className="avatar">
+            <AvatarContent person={{ id: userId, name: displayName, avatarUpdatedAt }} />
+          </span>
+          <span className="account-text">
+            <span className="account-name">{displayName}</span>
+            <span className="account-email">{email}</span>
+          </span>
         </button>
         {menuOpen && (
           <>
