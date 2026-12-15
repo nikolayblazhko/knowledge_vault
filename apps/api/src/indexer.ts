@@ -6,6 +6,7 @@ import { gitBlobSha } from './crypto.js';
 import { readFileInside, walkFiles, writeFileInside } from './files.js';
 
 const FRONTMATTER_RE = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
+const PUBLISH_LINE_RE = /^\s*publish\s*:/;
 const WIKILINK_RE = /\[\[([^[\]|#]+)(?:#[^[\]|]*)?(?:\|([^[\]]*))?\]\]/g;
 
 export type ParsedNote = {
@@ -55,6 +56,34 @@ function extractLinks(body: string): string[] {
     if (target) links.add(target);
   }
   return [...links];
+}
+
+/**
+ * Set the `publish` flag without reformatting the rest of the YAML block. The
+ * key is added at the top of the frontmatter, and removing the last key drops
+ * an empty block entirely so unpublished notes stay plain Markdown.
+ */
+export function setPublishFlag(content: string, published: boolean): string {
+  const bom = content.startsWith('\uFEFF') ? '\uFEFF' : '';
+  const source = bom ? content.slice(1) : content;
+  const match = source.match(FRONTMATTER_RE);
+
+  if (match) {
+    const eol = match[0].includes('\r\n') ? '\r\n' : '\n';
+    const lines = (match[1] ?? '').split(/\r?\n/).filter((line) => !PUBLISH_LINE_RE.test(line));
+    if (published) lines.unshift('publish: true');
+    const rest = source.slice(match[0].length);
+    if (lines.every((line) => !line.trim())) return bom + rest;
+    return `${bom}---${eol}${lines.join(eol)}${eol}---${eol}${rest}`;
+  }
+
+  if (!published) return content;
+  const rest = source.replace(/^(?:\r?\n)+/, '');
+  return `${bom}---${eolFor(source)}publish: true${eolFor(source)}---${eolFor(source)}${rest}`;
+}
+
+function eolFor(content: string): string {
+  return content.includes('\r\n') ? '\r\n' : '\n';
 }
 
 export function parseNote(content: string, filePath: string): ParsedNote {
@@ -184,6 +213,18 @@ export async function noteByPath(
     [vaultId, relativePath],
   );
   return result.rows[0] ?? null;
+}
+
+/** Paths of notes whose frontmatter carries `publish: true`. */
+export async function publishedForVault(vaultId: string): Promise<Set<string>> {
+  const result = await query<{ path: string }>(
+    `select path from notes
+      where vault_id = $1
+        and path like '%.md'
+        and lower(coalesce(frontmatter->>'publish', '')) = 'true'`,
+    [vaultId],
+  );
+  return new Set(result.rows.map((row) => row.path));
 }
 
 export async function titlesForVault(vaultId: string): Promise<Map<string, string>> {

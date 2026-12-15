@@ -35,6 +35,7 @@ export type TreeNode = {
   type: 'dir' | 'md' | 'file';
   title?: string;
   noteType?: string;
+  published?: boolean;
   children?: TreeNode[];
 };
 

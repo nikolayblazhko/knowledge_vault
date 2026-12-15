@@ -171,11 +171,39 @@ export type PublicBaseMeta = {
   vaultName: string;
   notesCount: number;
   sectionsCount: number;
+  homePath: string;
 };
 
 export type PublicContents = {
   base: PublicBaseMeta;
   sections: PublicSection[];
+  home: PublicNote | null;
+};
+
+export type PublicSearchHit = {
+  path: string;
+  title: string;
+  snippet: string;
+  section: string | null;
+};
+
+export type PublicSearch = {
+  results: PublicSearchHit[];
+  query: string;
+};
+
+export type PublicSiteStatus = {
+  site: {
+    slug: string;
+    title: string;
+    enabled: boolean;
+    urlPath: string;
+    homePath: string;
+    newNotesMode: 'closed' | 'folder';
+    folderPaths: string[];
+  } | null;
+  publishedPaths: string[];
+  stats: { total: number; published: number };
 };
 
 export type PublicNote = {
@@ -201,12 +229,25 @@ export type PublicOwner = {
     enabled: boolean;
     title: string;
     description: string;
+    homePath: string | null;
+    newNotesMode: 'closed' | 'folder';
+    folderPaths: string[];
     publishedAt: string | null;
     updatedAt: string;
     notesCount: number;
+    totalNotesCount: number;
     sectionsCount: number;
     urlPath: string;
   };
+};
+
+export type PublicBaseSettings = {
+  title: string;
+  description: string;
+  slug?: string;
+  homePath?: string | null;
+  newNotesMode?: 'closed' | 'folder';
+  folderPaths?: string[];
 };
 
 export const api = {
@@ -564,6 +605,14 @@ export const api = {
       body: JSON.stringify({ title, ...(dir ? { dir } : {}), ...(body ? { body } : {}) }),
     }),
 
+  publishNote: (vaultId: string, path: string, published: boolean) =>
+    request<SaveResult>(`/vaults/${vaultId}/note/publish`, {
+      method: 'POST',
+      body: JSON.stringify({ path, published }),
+    }),
+
+  siteStatus: (vaultId: string) => request<PublicSiteStatus>(`/vaults/${vaultId}/site`),
+
   pages: (vaultId: string) =>
     request<{ pages: PageSummary[] }>(`/vaults/${vaultId}/pages`),
 
@@ -732,11 +781,16 @@ export const api = {
   publicRawUrl: (slug: string, path: string) =>
     `/api/public/${encodeURIComponent(slug)}/raw?path=${encodeURIComponent(path)}`,
 
+  publicSearch: (slug: string, query: string) =>
+    request<PublicSearch>(
+      `/public/${encodeURIComponent(slug)}/search?q=${encodeURIComponent(query)}`,
+    ),
+
   vaultPublic: (vaultId: string) => request<PublicOwner>(`/vaults/${vaultId}/public`),
 
   savePublicBase: (
     vaultId: string,
-    settings: { title: string; description: string; slug?: string },
+    settings: PublicBaseSettings,
   ) =>
     request<PublicOwner>(`/vaults/${vaultId}/public`, {
       method: 'PUT',

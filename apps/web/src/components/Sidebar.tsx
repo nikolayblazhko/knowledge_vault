@@ -1,6 +1,7 @@
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type MouseEvent,
@@ -8,6 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { FileTree } from './FileTree';
+import { flattenPublishedNotes } from '../publication';
 import type { TreeNode } from '../types';
 import {
   BookIcon,
@@ -103,6 +105,10 @@ export function Sidebar({
   onOpenHealth,
   onOpenActivity,
 }: Props) {
+  const publishedCount = useMemo(
+    () => flattenPublishedNotes(tree).filter((item) => item.published).length,
+    [tree],
+  );
   const [menu, setMenu] = useState<MenuState>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [dropDir, setDropDir] = useState<string | null>(null);
@@ -203,7 +209,12 @@ export function Sidebar({
 
       <div className="side-head">
         <span className="side-title">Файлы</span>
-        <span className="side-count">{notesCount}</span>
+        <span
+          className="side-count"
+          title={`Опубликовано ${publishedCount} из ${notesCount} заметок`}
+        >
+          {publishedCount} из {notesCount}
+        </span>
         <button
           className={notesOnly ? 'md-filter active' : 'md-filter'}
           aria-pressed={notesOnly}

@@ -7,7 +7,7 @@ import {
   type CSSProperties,
 } from 'react';
 import { api, describeError } from '../api';
-import type { SaveResult } from '../api';
+import type { PublicSiteStatus, SaveResult } from '../api';
 import {
   AlertIcon,
   BranchIcon,
@@ -68,6 +68,7 @@ import { WorkspaceTopbar } from './WorkspaceTopbar';
 import { TabsBar } from './TabsBar';
 import { WorkspaceStatusBar } from './WorkspaceStatusBar';
 import { WorkspaceOverlays } from './WorkspaceOverlays';
+import type { VaultSettingsTab } from './VaultSettingsDialog';
 import { WorkspaceTeamDialogs } from './WorkspaceTeamDialogs';
 import { SystemAdminDialog } from './SystemAdminDialog';
 import { AdminTabsBar } from './AdminTabsBar';
@@ -77,6 +78,7 @@ import { ContextSwitcher } from './ContextSwitcher';
 import { SearchBox } from './SearchBox';
 import { Sidebar } from './Sidebar';
 import { HOME, encodePath, routeKey, type Route } from '../router';
+import { notifyPublicationChanged } from '../publication';
 
 const LAST_VAULT = 'vault.lastVault';
 const LAST_WORKSPACE = 'vault.lastWorkspace';
@@ -346,6 +348,92 @@ export function Workspace({
     flushDraft: flushSplitDraft,
   } = splitEditor;
 
+  const [vaultSettingsTab, setVaultSettingsTab] = useState<VaultSettingsTab>('general');
+  const [siteStatus, setSiteStatus] = useState<PublicSiteStatus | null>(null);
+  const [siteStatusRefresh, setSiteStatusRefresh] = useState(0);
+
+  useEffect(() => {
+    if (!currentId) {
+      setSiteStatus(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .siteStatus(currentId)
+      .then((status) => {
+        if (!cancelled) setSiteStatus(status);
+      })
+      .catch(() => {
+        if (!cancelled) setSiteStatus(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentId, siteStatusRefresh]);
+
+  const refreshSiteStatus = useCallback(() => {
+    setSiteStatusRefresh((value) => value + 1);
+  }, []);
+
+  const handlePublishNote = useCallback(
+    async (path: string, published: boolean): Promise<SaveResult> => {
+      if (!currentId) throw new Error('База знаний не выбрана');
+
+      if (path === activePath && dirty) {
+        const saved = await save();
+        if (!saved) throw new Error('Сначала сохраните заметку или решите конфликт.');
+      }
+      if (path === splitPath && splitDirty) {
+        const saved = await saveSplit();
+        if (!saved) throw new Error('Сначала сохраните заметку или решите конфликт.');
+      }
+
+      const result = await api.publishNote(currentId, path, published);
+
+      if (note?.path === path) {
+        setNote(result.note);
+        setDraft(result.note.content);
+        setDirty(false);
+        setConflict(null);
+        setSaveError(null);
+      }
+      if (splitNote?.path === path) {
+        setSplitNote(result.note);
+        setSplitDraft(result.note.content);
+        setSplitDirty(false);
+        setSplitConflict(null);
+      }
+
+      await refreshTree(currentId);
+      refreshSiteStatus();
+      notifyPublicationChanged({ vaultId: currentId, path, published });
+      setToast(published ? 'Заметка опубликована' : 'Заметка снята с публикации');
+      return result;
+    },
+    [
+      currentId,
+      activePath,
+      splitPath,
+      dirty,
+      splitDirty,
+      save,
+      saveSplit,
+      note?.path,
+      splitNote?.path,
+      setNote,
+      setDraft,
+      setDirty,
+      setConflict,
+      setSaveError,
+      setSplitNote,
+      setSplitDraft,
+      setSplitDirty,
+      setSplitConflict,
+      refreshTree,
+      refreshSiteStatus,
+      setToast,
+    ],
+  );
 
   const [pageFolder, setPageFolder] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -1819,7 +1907,10 @@ export function Workspace({
             onToggleNotesOnly={toggleNotesOnly}
             onConnect={() => setConnectOpen(true)}
             onSettings={() => setSettingsOpen(true)}
-            onVaultSettings={() => setVaultSettingsOpen(true)}
+            onVaultSettings={() => {
+              setVaultSettingsTab('general');
+              setVaultSettingsOpen(true);
+            }}
             onFocusMode={() => setFocusMode((value) => !value)}
             onSwitchWorkspace={switchWorkspace}
             onToggleTheme={toggleTheme}
@@ -1974,7 +2065,10 @@ export function Workspace({
               : undefined
           }
           vaultName={activeVault.name}
-          onVaultSettings={() => setVaultSettingsOpen(true)}
+          onVaultSettings={() => {
+              setVaultSettingsTab('general');
+              setVaultSettingsOpen(true);
+            }}
           revealedPath={revealedPath}
           mobileOpen={mobileNavOpen}
           onCloseMobile={() => setMobileNavOpen(false)}
@@ -2156,6 +2250,14 @@ export function Workspace({
               onToggleFavorite: () => {
                 if (note) toggleFavorite(note.path);
               },
+              siteStatus,
+              onPublishNote: handlePublishNote,
+              onOpenSiteSettings: () => {
+                setVaultSettingsTab('site');
+                setVaultSettingsOpen(true);
+              },
+              resolveWikiPath: (target) => resolveNoteTarget(tree, target),
+              notePathExists: (path) => pathExists(tree, path),
             }}
             secondary={
               splitOpen
@@ -2214,6 +2316,14 @@ export function Workspace({
                       if (splitOpen) setSplitOpen(false);
                       setPanelOpen((value) => !value);
                     },
+                    siteStatus,
+                    onPublishNote: handlePublishNote,
+                    onOpenSiteSettings: () => {
+                      setVaultSettingsTab('site');
+                      setVaultSettingsOpen(true);
+                    },
+                    resolveWikiPath: (target) => resolveNoteTarget(tree, target),
+                    notePathExists: (path) => pathExists(tree, path),
                   }
                 : null
             }
@@ -2229,6 +2339,12 @@ export function Workspace({
                     onClose: () => setPanelOpen(false),
                     onResizeStart: startResize('panel'),
                     onResizeReset: () => setPanelWidth(300),
+                    siteStatus,
+                    onPublishNote: handlePublishNote,
+                    onOpenSiteSettings: () => {
+                      setVaultSettingsTab('site');
+                      setVaultSettingsOpen(true);
+                    },
                   }
                 : null
             }
@@ -2450,6 +2566,7 @@ export function Workspace({
           setDisplayName(user.name);
         }}
         vaultSettingsOpen={vaultSettingsOpen}
+        vaultSettingsTab={vaultSettingsTab}
         vault={activeVault}
         onCloseVaultSettings={() => setVaultSettingsOpen(false)}
         onVaultRenamed={(name) => {
@@ -2479,12 +2596,7 @@ export function Workspace({
           });
         }}
         onSync={() => sync()}
-        onOpenPublish={() => {
-          const target = workspaces.find((item) => item.id === workspaceId);
-          if (!target) return;
-          setVaultSettingsOpen(false);
-          navigate({ kind: 'publish', workspaceSlug: target.slug, vaultId: activeVault.id });
-        }}
+        onSiteChanged={refreshSiteStatus}
         focusMode={focusMode}
         onExitFocus={() => setFocusMode(false)}
         toast={toast}

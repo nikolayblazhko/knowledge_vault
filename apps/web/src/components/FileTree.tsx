@@ -133,6 +133,9 @@ function TreeItem({
     >
       <FileIcon className="row-icon" />
       <span className="row-name">{node.name}</span>
+      {node.type === 'md' && node.published && (
+        <span className="row-pub" title="Опубликовано" aria-label="Опубликовано" />
+      )}
       {node.type === 'file' && <span className="row-ext">файл</span>}
     </button>
   );

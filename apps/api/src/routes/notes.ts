@@ -8,10 +8,11 @@ import { logAudit, requireUser, requireVaultAccess, type SessionUser, type Vault
 import { publishCommit } from '../publish.js';
 import { withVaultLock } from '../locks.js';
 import { fileAtCommit, logRepo } from '../git.js';
-import { indexNote, indexVault, noteByPath, writeNote } from '../indexer.js';
+import { indexNote, indexVault, noteByPath, setPublishFlag, writeNote } from '../indexer.js';
 import { readFileInside, resolveInside, walkFiles } from '../files.js';
 import { vaultDir } from '../storage.js';
 import { normalizeStructurePath } from '../structure.js';
+import { getPublicBase } from '../publicBase.js';
 
 const saveSchema = z.object({
   path: z.string().trim().min(1).max(1000),
@@ -24,6 +25,11 @@ const createSchema = z.object({
   path: z.string().trim().min(1).max(1000).optional(),
   dir: z.string().trim().max(1000).optional(),
   body: z.string().max(4_000_000).optional(),
+});
+
+const publishSchema = z.object({
+  path: z.string().trim().min(1).max(1000),
+  published: z.boolean(),
 });
 
 const restoreSchema = z.object({
@@ -218,6 +224,29 @@ export default async function noteRoutes(app: FastifyInstance): Promise<void> {
     });
   });
 
+  app.post('/vaults/:vaultId/note/publish', async (request) => {
+    const user = await requireUser(request);
+    const { vaultId } = request.params as { vaultId: string };
+    const body = parseInput(publishSchema, request.body);
+    if (!/\.md$/i.test(body.path)) {
+      throw new HttpError(400, 'Публиковать можно только markdown-файлы', 'not_markdown');
+    }
+    const access = await requireVaultAccess(user.id, vaultId, 'editor');
+    const dir = vaultDir(vaultId);
+
+    return withVaultLock(vaultId, async () => {
+      const current = await noteByPath(vaultId, body.path);
+      if (!current) throw new HttpError(404, 'Заметка не найдена', 'not_found');
+      const content = await readFileInside(dir, body.path);
+      await writeNote(dir, body.path, setPublishFlag(content, body.published));
+      return commitAfterWrite(request, vaultId, access, user, body.path, {
+        message: `note: ${body.published ? 'publish' : 'unpublish'} ${current.title || body.path}`,
+        auditAction: body.published ? 'note.publish' : 'note.unpublish',
+        auditMeta: { published: body.published },
+      });
+    });
+  });
+
   app.post('/vaults/:vaultId/note', async (request, reply) => {
     const user = await requireUser(request);
     const { vaultId } = request.params as { vaultId: string };
@@ -253,7 +282,17 @@ export default async function noteRoutes(app: FastifyInstance): Promise<void> {
         if (counter > 50) throw new HttpError(409, 'Не удалось подобрать имя файла', 'path_exists');
       }
 
-      await writeNote(dir, notePath, body.body ?? `# ${body.title}\n\n`);
+      let content = body.body ?? `# ${body.title}\n\n`;
+      const base = await getPublicBase(vaultId);
+      const inSelectedFolder =
+        targetDir &&
+        base?.newNotesMode === 'folder' &&
+        base.folderPaths.some(
+          (folder) => targetDir === folder || targetDir.startsWith(`${folder}/`),
+        );
+      if (inSelectedFolder) content = setPublishFlag(content, true);
+
+      await writeNote(dir, notePath, content);
       const result = await commitAfterWrite(request, vaultId, access, user, notePath);
       return reply.status(201).send(result);
     });

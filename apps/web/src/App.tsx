@@ -3,7 +3,6 @@ import { api } from './api';
 import { IconSpinner } from './icons';
 import type { AuthSession, InstanceInfo, Session } from './types';
 import { Login } from './components/Login';
-import { PublicBaseEditor } from './components/PublicBaseEditor';
 import { PublicBaseView } from './components/PublicBaseView';
 import { Workspace } from './components/Workspace';
 import { HOME, parseRoute, routeKey, urlFor, type Route } from './router';
@@ -162,16 +161,6 @@ export function App() {
         onAuth={setSession}
         passwordMinLength={instanceInfo.passwordMinLength}
         domainHint={instanceInfo.registration.domainHint}
-      />
-    );
-  }
-
-  if (route.kind === 'publish') {
-    return (
-      <PublicBaseEditor
-        workspaceSlug={route.workspaceSlug}
-        vaultId={route.vaultId}
-        navigate={navigate}
       />
     );
   }

@@ -2,10 +2,10 @@ import { one, query } from './db.js';
 import { slugify } from './slug.js';
 
 /**
- * A public base is a read-only view over the whole repository: every note is
- * public while the base is enabled, and the contents page follows the folder
- * structure automatically. The owner only chooses the title, description,
- * address and whether the base is published.
+ * A public base is a read-only documentation site over the repository. Only
+ * notes with `publish: true` in frontmatter are exposed; sections follow the
+ * folder structure automatically. The owner chooses the title, description,
+ * address, home page and how new notes are treated.
  */
 export type PublicNoteRef = {
   id: string;
@@ -21,6 +21,8 @@ export type PublicSection = {
   notes: PublicNoteRef[];
 };
 
+export type NewNotesMode = 'closed' | 'folder';
+
 export type PublicBaseRow = {
   id: string;
   vaultId: string;
@@ -29,9 +31,18 @@ export type PublicBaseRow = {
   enabled: boolean;
   title: string;
   description: string;
+  homePath: string | null;
+  newNotesMode: NewNotesMode;
+  folderPaths: string[];
   publishedAt: string | null;
   updatedAt: string;
 };
+
+export const DEFAULT_HOME_PATH = 'README.md';
+
+export function homePathFor(base: Pick<PublicBaseRow, 'homePath'>): string {
+  return base.homePath?.trim() || DEFAULT_HOME_PATH;
+}
 
 export type PublicNoteRow = {
   id: string;
@@ -41,16 +52,42 @@ export type PublicNoteRow = {
   updatedAt: string;
 };
 
+const FOLDER_LABELS: Record<string, string> = {
+  architecture: 'Архитектура',
+  decisions: 'Решения',
+  design: 'Дизайн',
+  docs: 'Документация',
+  engineering: 'Разработка',
+  guides: 'Руководства',
+  incidents: 'Инциденты',
+  meetings: 'Встречи',
+  notes: 'Заметки',
+  onboarding: 'Онбординг',
+  policies: 'Политики',
+  processes: 'Процессы',
+  product: 'Продукт',
+  projects: 'Проекты',
+  research: 'Исследования',
+  support: 'Поддержка',
+  team: 'Команда',
+};
+
 export function humanizeFolder(segment: string): string {
+  const known = FOLDER_LABELS[segment.toLowerCase()];
+  if (known) return known;
   const words = segment.replace(/[-_]+/g, ' ').trim();
   if (!words) return 'Раздел';
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** Sections are derived from top-level folders; root notes go to «Обзор». */
-export function buildSections(notes: PublicNoteRow[]): PublicSection[] {
+/**
+ * Sections are derived from top-level folders; root notes go to «Обзор». The
+ * home note is rendered separately as the site landing page and is skipped.
+ */
+export function buildSections(notes: PublicNoteRow[], homePath?: string | null): PublicSection[] {
   const groups = new Map<string, PublicNoteRow[]>();
   for (const note of notes) {
+    if (homePath && note.path === homePath) continue;
     const dir = note.path.includes('/') ? note.path.slice(0, note.path.indexOf('/')) : '';
     const group = groups.get(dir) ?? [];
     group.push(note);
@@ -102,7 +139,9 @@ export async function uniquePublicSlug(candidate: string, exceptVaultId?: string
 
 const BASE_SELECT = `
   select id, vault_id as "vaultId", workspace_id as "workspaceId", slug, enabled,
-         title, description, published_at as "publishedAt", updated_at as "updatedAt"
+         title, description, home_path as "homePath", new_notes_mode as "newNotesMode",
+         folder_paths as "folderPaths", published_at as "publishedAt",
+         updated_at as "updatedAt"
     from public_bases
 `;
 
@@ -115,7 +154,9 @@ export async function loadVaultNotes(vaultId: string): Promise<PublicNoteRow[]> 
     await query<PublicNoteRow>(
       `select id, path, title, body, updated_at as "updatedAt"
          from notes
-        where vault_id = $1 and path like '%.md'
+        where vault_id = $1
+          and path like '%.md'
+          and lower(coalesce(frontmatter->>'publish', '')) = 'true'
         order by path asc`,
       [vaultId],
     )
@@ -137,10 +178,28 @@ export async function ensurePublicBase(
      values ($1, $2, $3, $4)
      on conflict (vault_id) do nothing
      returning id, vault_id as "vaultId", workspace_id as "workspaceId", slug, enabled,
-               title, description, published_at as "publishedAt", updated_at as "updatedAt"`,
+               title, description, home_path as "homePath", new_notes_mode as "newNotesMode",
+               folder_paths as "folderPaths", published_at as "publishedAt",
+               updated_at as "updatedAt"`,
     [vaultId, workspaceId, slug, vaultName],
   );
   return inserted ?? ((await getPublicBase(vaultId)) as PublicBaseRow);
+}
+
+/** Publication progress for the owner-facing site panel. */
+export async function vaultNoteStats(
+  vaultId: string,
+): Promise<{ total: number; published: number }> {
+  const row = await one<{ total: number; published: number }>(
+    `select count(*)::int as total,
+            count(*) filter (
+              where lower(coalesce(frontmatter->>'publish', '')) = 'true'
+            )::int as published
+       from notes
+      where vault_id = $1 and path like '%.md'`,
+    [vaultId],
+  );
+  return row ?? { total: 0, published: 0 };
 }
 
 export function resolveRelative(notePath: string, reference: string): string {

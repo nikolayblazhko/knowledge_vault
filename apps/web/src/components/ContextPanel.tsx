@@ -6,9 +6,10 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { api, describeError } from '../api';
+import { api, describeError, type PublicSiteStatus } from '../api';
 import type { Note, NoteLinks } from '../types';
-import { BookIcon, LinkIcon, XIcon } from '../icons';
+import { BookIcon, ExternalIcon, GearIcon, LinkIcon, XIcon } from '../icons';
+import { isPublished, publicNoteUrl } from '../publication';
 
 export type ContextPanelProps = {
   vaultId: string;
@@ -20,6 +21,9 @@ export type ContextPanelProps = {
   onClose: () => void;
   onResizeStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onResizeReset: () => void;
+  siteStatus?: PublicSiteStatus | null;
+  onOpenSiteSettings?: () => void;
+  onPublishNote?: (path: string, published: boolean) => Promise<unknown>;
 };
 
 type Heading = { level: number; text: string; index: number };
@@ -86,8 +90,13 @@ export function ContextPanel({
   onClose,
   onResizeStart,
   onResizeReset,
+  siteStatus,
+  onOpenSiteSettings,
+  onPublishNote,
 }: ContextPanelProps) {
-  const [tab, setTab] = useState<'links' | 'outline'>('outline');
+  const [tab, setTab] = useState<'links' | 'outline' | 'site'>('outline');
+  const [publishing, setPublishing] = useState(false);
+  const [siteError, setSiteError] = useState<string | null>(null);
   const [activeHeading, setActiveHeading] = useState(0);
   const [links, setLinks] = useState<NoteLinks | null>(null);
   const [loading, setLoading] = useState(false);
@@ -131,6 +140,25 @@ export function ContextPanel({
   }, [content, note?.title]);
   const backlinks = links?.backlinks ?? [];
   const mentions = links?.mentions ?? [];
+  const site = siteStatus?.site ?? null;
+  const notePublished = isPublished(note?.frontmatter);
+  const noteUrl = note ? publicNoteUrl(site, note.path) : null;
+  const publishedCount = siteStatus?.stats.published ?? 0;
+  const totalCount = siteStatus?.stats.total ?? 0;
+  const sitePercent = totalCount > 0 ? Math.round((publishedCount / totalCount) * 100) : 0;
+
+  async function toggleNotePublication() {
+    if (!note || !onPublishNote || publishing) return;
+    setPublishing(true);
+    setSiteError(null);
+    try {
+      await onPublishNote(note.path, !notePublished);
+    } catch (err) {
+      setSiteError(describeError(err));
+    } finally {
+      setPublishing(false);
+    }
+  }
 
   useLayoutEffect(() => {
     scrollLockRef.current = 0;
@@ -216,10 +244,92 @@ export function ContextPanel({
             <span className="context-count">{backlinks.length + mentions.length}</span>
           )}
         </button>
+        <button
+          className={tab === 'site' ? 'active' : ''}
+          onClick={() => setTab('site')}
+          role="tab"
+          aria-selected={tab === 'site'}
+        >
+          <ExternalIcon /> Сайт
+          {site?.enabled && <span className="context-dot on" />}
+        </button>
       </div>
 
       <div className="context-body">
-        {tab === 'links' ? (
+        {tab === 'site' ? (
+          <div className="context-site">
+            {!site ? (
+              <div className="context-empty">
+                Сайт ещё не открыт.
+                {onOpenSiteSettings && (
+                  <button className="btn block context-site-open" onClick={onOpenSiteSettings}>
+                    Настроить сайт
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <section className="site-card-mini">
+                  <div className="site-card-title">
+                    <span className={site.enabled ? 'context-dot on' : 'context-dot'} />
+                    {site.title}
+                  </div>
+                  <div className="site-card-state">
+                    {site.enabled ? 'Сайт открыт' : 'Сайт закрыт для читателей'}
+                  </div>
+                  <code className="site-card-url">{site.urlPath}</code>
+                  <div className="site-card-stats">
+                    <span>Опубликовано</span>
+                    <span>
+                      {publishedCount} из {totalCount} заметок
+                    </span>
+                  </div>
+                  <div className="site-bar" aria-hidden="true">
+                    <span style={{ width: `${sitePercent}%` }} />
+                  </div>
+                  {site.enabled && (
+                    <a className="site-open-link" href={site.urlPath} target="_blank" rel="noreferrer">
+                      Открыть сайт <ExternalIcon />
+                    </a>
+                  )}
+                </section>
+
+                {note && (
+                  <section className="context-section site-note">
+                    <h4>Эта заметка</h4>
+                    <div className="site-note-state">
+                      <span className={notePublished ? 'context-dot on' : 'context-dot'} />
+                      {notePublished ? 'Опубликовано' : 'Закрыта'}
+                    </div>
+                    {notePublished && noteUrl && (
+                      <code className="site-note-url">{noteUrl}</code>
+                    )}
+                    {onPublishNote && (
+                      <button
+                        className={notePublished ? 'btn block' : 'btn primary block'}
+                        disabled={publishing}
+                        onClick={() => void toggleNotePublication()}
+                      >
+                        {publishing
+                          ? 'Сохраняю…'
+                          : notePublished
+                            ? 'Снять с публикации'
+                            : 'Опубликовать'}
+                      </button>
+                    )}
+                    {siteError && <div className="context-empty small">{siteError}</div>}
+                  </section>
+                )}
+
+                {onOpenSiteSettings && (
+                  <button className="btn subtle block site-settings-btn" onClick={onOpenSiteSettings}>
+                    <GearIcon /> Настройки сайта
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        ) : tab === 'links' ? (
           <>
             {!notePath && <div className="context-empty">Откройте заметку</div>}
             {error && <div className="context-empty">{error}</div>}

@@ -9,7 +9,7 @@ import {
   type DragEvent,
   type MouseEvent,
 } from 'react';
-import { describeError } from '../api';
+import { describeError, type PublicSiteStatus } from '../api';
 import { renderMarkdown, stripFrontmatter } from '../markdown';
 import type { Note } from '../types';
 import {
@@ -19,6 +19,7 @@ import {
   HistoryIcon,
   LinkIcon,
   MoreIcon,
+  ExternalIcon,
   PanelIcon,
   PaperclipIcon,
   PencilIcon,
@@ -28,6 +29,7 @@ import {
 import { formatDateTime } from '../utils';
 import { MODE_LABELS, TERMS } from '../i18n';
 import { formatDraftTime, type StoredDraft } from '../drafts';
+import { isPublished, publicNoteUrl } from '../publication';
 import type { MarkdownEditorHandle } from '../editor/MarkdownEditor';
 import type { MarkdownAction } from '../editor/formatActions';
 import { MarkdownToolbar } from './MarkdownToolbar';
@@ -51,7 +53,7 @@ export type NoteViewProps = {
   hasNotes: boolean;
   onMode: (mode: ViewMode) => void;
   onDraft: (value: string) => void;
-  onSave: (force?: boolean) => void;
+  onSave: (force?: boolean) => Promise<boolean> | void;
   onReload: () => void;
   onWiki: (target: string) => void;
   onOpenNote: (path: string) => void;
@@ -85,6 +87,11 @@ export type NoteViewProps = {
   nextPage?: PageLink | null;
   favorite?: boolean;
   onToggleFavorite?: () => void;
+  siteStatus?: PublicSiteStatus | null;
+  onPublishNote?: (path: string, published: boolean) => Promise<unknown>;
+  onOpenSiteSettings?: () => void;
+  resolveWikiPath?: (target: string) => string | null;
+  notePathExists?: (path: string) => boolean;
 };
 
 export function NoteView({
@@ -132,6 +139,11 @@ export function NoteView({
   nextPage,
   favorite,
   onToggleFavorite,
+  siteStatus,
+  onPublishNote,
+  onOpenSiteSettings,
+  resolveWikiPath,
+  notePathExists,
 }: NoteViewProps) {
   // Render Markdown only when it is actually visible. In Live/Source the
   // editor is the only view, so re-parsing the whole note on every keystroke
@@ -192,6 +204,102 @@ export function NoteView({
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
   }, [moreOpen]);
+
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [publishBusy, setPublishBusy] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const publishRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!publishOpen) return;
+    const close = (event: globalThis.MouseEvent) => {
+      if (!publishRef.current?.contains(event.target as Node)) setPublishOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [publishOpen]);
+
+  useEffect(() => {
+    if (!publishOpen) return;
+    setPublishError(null);
+  }, [publishOpen, note?.path]);
+
+  const published = isPublished(note?.frontmatter);
+  const site = siteStatus?.site ?? null;
+  const noteUrl = note && published ? publicNoteUrl(site, note.path) : null;
+
+  const unpublishedLinks = useMemo(() => {
+    if (!publishOpen || !note || !siteStatus) return [];
+    const source = stripFrontmatter(dirty && draft ? draft : note.content);
+    const parsed = new DOMParser().parseFromString(
+      renderMarkdown(source, note.path, vaultId),
+      'text/html',
+    );
+    const known = new Set(siteStatus.publishedPaths);
+    const seen = new Set<string>();
+    const found: Array<{ path: string; title: string }> = [];
+
+    for (const anchor of Array.from(parsed.querySelectorAll('a'))) {
+      let target = anchor.getAttribute('data-note');
+      if (!target) {
+        const wiki = anchor.getAttribute('data-wiki');
+        target = wiki ? (resolveWikiPath?.(wiki) ?? null) : null;
+      }
+      if (!target || target === note.path || seen.has(target)) continue;
+      if (!/\.md$/i.test(target) || known.has(target)) continue;
+      if (notePathExists && !notePathExists(target)) continue;
+      seen.add(target);
+      found.push({
+        path: target,
+        title: (anchor.textContent ?? '').trim() || target.replace(/\.md$/i, ''),
+      });
+      if (found.length >= 3) break;
+    }
+
+    return found;
+  }, [publishOpen, note, siteStatus, dirty, draft, vaultId, resolveWikiPath, notePathExists]);
+
+  async function togglePublished(next: boolean) {
+    if (!note || !onPublishNote || publishBusy) return;
+    setPublishBusy(true);
+    setPublishError(null);
+    try {
+      if (dirty) {
+        const saved = await Promise.resolve(onSave(true));
+        if (saved === false) return;
+      }
+      await onPublishNote(note.path, next);
+    } catch (err) {
+      setPublishError(describeError(err));
+    } finally {
+      setPublishBusy(false);
+    }
+  }
+
+  async function publishLinked(path: string) {
+    if (!onPublishNote || publishBusy) return;
+    setPublishBusy(true);
+    setPublishError(null);
+    try {
+      await onPublishNote(path, true);
+    } catch (err) {
+      setPublishError(describeError(err));
+    } finally {
+      setPublishBusy(false);
+    }
+  }
+
+  function copyNoteUrl() {
+    if (!noteUrl) return;
+    void navigator.clipboard.writeText(noteUrl).then(
+      () => {
+        setLinkCopied(true);
+        window.setTimeout(() => setLinkCopied(false), 1600);
+      },
+      () => setPublishError('Не удалось скопировать ссылку'),
+    );
+  }
 
   useEffect(() => {
     if (mode !== 'reading') return;
@@ -431,6 +539,87 @@ export function NoteView({
               <PanelIcon />
             </button>
           )}
+          {onPublishNote && note && (
+            <div className="note-publish" ref={publishRef}>
+              <button
+                className={`pub-btn${publishOpen ? ' active' : ''}${published ? ' on' : ''}`}
+                onClick={() => setPublishOpen((value) => !value)}
+                title={published ? 'Заметка опубликована на сайте' : 'Опубликовать заметку на сайте'}
+                aria-expanded={publishOpen}
+                aria-haspopup="dialog"
+              >
+                <span className={published ? 'pub-dot on' : 'pub-dot'} />
+                {published ? 'Опубликовано' : 'Опубликовать'}
+              </button>
+              {publishOpen && (
+                <div className="pub-pop" role="dialog" aria-label="Публикация заметки">
+                  <h4>Публикация заметки</h4>
+                  <p className="pub-sub">
+                    Пишет <code>publish: true</code> в шапку заметки — отметка хранится в git.
+                  </p>
+                  <div className="pub-row">
+                    <span>Опубликовать</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={published}
+                      className={published ? 'pub-switch on' : 'pub-switch'}
+                      disabled={publishBusy}
+                      onClick={() => void togglePublished(!published)}
+                      title={published ? 'Снять заметку с публикации' : 'Опубликовать заметку'}
+                    >
+                      <span />
+                    </button>
+                  </div>
+                  {publishError && <div className="pub-error">{publishError}</div>}
+                  {published && noteUrl && (
+                    <div className="pub-link">
+                      <span>Ссылка</span>
+                      <code>{noteUrl}</code>
+                      <button type="button" className="pub-copy" onClick={copyNoteUrl}>
+                        {linkCopied ? 'Скопировано' : 'Копировать'}
+                      </button>
+                    </div>
+                  )}
+                  {published && !site && (
+                    <div className="pub-hint">
+                      Сайт ещё не открыт — ссылка появится после запуска сайта.{' '}
+                      {onOpenSiteSettings && (
+                        <button type="button" className="pub-text-btn" onClick={onOpenSiteSettings}>
+                          Настроить сайт
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {!published && (
+                    <div className="pub-hint">
+                      Заметка станет доступна читателям сразу после публикации.
+                    </div>
+                  )}
+                  {unpublishedLinks.length > 0 && (
+                    <div className="pub-warn">
+                      Ссылка на «{unpublishedLinks[0].title}» не опубликована — на сайте она будет
+                      обычным текстом.{' '}
+                      <button
+                        type="button"
+                        className="pub-text-btn"
+                        disabled={publishBusy}
+                        onClick={() => void publishLinked(unpublishedLinks[0].path)}
+                      >
+                        Опубликовать тоже
+                      </button>
+                    </div>
+                  )}
+                  {onOpenSiteSettings && (
+                    <button type="button" className="pub-settings" onClick={onOpenSiteSettings}>
+                      <ExternalIcon /> Настройки сайта
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="mode-switch" role="group" aria-label="Режим редактора">
             <button
               className={mode === 'reading' ? 'active' : ''}

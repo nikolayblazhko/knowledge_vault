@@ -1,6 +1,6 @@
 import type { User, UserSettings, Vault, VaultSettings } from '../types';
 import { SettingsDialog } from './SettingsDialog';
-import { VaultSettingsDialog } from './VaultSettingsDialog';
+import { VaultSettingsDialog, type VaultSettingsTab } from './VaultSettingsDialog';
 import { HistoryPanel } from './HistoryPanel';
 import { Toast } from './Toast';
 
@@ -19,6 +19,7 @@ type Props = {
   onUserChanged: (user: User) => void;
 
   vaultSettingsOpen: boolean;
+  vaultSettingsTab: VaultSettingsTab;
   vault: Vault | null;
   onCloseVaultSettings: () => void;
   onVaultRenamed: (name: string) => void;
@@ -26,7 +27,7 @@ type Props = {
   onVaultDeleted: () => void;
   onRemoteDisconnected: () => void;
   onSync: () => Promise<void>;
-  onOpenPublish: () => void;
+  onSiteChanged: () => void;
 
   focusMode: boolean;
   onExitFocus: () => void;
@@ -49,6 +50,7 @@ export function WorkspaceOverlays({
   onSettingsSaved,
   onUserChanged,
   vaultSettingsOpen,
+  vaultSettingsTab,
   vault,
   onCloseVaultSettings,
   onVaultRenamed,
@@ -56,7 +58,7 @@ export function WorkspaceOverlays({
   onVaultDeleted,
   onRemoteDisconnected,
   onSync,
-  onOpenPublish,
+  onSiteChanged,
   focusMode,
   onExitFocus,
   toast,
@@ -85,13 +87,14 @@ export function WorkspaceOverlays({
       {vaultSettingsOpen && vault && (
         <VaultSettingsDialog
           vault={vault}
+          initialTab={vaultSettingsTab}
           onClose={onCloseVaultSettings}
           onVaultRenamed={onVaultRenamed}
           onVaultSettingsSaved={onVaultSettingsSaved}
           onVaultDeleted={onVaultDeleted}
           onRemoteDisconnected={onRemoteDisconnected}
           onSync={onSync}
-          onOpenPublish={onOpenPublish}
+          onSiteChanged={onSiteChanged}
         />
       )}
       {focusMode && (

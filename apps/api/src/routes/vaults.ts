@@ -27,7 +27,7 @@ import {
   pullRepo,
   statusRepo,
 } from '../git.js';
-import { indexVault, noteTypesForVault, titlesForVault } from '../indexer.js';
+import { indexVault, noteTypesForVault, publishedForVault, titlesForVault } from '../indexer.js';
 import { readFolderToc, writeFolderToc } from '../folderToc.js';
 import { mimeFor, readTree, resolveInside, walkFiles } from '../files.js';
 import { tokenUsername, vaultDir } from '../storage.js';
@@ -728,11 +728,12 @@ function routeLinkTargets(body: string): { target: string; label?: string }[] {
     await requireVaultAccess(user.id, vaultId, 'viewer');
 
     const dir = vaultDir(vaultId);
-    const [titles, noteTypes] = await Promise.all([
+    const [titles, noteTypes, published] = await Promise.all([
       titlesForVault(vaultId),
       noteTypesForVault(vaultId),
+      publishedForVault(vaultId),
     ]);
-    return { tree: await readTree(dir, titles, noteTypes) };
+    return { tree: await readTree(dir, titles, noteTypes, published) };
   });
 
   app.get('/vaults/:vaultId/raw', async (request, reply) => {

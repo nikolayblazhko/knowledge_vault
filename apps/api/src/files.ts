@@ -49,6 +49,7 @@ export async function readTree(
   root: string,
   titles: Map<string, string>,
   noteTypes: Map<string, string> = new Map(),
+  published: Set<string> = new Set(),
 ): Promise<TreeNode[]> {
   async function build(directory: string, prefix: string): Promise<TreeNode[]> {
     const entries = await fs.readdir(directory, { withFileTypes: true });
@@ -74,6 +75,7 @@ export async function readTree(
           type: isMarkdown ? 'md' : 'file',
           title: isMarkdown ? titles.get(relative) : undefined,
           noteType: isMarkdown ? noteTypes.get(relative) : undefined,
+          published: isMarkdown ? published.has(relative) : undefined,
         });
       }
     }
